@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "aura",
+  "version": "1.2.0",
+  "name": "Aura Client",
+  "description": "HUD, прицел, зум, фрилук, косметика и буст FPS",
+  "environment": "client",
+  "entrypoints": { "client": ["dev.aura.AuraClient"] },
+  "mixins": ["aura.mixins.json"],
+  "depends": { "fabricloader": ">=0.18.1", "minecraft": "1.21.11", "fabric-api": "*", "java": ">=21" }
+}

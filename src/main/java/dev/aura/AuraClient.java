@@ -1,0 +1,81 @@
+package dev.aura;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRendererRegistrationCallback;
+import net.minecraft.client.render.entity.PlayerEntityRenderer;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.option.KeyBinding;
+import net.minecraft.client.option.Perspective;
+import net.minecraft.client.util.InputUtil;
+import net.minecraft.util.Identifier;
+import org.lwjgl.glfw.GLFW;
+
+public class AuraClient implements ClientModInitializer {
+    public static Config config;
+    public static KeyBinding zoomKey;
+    public static boolean freelook;
+    public static float lookYaw;
+    public static float lookPitch;
+
+    private static KeyBinding menuKey;
+    private static KeyBinding freelookKey;
+    private static KeyBinding brightKey;
+    private static KeyBinding sonarKey;
+    private static Perspective previousPerspective;
+
+    @Override
+    public void onInitializeClient() {
+        config = Config.load();
+        KeyBinding.Category category = KeyBinding.Category.create(Identifier.of("aura", "main"));
+        menuKey = register("key.aura.menu", GLFW.GLFW_KEY_RIGHT_SHIFT, category);
+        zoomKey = register("key.aura.zoom", GLFW.GLFW_KEY_C, category);
+        freelookKey = register("key.aura.freelook", GLFW.GLFW_KEY_LEFT_ALT, category);
+
+        brightKey = register("key.aura.bright", GLFW.GLFW_KEY_G, category);
+        sonarKey = register("key.aura.sonar", GLFW.GLFW_KEY_V, category);
+
+        Friends.load();
+        Target.register();
+        LivingEntityFeatureRendererRegistrationCallback.EVENT.register((type, renderer, helper, context) -> {
+            if (renderer instanceof PlayerEntityRenderer<?> player) {
+                helper.register(new CosmeticsFeature(player));
+            }
+        });
+        HudElementRegistry.addFirst(Identifier.of("aura", "tone"), (context, tickCounter) -> Hud.tone(context));
+        HudElementRegistry.addLast(Identifier.of("aura", "hud"), (context, tickCounter) -> Hud.render(context));
+        ClientTickEvents.END_CLIENT_TICK.register(this::tick);
+    }
+
+    private static KeyBinding register(String name, int key, KeyBinding.Category category) {
+        return KeyBindingHelper.registerKeyBinding(new KeyBinding(name, InputUtil.Type.KEYSYM, key, category));
+    }
+
+    private void tick(MinecraftClient client) {
+        while (menuKey.wasPressed()) {
+            if (client.currentScreen == null) client.setScreen(new AuraScreen());
+        }
+        boolean wanted = freelookKey.isPressed() && client.player != null && client.currentScreen == null;
+        if (wanted && !freelook) {
+            previousPerspective = client.options.getPerspective();
+            lookYaw = client.player.getYaw();
+            lookPitch = client.player.getPitch();
+            client.options.setPerspective(Perspective.THIRD_PERSON_BACK);
+            freelook = true;
+        } else if (!wanted && freelook) {
+            client.options.setPerspective(previousPerspective);
+            freelook = false;
+        }
+        Cosmetics.tick(client);
+        Target.tick(client);
+        World.tick(client);
+        while (brightKey.wasPressed()) {
+            config.fullBright = !config.fullBright;
+            config.save();
+        }
+        while (sonarKey.wasPressed()) Extras.sonar(client);
+        Extras.tick(client);
+    }
+}

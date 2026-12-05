@@ -1,0 +1,92 @@
+package dev.aura;
+
+import com.google.gson.Gson;
+import net.fabricmc.loader.api.FabricLoader;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+public class Config {
+    public boolean fps = true;
+    public boolean coords = true;
+    public boolean ping = true;
+    public boolean keys = true;
+    public boolean armor = true;
+    public int crosshair = 0;   // 0 обычный, 1 точка, 2 крест, 3 квадрат
+    public int hat = 0;        // 0 нет, 1 цилиндр, 2 корона, 3 колпак мага, 4 кошачьи уши, 5 рога
+    public int wings = 0;      // 0 нет, 1 ангел, 2 демон, 3 аура
+    public boolean marker = true;      // рамка вокруг игрока, которого ударил
+    public boolean targetHud = true;
+    public boolean items = true;       // счётчик тотемов, яблок, стрел
+    public boolean effects = true;
+    public boolean saturation = true;
+    public boolean foodPreview = true;
+    public int markerColor = 0;
+    public int hitParticles = 0;       // 0 нет, 1 сердца, 2 искры, 3 криты
+    public int screenTone = 0;        // 0 обычный, 1 тёплый, 2 холодный, 3 фиолетовый, 4 закат
+    public int toneStrength = 1;
+    public boolean vignette = false;
+    public int weather = 0;           // 0 как на сервере, 1 ясно, 2 дождь, 3 гроза
+    public boolean jumpRing = false;
+    public int cape = 0;
+    public java.util.Map<String, Pos> hud = new java.util.HashMap<>();
+
+    /** Место элемента HUD: доли экрана и размер в процентах. */
+    public static class Pos {
+        public float x;
+        public float y;
+        public int scale = 100;
+
+        public Pos() {
+        }
+
+        public Pos(float x, float y) {
+            this.x = x;
+            this.y = y;
+        }
+    }
+
+    public HandPos rightHand = new HandPos();
+    public HandPos leftHand = new HandPos();
+
+    /** Сдвиг и размер предмета в руке. Сдвиг в сотых долях блока, размер в процентах. */
+    public static class HandPos {
+        public int x;       // вправо (+) / влево (-)
+        public int y;       // вверх (+) / вниз (-)
+        public int z;       // дальше (+) / ближе (-)
+        public int scale = 100;
+    }
+
+    public boolean fullBright = false;
+    public boolean lightLevel = false;
+    public boolean fireflies = false;
+    public boolean caveDust = false;
+    public boolean fallingLeaves = false;
+    public boolean waterSplashes = false;
+    public boolean rarityBeam = false;
+    public boolean crystalEffects = false;
+    public boolean chunkBorders = false;
+    public boolean friends = true;
+    public boolean skin = true;
+    public int cosmetic = 0;    // 0 нет, 1 нимб, 2 аура, 3 след
+
+    private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("aura.json");
+
+    public static Config load() {
+        try {
+            Config config = new Gson().fromJson(Files.readString(FILE), Config.class);
+            return config != null ? config : new Config();
+        } catch (IOException | RuntimeException e) {
+            return new Config();
+        }
+    }
+
+    public void save() {
+        try {
+            Files.writeString(FILE, new Gson().toJson(this));
+        } catch (IOException e) {
+            System.err.println("Aura: не удалось сохранить настройки: " + e);
+        }
+    }
+}

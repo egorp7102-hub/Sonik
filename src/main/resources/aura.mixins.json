@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "dev.aura.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["GameRendererMixin", "InGameHudMixin", "CameraMixin", "EntityMixin", "SkinMixin", "HeldItemMixin"],
+  "injectors": { "defaultRequire": 1 }
+}
