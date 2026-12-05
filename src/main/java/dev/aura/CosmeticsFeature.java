@@ -60,6 +60,23 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, P
             box(matrices, queue, layer, light, -4.5f, 12.5f, -0.1f, 4.5f, 13.5f, 0.8f, 0xFFF4F0FF);
             matrices.pop();
         }
+        if (config.back != 0) {
+            matrices.push();
+            follow(matrices, model.body);
+            backItem(matrices, queue, layer, light, config.back, state.age);
+            matrices.pop();
+        }
+        if (config.tail != 0) {
+            matrices.push();
+            follow(matrices, model.body);
+            tail(matrices, queue, layer, light, config.tail, state.age);
+            matrices.pop();
+        }
+        if (config.pet) {
+            matrices.push();
+            pet(matrices, queue, layer, state.age);
+            matrices.pop();
+        }
         if (config.wings != 0) {
             matrices.push();
             follow(matrices, model.body);
@@ -68,7 +85,8 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, P
                 matrices.push();
                 matrices.translate(side * 1.5f / 16f, 3f / 16f, 2.6f / 16f);
                 matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(-side * flap));
-                wing(matrices, queue, layer, light, side, config.wings);
+                if (config.wings == 6) dragonWing(matrices, queue, layer, light, side, state.age);
+                else wing(matrices, queue, layer, light, side, config.wings);
                 matrices.pop();
             }
             matrices.pop();
@@ -160,6 +178,38 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, P
             box(m, q, l, light, -4, -12.4f, 3, 4, -11.6f, 4, gold);
             box(m, q, l, light, -4, -12.4f, -3, -3, -11.6f, 3, gold);
             box(m, q, l, light, 3, -12.4f, -3, 4, -11.6f, 3, gold);
+        } else if (type == 10) {    // пиратская треуголка
+            box(m, q, l, light, -6.5f, -9.6f, -5, 6.5f, -8.4f, 5, 0xFF17131A);
+            box(m, q, l, light, -4.4f, -13, -4, 4.4f, -9.6f, 4, 0xFF221C26);
+            box(m, q, l, light, -6.5f, -11.6f, -5.4f, 6.5f, -9.4f, -4.4f, 0xFF17131A);
+            box(m, q, l, light, -6.5f, -10, -5.7f, 6.5f, -9.4f, -5.3f, 0xFFF2C14E);
+            box(m, q, l, light, -1.2f, -12.6f, -4.4f, 1.2f, -10.6f, -4.1f, 0xFFF4F4F4);
+        } else if (type == 11) {    // гриб
+            box(m, q, l, light, -6, -11, -6, 6, -8.4f, 6, 0xFFC4202C);
+            box(m, q, l, light, -4.5f, -13, -4.5f, 4.5f, -11, 4.5f, 0xFFD42C36);
+            box(m, q, l, light, -2.5f, -14.2f, -2.5f, 2.5f, -13, 2.5f, 0xFFE03A42);
+            box(m, q, l, light, -3.5f, -13.3f, -3.5f, -1.5f, -13, -1.5f, 0xFFF8F4EC);
+            box(m, q, l, light, 1.5f, -13.3f, 1, 3.5f, -13, 3, 0xFFF8F4EC);
+            box(m, q, l, light, -1.5f, -14.5f, -0.5f, 0.5f, -14.2f, 1.5f, 0xFFF8F4EC);
+            box(m, q, l, light, -4, -10.4f, -6.3f, -2, -9, -6, 0xFFF8F4EC);
+            box(m, q, l, light, 2.5f, -10.6f, -6.3f, 4.5f, -9.2f, -6, 0xFFF8F4EC);
+        } else if (type == 12) {    // кристальная корона, парит над головой
+            for (int i = 0; i < 8; i++) {
+                m.push();
+                m.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(i * 45f));
+                float tall = i % 2 == 0 ? 4.5f : 2.8f;
+                box(m, q, l, light, -0.8f, -10.5f - tall, -5.4f, 0.8f, -10.5f, -4.2f, i % 2 == 0 ? 0xFF8FE8FF : 0xFFB48CFF);
+                box(m, q, l, light, -0.4f, -11.3f - tall, -5.1f, 0.4f, -10.5f - tall, -4.5f, 0xFFE8FCFF);
+                m.pop();
+            }
+        } else if (type == 13) {    // лягушачья шапка
+            box(m, q, l, light, -4.6f, -10, -4.6f, 4.6f, -8.2f, 4.6f, 0xFF5CBF4A);
+            for (int side = -1; side <= 1; side += 2) {
+                float c = side * 2.8f;
+                box(m, q, l, light, c - 1.6f, -13, -3.6f, c + 1.6f, -10, -0.6f, 0xFF6FD45C);
+                box(m, q, l, light, c - 1.1f, -12.5f, -3.9f, c + 1.1f, -10.5f, -3.6f, 0xFFF8F8F8);
+                box(m, q, l, light, c - 0.5f, -12, -4.1f, c + 0.5f, -11, -3.9f, 0xFF101014);
+            }
         } else {                    // рога
             for (int side = -1; side <= 1; side += 2) {
                 float c = side * 3.2f;
@@ -186,6 +236,90 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, P
             box(m, q, l, light, x1, top[i], 0, x2, top[i] + 2, 0.8f, main);
             box(m, q, l, light, x1, top[i] + 2, 0.1f, x2, bottom[i], 0.6f, i % 2 == 0 ? main : tip);
         }
+    }
+
+    /** Крыло дракона: два сустава кости и перепонка из полос, внешняя часть отгибается. */
+    private static void dragonWing(MatrixStack m, OrderedRenderCommandQueue q, RenderLayer l, int light, int side, float age) {
+        int bone = 0xFF2A1420;
+        int skin = 0xFF7A1830;
+        for (int part = 0; part < 2; part++) {
+            if (part == 1) {
+                m.translate(side * 10f / 16f, -5f / 16f, 0f);
+                m.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(-side * (18f + (float) Math.sin(age * 0.15f - 1f) * 14f)));
+            }
+            for (int i = 0; i < 10; i++) {
+                float x1 = Math.min(side * i, side * (i + 1));
+                float x2 = x1 + 1;
+                float top = part == 0 ? -i * 0.5f : i * 0.45f;
+                float length = part == 0 ? 9f + (i % 5) : 13f - i + (i % 4) * 1.3f;
+                box(m, q, l, light, x1, top - 0.8f, -0.4f, x2, top + 0.8f, 1.2f, bone);
+                box(m, q, l, light, x1, top + 0.8f, 0.2f, x2, top + Math.max(1.5f, length), 0.6f, i % 2 == 0 ? skin : 0xFF651226);
+                if (i % 4 == 0) box(m, q, l, light, x1, top + 0.8f, -0.1f, x1 + 0.6f, top + length + 1f, 0.9f, bone);
+            }
+        }
+        box(m, q, l, light, side * 10 - 0.6f, 1.5f, -0.4f, side * 10 + 0.6f, 4.5f, 0.8f, 0xFFE8DCC8);
+    }
+
+    private static void backItem(MatrixStack m, OrderedRenderCommandQueue q, RenderLayer l, int light, int type, float age) {
+        if (type == 1) {            // рюкзак
+            box(m, q, l, light, -3.5f, 1, 2.2f, 3.5f, 10, 5.6f, 0xFF8A5A2E);
+            box(m, q, l, light, -3.7f, 0.8f, 2.2f, 3.7f, 3.6f, 5.9f, 0xFF6E4422);
+            box(m, q, l, light, -2.4f, 5.5f, 5.6f, 2.4f, 9, 6.6f, 0xFFA06C3A);
+            box(m, q, l, light, -0.6f, 3, 5.9f, 0.6f, 4.4f, 6.3f, 0xFFF2C14E);
+        } else if (type == 2) {     // меч за спиной
+            m.translate(0f, 5f / 16f, 3.2f / 16f);
+            m.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(40f));
+            box(m, q, l, light, -1.2f, -6, -0.4f, 1.2f, 11, 0.4f, 0xFF1A1A22);
+            box(m, q, l, light, -0.3f, -6, -0.6f, 0.3f, 10, 0.6f, 0xFF783CFF);
+            box(m, q, l, light, -0.6f, 11, -0.3f, 0.6f, 12.5f, 0.3f, 0xFF1A1A22);
+            box(m, q, l, light, -3, -7.2f, -0.8f, 3, -6, 0.8f, 0xFFF2C14E);
+            box(m, q, l, light, -0.7f, -11, -0.7f, 0.7f, -7.2f, 0.7f, 0xFF4A2CA8);
+            box(m, q, l, light, -1.1f, -12.4f, -1.1f, 1.1f, -11, 1.1f, 0xFFF2C14E);
+        } else {                    // ракетный ранец
+            for (int side = -1; side <= 1; side += 2) {
+                float c = side * 2.2f;
+                box(m, q, l, light, c - 1.6f, 1.5f, 2.2f, c + 1.6f, 10, 5.4f, 0xFFC8CCD8);
+                box(m, q, l, light, c - 1.1f, 0, 2.7f, c + 1.1f, 1.5f, 4.9f, 0xFFD43040);
+                box(m, q, l, light, c - 1, 10, 2.8f, c + 1, 11.4f, 4.8f, 0xFF30323C);
+                float flame = 2.5f + (float) Math.abs(Math.sin(age * 0.9f + side)) * 2.5f;
+                box(m, q, l, 0xF000F0, c - 0.7f, 11.4f, 3.1f, c + 0.7f, 11.4f + flame, 4.5f, 0xFFFF8A1E);
+                box(m, q, l, 0xF000F0, c - 0.35f, 11.4f, 3.4f, c + 0.35f, 11.4f + flame + 1.5f, 4.2f, 0xFFFFE060);
+            }
+        }
+    }
+
+    private static void tail(MatrixStack m, OrderedRenderCommandQueue q, RenderLayer l, int light, int type, float age) {
+        m.translate(0f, 10.5f / 16f, 2f / 16f);
+        int segments = type == 1 ? 8 : 6;
+        for (int i = 0; i < segments; i++) {
+            m.multiply(RotationAxis.POSITIVE_Y.rotationDegrees((float) Math.sin(age * 0.12f - i * 0.6f) * 9f));
+            m.multiply(RotationAxis.POSITIVE_X.rotationDegrees(type == 1 ? (i < 4 ? -12f : 14f) : 8f));
+            if (type == 1) {
+                box(m, q, l, light, -0.6f, -0.6f, 0, 0.6f, 0.6f, 2.2f, 0xFF8E1226);
+            } else {
+                float half = 1f + (float) Math.sin((i + 0.7f) / segments * Math.PI) * 1.5f;
+                box(m, q, l, light, -half, -half, 0, half, half, 2.4f, i >= segments - 2 ? 0xFFF8F4EC : 0xFFE8761E);
+            }
+            m.translate(0f, 0f, 2f / 16f);
+        }
+        if (type == 1) {
+            box(m, q, l, light, -1.8f, -0.4f, 0, 1.8f, 0.4f, 1.2f, 0xFFC01F36);
+            box(m, q, l, light, -1, -0.4f, 1.2f, 1, 0.4f, 2.4f, 0xFFC01F36);
+            box(m, q, l, light, -0.4f, -0.4f, 2.4f, 0.4f, 0.4f, 3.4f, 0xFFC01F36);
+        }
+    }
+
+    /** Маленький кубик-дух, который летает вокруг игрока. */
+    private static void pet(MatrixStack m, OrderedRenderCommandQueue q, RenderLayer l, float age) {
+        float a = age * 0.06f;
+        m.translate((float) Math.cos(a) * 0.85f, -0.25f + (float) Math.sin(age * 0.15f) * 0.08f, (float) Math.sin(a) * 0.85f);
+        m.multiply(RotationAxis.POSITIVE_Y.rotation((float) (Math.PI / 2) - a));
+        int light = 0xF000F0;
+        box(m, q, l, light, -2.2f, -2.2f, -2.2f, 2.2f, 2.2f, 2.2f, 0xFFB48CFF);
+        box(m, q, l, light, -1.4f, -0.8f, -2.5f, -0.5f, 0.5f, -2.2f, 0xFF101016);
+        box(m, q, l, light, 0.5f, -0.8f, -2.5f, 1.4f, 0.5f, -2.2f, 0xFF101016);
+        box(m, q, l, light, -1.2f, 2.2f, -1.2f, 1.2f, 3.4f, 1.2f, 0xFF8A5CE0);
+        box(m, q, l, light, -0.5f, 3.4f, -0.5f, 0.5f, 4.6f, 0.5f, 0xFF6A40C0);
     }
 
     private static void box(MatrixStack matrices, OrderedRenderCommandQueue queue, RenderLayer layer, int light,

@@ -24,6 +24,7 @@ public class AuraClient implements ClientModInitializer {
     private static KeyBinding freelookKey;
     private static KeyBinding brightKey;
     private static KeyBinding sonarKey;
+    private static KeyBinding hitboxKey;
     private static Perspective previousPerspective;
 
     @Override
@@ -37,6 +38,8 @@ public class AuraClient implements ClientModInitializer {
         brightKey = register("key.aura.bright", GLFW.GLFW_KEY_G, category);
         sonarKey = register("key.aura.sonar", GLFW.GLFW_KEY_V, category);
 
+        hitboxKey = register("key.aura.hitboxes", GLFW.GLFW_KEY_H, category);
+
         Friends.load();
         Target.register();
         LivingEntityFeatureRendererRegistrationCallback.EVENT.register((type, renderer, helper, context) -> {
@@ -45,7 +48,10 @@ public class AuraClient implements ClientModInitializer {
             }
         });
         HudElementRegistry.addFirst(Identifier.of("aura", "tone"), (context, tickCounter) -> Hud.tone(context));
-        HudElementRegistry.addLast(Identifier.of("aura", "hud"), (context, tickCounter) -> Hud.render(context));
+        HudElementRegistry.addLast(Identifier.of("aura", "hud"), (context, tickCounter) -> {
+            Effects.overlay(context);
+            Hud.render(context);
+        });
         ClientTickEvents.END_CLIENT_TICK.register(this::tick);
     }
 
@@ -71,11 +77,17 @@ public class AuraClient implements ClientModInitializer {
         Cosmetics.tick(client);
         Target.tick(client);
         World.tick(client);
+        CombatFx.tick(client);
         while (brightKey.wasPressed()) {
             config.fullBright = !config.fullBright;
             config.save();
         }
         while (sonarKey.wasPressed()) Extras.sonar(client);
         Extras.tick(client);
+        Effects.tick(client);
+        while (hitboxKey.wasPressed()) {
+            config.hitboxes = (config.hitboxes + 1) % 4;
+            config.save();
+        }
     }
 }

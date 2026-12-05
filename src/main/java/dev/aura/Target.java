@@ -2,6 +2,7 @@ package dev.aura;
 
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.util.ActionResult;
@@ -14,6 +15,10 @@ public final class Target {
     public static void register() {
         AttackEntityCallback.EVENT.register((attacker, world, hand, entity, hit) -> {
             MinecraftClient client = MinecraftClient.getInstance();
+            if (attacker == client.player && entity instanceof LivingEntity living) {
+                CombatFx.hit(living);
+                if (AuraClient.config.hitstop) Effects.punchTicks = 3;
+            }
             if (attacker == client.player && entity instanceof PlayerEntity other) {
                 player = other;
                 ticks = 80;

@@ -27,6 +27,7 @@ public class HeldItemMixin {
         float side = arm == Arm.RIGHT ? 0.56f : -0.56f;
         float scale = Math.max(10, Math.min(200, pos.scale)) / 100f;
         matrices.translate(pos.x / 100f, pos.y / 100f, -pos.z / 100f);
+        if (AuraClient.config.lowShield && item.isOf(net.minecraft.item.Items.SHIELD)) matrices.translate(0f, -0.25f, 0f);
         // масштаб вокруг самой руки, иначе на экране размер не меняется
         matrices.translate(side, -0.52f, -0.72f);
         matrices.scale(scale, scale, scale);

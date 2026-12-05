@@ -67,16 +67,55 @@ public class Config {
     public boolean rarityBeam = false;
     public boolean crystalEffects = false;
     public boolean chunkBorders = false;
+    public int targetFx = 1;          // 0 нет, 1 спираль, 2 квадратик
+    public boolean killSoul = true;
+    public boolean itemPhysics = true;
+    public int crosshairColor = 0;
+    public int[] crosshairRows = defaultCrosshair();
+    public int back = 0;              // 0 нет, 1 рюкзак, 2 меч, 3 ракетный ранец
+    public int tail = 0;              // 0 нет, 1 дьявольский, 2 лисий
+    public boolean pet = false;
+    public int hitboxes = 0;          // 0 нет, 1 игроки, 2 мобы, 3 все
+    public int hitboxColor = 1;
+    public int imgSaturation = 3;
+    public int imgContrast = 1;
+    public int imgBrightness = 1;
+    public int fogMode = 0;
+    public int fogRed = 183;
+    public int fogGreen = 140;
+    public int fogBlue = 255;
+    public int fogStrength = 50;
+    public int skyEffect = 0;
+    public int totemMode = 0;
+    public boolean hitstop = false;
+    public boolean hurtEdge = false;
+    public boolean lowFire = false;
+    public boolean lowShield = false;
+    public boolean outline = false;
+    public boolean trajectory = false;
+    public boolean pickupFlash = false;
     public boolean friends = true;
     public boolean skin = true;
     public int cosmetic = 0;    // 0 нет, 1 нимб, 2 аура, 3 след
+
+    public static int[] defaultCrosshair() {
+        int[] rows = new int[15];
+        for (int i = 3; i <= 11; i++) {
+            if (i >= 6 && i <= 8) continue;
+            rows[7] |= 1 << i;
+            rows[i] |= 1 << 7;
+        }
+        return rows;
+    }
 
     private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("aura.json");
 
     public static Config load() {
         try {
             Config config = new Gson().fromJson(Files.readString(FILE), Config.class);
-            return config != null ? config : new Config();
+            if (config == null) return new Config();
+            if (config.crosshairRows == null || config.crosshairRows.length != 15) config.crosshairRows = defaultCrosshair();
+            return config;
         } catch (IOException | RuntimeException e) {
             return new Config();
         }

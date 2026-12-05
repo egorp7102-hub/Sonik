@@ -221,11 +221,25 @@ public final class Hud {
         context.drawCenteredTextWithShadow(client.textRenderer, label, x + width / 2, y + 6, WHITE);
     }
 
+    public static int crosshairColor() {
+        int[] colors = {0xFFB48CFF, 0xFFFFFFFF, 0xFFFF3040, 0xFF40FF60, 0xFFFFE040, 0xFF40E0FF};
+        return colors[Math.floorMod(AuraClient.config.crosshairColor, colors.length)];
+    }
+
     public static void crosshair(DrawContext context, int style) {
         int x = context.getScaledWindowWidth() / 2;
         int y = context.getScaledWindowHeight() / 2;
         int color = 0xFFB48CFF;
-        if (style == 1) {
+        if (style == 4) {
+            int[] rows = AuraClient.config.crosshairRows;
+            for (int row = 0; row < rows.length; row++) {
+                for (int col = 0; col < 15; col++) {
+                    if ((rows[row] & (1 << col)) != 0) {
+                        context.fill(x - 7 + col, y - 7 + row, x - 6 + col, y - 6 + row, crosshairColor());
+                    }
+                }
+            }
+        } else if (style == 1) {
             context.fill(x - 1, y - 1, x + 1, y + 1, color);
         } else if (style == 2) {
             context.fill(x - 6, y, x - 2, y + 1, color);

@@ -2,6 +2,22 @@
   "required": true,
   "package": "dev.aura.mixin",
   "compatibilityLevel": "JAVA_21",
-  "client": ["GameRendererMixin", "InGameHudMixin", "CameraMixin", "EntityMixin", "SkinMixin", "HeldItemMixin"],
-  "injectors": { "defaultRequire": 1 }
+  "client": [
+    "GameRendererMixin",
+    "InGameHudMixin",
+    "CameraMixin",
+    "EntityMixin",
+    "SkinMixin",
+    "HeldItemMixin",
+    "ItemStateMixin",
+    "ItemPhysicsMixin",
+    "HitboxMixin",
+    "PostEffectInvoker",
+    "FireMixin",
+    "TotemMixin",
+    "FogMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
 }
