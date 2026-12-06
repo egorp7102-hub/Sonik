@@ -91,6 +91,6 @@ public final class Addons {
     }
 
     private static void click(MinecraftClient client, float pitch, Config c) {
-        client.getSoundManager().play(PositionedSoundInstance.master(SoundEvents.UI_BUTTON_CLICK, pitch));
+        client.getSoundManager().play(PositionedSoundInstance.master(SoundEvents.UI_BUTTON_CLICK.value(), pitch));
     }
 }
