@@ -38,6 +38,12 @@ public final class CombatFx {
         target = entity;
         targetTicks = 60;
         RECENT.put(entity, 100);
+        Fx3D.hit(entity);
+    }
+
+    /** Тот, кого бьём сейчас: нужен карточке и объёмным эффектам. */
+    public static LivingEntity target() {
+        return target != null && target.isAlive() && !target.isRemoved() ? target : null;
     }
 
     public static void tick(MinecraftClient client) {
@@ -56,7 +62,7 @@ public final class CombatFx {
             Map.Entry<LivingEntity, Integer> entry = recent.next();
             LivingEntity entity = entry.getKey();
             if (entity.isDead()) {
-                if (c.killSoul) SOULS.add(new Soul(entity));
+                if (c.killSoul) Fx3D.death(entity);
                 recent.remove();
             } else if (entity.isRemoved() || entry.getValue() <= 1) {
                 recent.remove();
@@ -66,18 +72,6 @@ public final class CombatFx {
         }
 
         if (target != null && (--targetTicks <= 0 || !target.isAlive() || target.isRemoved())) target = null;
-        if (target != null && c.targetFx != 0 && client.player.canSee(target)) {
-            ParticleEffect dust = new DustParticleEffect(COLORS[Math.floorMod(c.markerColor, COLORS.length)], 0.7f);
-            if (c.targetFx == 1) spiral(client, target, dust);
-            else if (age % 3 == 0) square(client, target, dust);
-        }
-
-        Iterator<Soul> souls = SOULS.iterator();
-        while (souls.hasNext()) {
-            Soul soul = souls.next();
-            if (soul.ticks % 2 == 0) draw(client, soul);
-            if (++soul.ticks > 44) souls.remove();
-        }
     }
 
     private static void spiral(MinecraftClient client, LivingEntity entity, ParticleEffect dust) {

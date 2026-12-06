@@ -41,6 +41,7 @@ public class AuraClient implements ClientModInitializer {
         hitboxKey = register("key.aura.hitboxes", GLFW.GLFW_KEY_H, category);
 
         Friends.load();
+        Addons.register();
         Target.register();
         LivingEntityFeatureRendererRegistrationCallback.EVENT.register((type, renderer, helper, context) -> {
             if (renderer instanceof PlayerEntityRenderer<?> player) {
@@ -74,10 +75,10 @@ public class AuraClient implements ClientModInitializer {
             client.options.setPerspective(previousPerspective);
             freelook = false;
         }
-        Cosmetics.tick(client);
         Target.tick(client);
         World.tick(client);
         CombatFx.tick(client);
+        Addons.tick(client);
         while (brightKey.wasPressed()) {
             config.fullBright = !config.fullBright;
             config.save();

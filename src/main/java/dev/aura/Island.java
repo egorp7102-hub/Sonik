@@ -1,0 +1,95 @@
+package dev.aura;
+
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.network.PlayerListEntry;
+import net.minecraft.entity.LivingEntity;
+
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+
+/** Верхняя плашка (название, пинг, FPS, время) и карточка того, кого бьёшь: имя, сердца, полоска. */
+public final class Island {
+    private static final int PANEL = 0xE0121022;
+    private static final int EDGE = 0xFF2C2748;
+    private static final int ACCENT = 0xFF8A5CFF;
+    private static LivingEntity shown;
+    private static float shownHealth;
+    private static float appear;
+    private static long last;
+
+    /** Плашка с закруглёнными углами. */
+    public static void pill(DrawContext c, int x, int y, int w, int h, int color) {
+        c.fill(x + 2, y, x + w - 2, y + h, color);
+        c.fill(x, y + 2, x + w, y + h - 2, color);
+        c.fill(x + 1, y + 1, x + w - 1, y + h - 1, color);
+    }
+
+    public static void top(DrawContext context, MinecraftClient client) {
+        if (!AuraClient.config.topBar || client.player == null) return;
+        int ping = 0;
+        if (client.getNetworkHandler() != null) {
+            PlayerListEntry entry = client.getNetworkHandler().getPlayerListEntry(client.player.getUuid());
+            if (entry != null) ping = entry.getLatency();
+        }
+        String time = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"));
+        String text = "Aura Client  /  " + ping + " ms  /  " + client.getCurrentFps() + " FPS  /  " + time;
+        int w = client.textRenderer.getWidth(text) + 34;
+        int x = (context.getScaledWindowWidth() - w) / 2;
+        int y = 4;
+        pill(context, x, y, w, 20, PANEL);
+        pill(context, x + 4, y + 3, 14, 14, ACCENT);
+        context.drawTextWithShadow(client.textRenderer, "A", x + 9, y + 6, 0xFFFFFFFF);
+        context.drawTextWithShadow(client.textRenderer, text, x + 24, y + 6, 0xFFE8E4FF);
+    }
+
+    /** Карточка цели. Работает для игроков и любых существ: свинья, зомби, игрок. */
+    public static void target(DrawContext context, MinecraftClient client) {
+        Config config = AuraClient.config;
+        LivingEntity entity = config.targetCard ? CombatFx.target() : null;
+        long now = System.currentTimeMillis();
+        float dt = Math.min(0.1f, (now - last) / 1000f);
+        last = now;
+        if (entity != null) {
+            if (entity != shown) {
+                shown = entity;
+                shownHealth = entity.getHealth();
+            }
+            appear = Math.min(1f, appear + dt * 6f);
+        } else {
+            appear = Math.max(0f, appear - dt * 5f);
+            if (appear <= 0f) {
+                shown = null;
+                return;
+            }
+        }
+        LivingEntity e = shown;
+        if (e == null) return;
+        float max = Math.max(1f, e.getMaxHealth());
+        float health = Math.max(0f, e.getHealth());
+        shownHealth += (health - shownHealth) * Math.min(1f, dt * 8f);
+        String name = e.getName().getString();
+        String hp = String.format("%.1f / %.1f HP", health, max);
+        String hearts = String.format("%.1f ♥", health / 2f);
+        int w = Math.max(118, Math.max(client.textRenderer.getWidth(name), client.textRenderer.getWidth(hp)
+                + client.textRenderer.getWidth(hearts) + 10) + 46);
+        int h = 36;
+        int x = context.getScaledWindowWidth() / 2 + 26;
+        int y = context.getScaledWindowHeight() / 2 + 18 + (int) ((1f - appear) * 8);
+        int fade = (int) (appear * 255) << 24;
+        if ((fade >>> 24) < 8) return;
+        pill(context, x, y, w, h, (PANEL & 0x00FFFFFF) | Math.min(0xE0, (int) (appear * 0xE0)) << 24);
+        pill(context, x + 5, y + 6, 22, 22, ACCENT);
+        String initial = name.isEmpty() ? "?" : name.substring(0, 1).toUpperCase();
+        context.drawCenteredTextWithShadow(client.textRenderer, initial, x + 16, y + 13, 0xFFFFFFFF);
+        context.drawTextWithShadow(client.textRenderer, name, x + 33, y + 6, 0xFFFFFFFF);
+        context.drawTextWithShadow(client.textRenderer, hp, x + 33, y + 17, 0xFFB9B3D6);
+        context.drawTextWithShadow(client.textRenderer, hearts, x + w - client.textRenderer.getWidth(hearts) - 6, y + 17, 0xFFFF6A7A);
+        int barX = x + 33;
+        int barW = w - 40;
+        context.fill(barX, y + 28, barX + barW, y + 31, 0xFF2A2640);
+        float share = Math.max(0f, Math.min(1f, shownHealth / max));
+        int color = share > 0.5f ? 0xFF9B6BFF : share > 0.25f ? 0xFFFFC928 : 0xFFFF4050;
+        context.fill(barX, y + 28, barX + (int) (barW * share), y + 31, color);
+    }
+}

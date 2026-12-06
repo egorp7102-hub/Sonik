@@ -4,169 +4,275 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.pack.PackScreen;
 import net.minecraft.client.gui.widget.ButtonWidget;
+import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.client.option.CloudRenderMode;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
 import net.minecraft.text.Text;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.function.IntConsumer;
+import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 
-/** Меню по правому Shift с вкладками слева. */
+/** Меню по правому Shift: вкладки сверху, карточки модулей с переключателями, поиск. */
 public class AuraScreen extends Screen {
-    private static final String[] TABS = {"PvP", "Визуалы", "Экран", "HUD", "Косметика", "Руки", "Мир", "Ещё"};
+    private static final String[] TABS = {"Бой", "Игрок", "Мир", "Экран", "HUD", "Конфиги"};
     private static final String[] CROSSHAIRS = {"обычный", "точка", "крест", "квадрат", "свой"};
-    private static final String[] PARTICLES = {"нет", "нимб", "аура", "огненный след"};
+    private static final String[] PARTICLES = {"нет", "нимб", "аура", "след"};
     private static final String[] HITS = {"нет", "сердца", "искры", "криты"};
     private static final String[] COLORS = {"белый", "фиолетовый", "красный", "золотой"};
-    private static final String[] HATS = {"нет", "цилиндр", "корона", "колпак мага", "кошачьи уши", "рога", "шапка Санты", "наушники", "очки", "нимб", "пиратская", "гриб", "кристальная корона", "лягушка"};
-    private static final String[] WINGS = {"нет", "ангел", "демон", "аура", "бабочка", "ледяные", "дракон"};
+    private static final String[] HATS = {"нет", "цилиндр", "корона", "колпак мага", "кошачьи уши", "рога", "шапка Санты",
+            "наушники", "очки", "нимб", "пиратская", "гриб", "кристальная корона", "лягушка", "китайская шляпа",
+            "ёлочка", "рога оленя", "колпак эльфа"};
+    private static final String[] WINGS = {"нет", "ангел", "демон", "аура", "бабочка", "ледяные", "дракон",
+            "снежные", "призрачные", "снежинки"};
     private static final String[] TONES = {"обычный", "тёплый", "холодный", "фиолетовый", "закат", "нуар", "dreamcore", "film"};
     private static final String[] STRENGTH = {"слабо", "средне", "сильно"};
     private static final String[] WEATHER = {"как на сервере", "ясно", "дождь", "гроза"};
-    private static final String[] CAPES = {"нет", "фиолетовый", "чёрный", "красный", "золотой"};
+    private static final String[] CAPES = {"нет", "фиолетовый", "чёрный", "красный", "золотой", "новогодний", "ёлочный"};
     private static final String[] FX = {"нет", "спираль", "квадратик"};
-    private static final String[] BACKS = {"нет", "рюкзак", "меч", "ракетный ранец"};
+    private static final String[] BACKS = {"нет", "рюкзак", "меч", "ракетный ранец", "мешок с подарками", "гирлянда"};
     private static final String[] TAILS = {"нет", "дьявольский", "лисий"};
     private static final String[] BOXES = {"нет", "игроки", "мобы", "все"};
     private static final String[] BOX_COLORS = {"белый", "фиолетовый", "красный", "зелёный", "жёлтый", "голубой"};
-    private static final Item[] TAB_ICONS = {Items.DIAMOND_SWORD, Items.SPYGLASS, Items.PAINTING, Items.MAP,
-            Items.DIAMOND_HELMET, Items.STICK, Items.GRASS_BLOCK, Items.NETHER_STAR};
-    /** Значок кнопки подбирается по началу её надписи. */
-    private static final Object[][] ICONS = {
-            {"Рамка", Items.ITEM_FRAME}, {"Цвет рамки", Items.GLOWSTONE_DUST}, {"Здоровье", Items.GOLDEN_APPLE},
-            {"Эффект на цели", Items.BLAZE_POWDER}, {"Душа", Items.SOUL_LANTERN}, {"Тотемы", Items.TOTEM_OF_UNDYING},
-            {"Таймеры", Items.CLOCK}, {"Прицел", Items.TARGET}, {"Частицы вокруг", Items.END_ROD},
-            {"Частицы удара", Items.REDSTONE}, {"Погода", Items.SUNFLOWER}, {"Кольцо", Items.RABBIT_FOOT},
-            {"Буст", Items.FIREWORK_ROCKET}, {"Сонар", Items.COMPASS}, {"Цвет экрана", Items.PAINTING},
-            {"Сила цвета", Items.GLOWSTONE_DUST}, {"Тёмные края", Items.BLACK_DYE}, {"Полоска", Items.COOKED_BEEF},
-            {"Что даст", Items.BREAD}, {"Яркость", Items.TORCH}, {"Уровень", Items.LANTERN},
-            {"Переместить", Items.COMPASS}, {"FPS", Items.REDSTONE}, {"Координаты", Items.MAP},
-            {"Пинг", Items.ENDER_PEARL}, {"Клавиши", Items.LEVER}, {"Броня", Items.IRON_CHESTPLATE},
-            {"Друзья", Items.PLAYER_HEAD}, {"Шляпа", Items.LEATHER_HELMET}, {"Крылья", Items.ELYTRA},
-            {"Плащ", Items.RED_BANNER}, {"Свой скин", Items.ARMOR_STAND}, {"За спиной", Items.CHEST},
-            {"Хвост", Items.FEATHER}, {"Летающий", Items.AMETHYST_SHARD}, {"Настроить руки", Items.STICK},
-            {"Светлячки", Items.GLOW_BERRIES}, {"Пыль", Items.GUNPOWDER}, {"Падающие", Items.OAK_LEAVES},
-            {"Брызги", Items.WATER_BUCKET}, {"Луч", Items.BEACON}, {"Эффекты кристаллов", Items.END_CRYSTAL},
-            {"Границы", Items.GLASS}, {"Физика", Items.DIAMOND}, {"Ресурспаки", Items.BOOK},
-            {"Нарисовать", Items.WRITABLE_BOOK}, {"Небо и цвет", Items.NETHER_STAR}, {"Бой и обзор", Items.IRON_SWORD}, {"Хитбоксы", Items.BOW}, {"Цвет хитбоксов", Items.PURPLE_DYE}};
-    private final List<ButtonWidget> iconButtons = new ArrayList<>();
-    private final List<ItemStack> icons = new ArrayList<>();
+    private static final String[] TOTEM = {"обычная", "скрыта", "с сиянием"};
+
+    private static final int PANEL = 0xF2101020;
+    private static final int CARD = 0xFF1A1830;
+    private static final int CARD_HOVER = 0xFF25224A;
+    private static final int ACCENT = 0xFF7A5CFF;
+    private static final int TEXT = 0xFFEDEBFF;
+    private static final int MUTED = 0xFF9A96BE;
+
     private static int tab;
-    private int row;
+    private static String query = "";
+
+    /** Одна карточка: название, описание и либо переключатель, либо значение, либо стрелка. */
+    private static final class Mod {
+        final String name;
+        final String desc;
+        final Supplier<Boolean> on;      // переключатель
+        final Supplier<String> value;    // значение списка
+        final Runnable action;
+
+        Mod(String name, String desc, Supplier<Boolean> on, Supplier<String> value, Runnable action) {
+            this.name = name;
+            this.desc = desc;
+            this.on = on;
+            this.value = value;
+            this.action = action;
+        }
+    }
+
+    private final List<Mod> shown = new ArrayList<>();
+    private final List<ButtonWidget> cardButtons = new ArrayList<>();
+    private TextFieldWidget search;
+    private int scroll;
+    private int left;
+    private int top;
+    private int panelW;
+    private int panelH;
+    private int cardW;
+    private int visibleRows;
+    private static final int CARD_H = 38;
+    private static final int GAP = 6;
 
     public AuraScreen() {
-        super(Text.literal("Aura Launcher"));
+        super(Text.literal("Aura Client"));
     }
 
     @Override
     protected void init() {
-        Config c = AuraClient.config;
-        iconButtons.clear();
-        icons.clear();
+        panelW = Math.min(width - 16, 430);
+        panelH = Math.min(height - 16, 270);
+        left = (width - panelW) / 2;
+        top = (height - panelH) / 2;
+        cardW = (panelW - 24 - GAP * 2) / 3;
+        visibleRows = Math.max(1, (panelH - 92) / (CARD_H + GAP));
+
+        int tabX = left + 40;
         for (int i = 0; i < TABS.length; i++) {
             int index = i;
-            String label = (tab == i ? "▶ " : "") + TABS[i];
-            icon(addDrawableChild(ButtonWidget.builder(Text.literal(label), pressed -> {
+            int w = textRenderer.getWidth(TABS[i]) + 14;
+            ButtonWidget button = ButtonWidget.builder(Text.empty(), pressed -> {
                 tab = index;
-                clearAndInit();
-            }).dimensions(width / 2 - 166, height / 2 - 70 + i * 22, 101, 20).build()), TAB_ICONS[i]);
+                scroll = 0;
+                rebuild();
+            }).dimensions(tabX, top + 8, w, 18).build();
+            button.setAlpha(0f);
+            addDrawableChild(button);
+            tabX += w + 4;
         }
-        row = 0;
-        if (tab == 0) {
-            toggle("Рамка на цели", () -> c.marker, () -> c.marker = !c.marker);
-            cycle("Цвет рамки", COLORS, () -> c.markerColor, () -> c.markerColor = (c.markerColor + 1) % COLORS.length);
-            toggle("Здоровье цели", () -> c.targetHud, () -> c.targetHud = !c.targetHud);
-            cycle("Эффект на цели", FX, () -> c.targetFx, () -> c.targetFx = (c.targetFx + 1) % FX.length);
-            toggle("Душа при убийстве", () -> c.killSoul, () -> c.killSoul = !c.killSoul);
-            toggle("Тотемы, яблоки, стрелы", () -> c.items, () -> c.items = !c.items);
-            toggle("Таймеры эффектов", () -> c.effects, () -> c.effects = !c.effects);
-        } else if (tab == 1) {
-            cycle("Прицел", CROSSHAIRS, () -> c.crosshair, () -> c.crosshair = (c.crosshair + 1) % CROSSHAIRS.length);
-            cycle("Частицы вокруг", PARTICLES, () -> c.cosmetic, () -> c.cosmetic = (c.cosmetic + 1) % 4);
-            cycle("Частицы удара", HITS, () -> c.hitParticles, () -> c.hitParticles = (c.hitParticles + 1) % HITS.length);
-            cycle("Погода", WEATHER, () -> c.weather, () -> c.weather = (c.weather + 1) % WEATHER.length);
-            toggle("Кольцо при прыжке", () -> c.jumpRing, () -> c.jumpRing = !c.jumpRing);
-            add(() -> "Буст FPS (применить)", this::boost);
-            add(() -> "Сонар (клавиша V)", () -> {
-                Extras.sonar(client);
-                close();
-            });
-        } else if (tab == 2) {
-            cycle("Цвет экрана", TONES, () -> c.screenTone, () -> c.screenTone = (c.screenTone + 1) % TONES.length);
-            cycle("Сила цвета", STRENGTH, () -> c.toneStrength, () -> c.toneStrength = (c.toneStrength + 1) % 3);
-            toggle("Тёмные края", () -> c.vignette, () -> c.vignette = !c.vignette);
-            toggle("Полоска насыщения", () -> c.saturation, () -> c.saturation = !c.saturation);
-            toggle("Что даст еда в руке", () -> c.foodPreview, () -> c.foodPreview = !c.foodPreview);
-            toggle("Яркость (G)", () -> c.fullBright, () -> c.fullBright = !c.fullBright);
-            toggle("Уровень освещения", () -> c.lightLevel, () -> c.lightLevel = !c.lightLevel);
-        } else if (tab == 3) {
-            add(() -> "Переместить и размер...", () -> client.setScreen(new HudEditScreen()));
-            toggle("FPS", () -> c.fps, () -> c.fps = !c.fps);
-            toggle("Координаты", () -> c.coords, () -> c.coords = !c.coords);
-            toggle("Пинг", () -> c.ping, () -> c.ping = !c.ping);
-            toggle("Клавиши", () -> c.keys, () -> c.keys = !c.keys);
-            toggle("Броня", () -> c.armor, () -> c.armor = !c.armor);
-            toggle("Друзья", () -> c.friends, () -> c.friends = !c.friends);
-        } else if (tab == 7) {
-            cycle("Хитбоксы (H)", BOXES, () -> c.hitboxes, () -> c.hitboxes = (c.hitboxes + 1) % BOXES.length);
-            cycle("Цвет хитбоксов", BOX_COLORS, () -> c.hitboxColor, () -> c.hitboxColor = (c.hitboxColor + 1) % BOX_COLORS.length);
-            toggle("Физика предметов", () -> c.itemPhysics, () -> c.itemPhysics = !c.itemPhysics);
-            add(() -> "Ресурспаки...", () -> client.setScreen(new PackScreen(client.getResourcePackManager(), manager -> {
-                client.options.refreshResourcePacks(manager);
-                client.setScreen(this);
-            }, client.getResourcePackDir(), Text.translatable("resourcePack.title"))));
-            add(() -> "Нарисовать прицел...", () -> client.setScreen(new CrosshairScreen()));
-            add(() -> "Небо и цвет...", () -> client.setScreen(new SkyScreen()));
-            add(() -> "Бой и обзор...", () -> client.setScreen(new CombatScreen()));
-        } else if (tab == 6) {
-            toggle("Светлячки ночью", () -> c.fireflies, () -> c.fireflies = !c.fireflies);
-            toggle("Пыль в пещерах", () -> c.caveDust, () -> c.caveDust = !c.caveDust);
-            toggle("Падающие листья", () -> c.fallingLeaves, () -> c.fallingLeaves = !c.fallingLeaves);
-            toggle("Брызги воды", () -> c.waterSplashes, () -> c.waterSplashes = !c.waterSplashes);
-            toggle("Луч редкости предметов", () -> c.rarityBeam, () -> c.rarityBeam = !c.rarityBeam);
-            toggle("Эффекты кристаллов Энда", () -> c.crystalEffects, () -> c.crystalEffects = !c.crystalEffects);
-            toggle("Границы чанка", () -> c.chunkBorders, () -> c.chunkBorders = !c.chunkBorders);
-        } else if (tab == 5) {
-            add(() -> "Настроить руки и меч...", () -> client.setScreen(new HandScreen()));
-        } else {
-            cycle("Шляпа", HATS, () -> c.hat, () -> c.hat = (c.hat + 1) % HATS.length);
-            cycle("Крылья", WINGS, () -> c.wings, () -> c.wings = (c.wings + 1) % WINGS.length);
-            cycle("Плащ", CAPES, () -> c.cape, () -> c.cape = (c.cape + 1) % CAPES.length);
-            toggle("Свой скин", () -> c.skin, () -> c.skin = !c.skin);
-            cycle("За спиной", BACKS, () -> c.back, () -> c.back = (c.back + 1) % BACKS.length);
-            cycle("Хвост", TAILS, () -> c.tail, () -> c.tail = (c.tail + 1) % TAILS.length);
-            toggle("Летающий дух", () -> c.pet, () -> c.pet = !c.pet);
+        search = new TextFieldWidget(textRenderer, left + panelW - 112, top + 8, 104, 18, Text.literal("Поиск"));
+        search.setPlaceholder(Text.literal("Поиск..."));
+        search.setText(query);
+        search.setChangedListener(text -> {
+            query = text;
+            scroll = 0;
+            rebuildCards();
+        });
+        addDrawableChild(search);
+        rebuildCards();
+    }
+
+    private void rebuild() {
+        rebuildCards();
+    }
+
+    private void rebuildCards() {
+        for (ButtonWidget button : cardButtons) remove(button);
+        cardButtons.clear();
+        shown.clear();
+        List<Mod> all = new ArrayList<>();
+        fill(all);
+        String q = query.toLowerCase(Locale.ROOT).trim();
+        for (Mod mod : all) {
+            if (q.isEmpty() || mod.name.toLowerCase(Locale.ROOT).contains(q) || mod.desc.toLowerCase(Locale.ROOT).contains(q)) {
+                shown.add(mod);
+            }
+        }
+        // при поиске ищем по всем вкладкам
+        if (!q.isEmpty()) {
+            shown.clear();
+            int saved = tab;
+            for (int t = 0; t < TABS.length; t++) {
+                tab = t;
+                List<Mod> part = new ArrayList<>();
+                fill(part);
+                for (Mod mod : part) {
+                    if (mod.name.toLowerCase(Locale.ROOT).contains(q) || mod.desc.toLowerCase(Locale.ROOT).contains(q)) shown.add(mod);
+                }
+            }
+            tab = saved;
+        }
+        int rows = (shown.size() + 2) / 3;
+        scroll = Math.max(0, Math.min(scroll, Math.max(0, rows - visibleRows)));
+        for (int i = 0; i < shown.size(); i++) {
+            int row = i / 3 - scroll;
+            if (row < 0 || row >= visibleRows) continue;
+            Mod mod = shown.get(i);
+            int x = left + 12 + (i % 3) * (cardW + GAP);
+            int y = top + 38 + row * (CARD_H + GAP);
+            ButtonWidget button = ButtonWidget.builder(Text.empty(), pressed -> {
+                mod.action.run();
+                AuraClient.config.save();
+            }).dimensions(x, y, cardW, CARD_H).build();
+            button.setAlpha(0f);
+            cardButtons.add(button);
+            addDrawableChild(button);
         }
     }
 
-    private void toggle(String name, Supplier<Boolean> value, Runnable action) {
-        add(() -> name + ": " + (value.get() ? "вкл" : "выкл"), action);
-    }
+    // ---------- содержимое вкладок ----------
 
-    private void cycle(String name, String[] options, Supplier<Integer> value, Runnable action) {
-        add(() -> name + ": " + options[Math.floorMod(value.get(), options.length)], action);
-    }
-
-    private void add(Supplier<String> label, Runnable action) {
-        ButtonWidget button = addDrawableChild(ButtonWidget.builder(Text.literal(label.get()), pressed -> {
-            action.run();
-            AuraClient.config.save();
-            pressed.setMessage(Text.literal(label.get()));
-        }).dimensions(width / 2 - 55, height / 2 - 70 + row++ * 24, 215, 20).build());
-        for (Object[] entry : ICONS) {
-            if (label.get().startsWith((String) entry[0])) {
-                icon(button, (Item) entry[1]);
-                break;
+    private void fill(List<Mod> out) {
+        Config c = AuraClient.config;
+        switch (tab) {
+            case 0 -> {
+                toggle(out, "Рамка на цели", "Вращающаяся рамка вокруг игрока", () -> c.marker, () -> c.marker = !c.marker);
+                list(out, "Цвет рамки", "Цвет рамки и эффектов на цели", COLORS, () -> c.markerColor, v -> c.markerColor = v);
+                toggle(out, "Карточка цели", "Имя, сердца и полоска здоровья того, кого бьёшь", () -> c.targetCard, () -> c.targetCard = !c.targetCard);
+                list(out, "Анимация удара", "Объёмный эффект при каждом ударе", Fx3D.HIT_NAMES, () -> c.hitAnim, v -> c.hitAnim = v);
+                list(out, "Эффект на цели", "Объёмная спираль или квадрат на цели", FX, () -> c.targetFx, v -> c.targetFx = v);
+                toggle(out, "Тело при смерти", "Из убитого вылетает его тело и разлетается кубами", () -> c.killSoul, () -> c.killSoul = !c.killSoul);
+                list(out, "Частицы удара", "Сердца, искры или криты при ударе по игроку", HITS, () -> c.hitParticles, v -> c.hitParticles = v);
+                list(out, "Тотем", "Анимация тотема бессмертия", TOTEM, () -> c.totemMode, v -> c.totemMode = v);
+                toggle(out, "Hitstop", "Короткий толчок камеры при ударе", () -> c.hitstop, () -> c.hitstop = !c.hitstop);
+                toggle(out, "Красные края", "Края экрана краснеют при уроне", () -> c.hurtEdge, () -> c.hurtEdge = !c.hurtEdge);
+                toggle(out, "Низкий огонь", "Огонь на экране ниже", () -> c.lowFire, () -> c.lowFire = !c.lowFire);
+                toggle(out, "Низкий щит", "Щит в руке опущен ниже", () -> c.lowShield, () -> c.lowShield = !c.lowShield);
+                toggle(out, "Траектория", "Линия полёта лука, жемчуга, снежка", () -> c.trajectory, () -> c.trajectory = !c.trajectory);
+                list(out, "Хитбоксы (H)", "Коробки вокруг игроков и мобов", BOXES, () -> c.hitboxes, v -> c.hitboxes = v);
+                list(out, "Цвет хитбоксов", "Цвет линий хитбокса", BOX_COLORS, () -> c.hitboxColor, v -> c.hitboxColor = v);
+                toggle(out, "Прочность у прицела", "Проценты прочности предмета и брони", () -> c.durability, () -> c.durability = !c.durability);
+                toggle(out, "Тотемы, яблоки, стрелы", "Счётчик нужных предметов", () -> c.items, () -> c.items = !c.items);
+                toggle(out, "Таймеры эффектов", "Сколько осталось у зелий", () -> c.effects, () -> c.effects = !c.effects);
+            }
+            case 1 -> {
+                list(out, "Шляпа", "Объёмные шляпы: китайская, ёлочка, олень, эльф", HATS, () -> c.hat, v -> c.hat = v);
+                list(out, "Крылья", "Крылья дракона, снежные, призрачные, снежинки", WINGS, () -> c.wings, v -> c.wings = v);
+                list(out, "Нимб, аура, след", "Объёмный нимб, аура или светящийся след", PARTICLES, () -> c.cosmetic, v -> c.cosmetic = v);
+                list(out, "Плащ", "Плащ с цветом, в том числе новогодний", CAPES, () -> c.cape, v -> c.cape = v);
+                list(out, "За спиной", "Рюкзак, меч, ранец, мешок подарков, гирлянда", BACKS, () -> c.back, v -> c.back = v);
+                list(out, "Хвост", "Хвост, который виляет", TAILS, () -> c.tail, v -> c.tail = v);
+                list(out, "Питомец", "Объёмный питомец бегает за тобой", Pets.NAMES, () -> c.petType, v -> c.petType = v);
+                toggle(out, "Облако со снегом", "Новогоднее облако над головой", () -> c.snowCloud, () -> c.snowCloud = !c.snowCloud);
+                toggle(out, "Летающий дух", "Кубик-дух (если питомец не выбран)", () -> c.pet, () -> c.pet = !c.pet);
+                toggle(out, "Свой скин", "Скин из лаунчера", () -> c.skin, () -> c.skin = !c.skin);
+            }
+            case 2 -> {
+                toggle(out, "Светлячки ночью", "Светящиеся точки в темноте", () -> c.fireflies, () -> c.fireflies = !c.fireflies);
+                toggle(out, "Пыль в пещерах", "Пылинки в воздухе пещер", () -> c.caveDust, () -> c.caveDust = !c.caveDust);
+                toggle(out, "Падающие листья", "Листья летят из крон", () -> c.fallingLeaves, () -> c.fallingLeaves = !c.fallingLeaves);
+                toggle(out, "Брызги воды", "Брызги при беге по воде", () -> c.waterSplashes, () -> c.waterSplashes = !c.waterSplashes);
+                toggle(out, "Луч редкости", "Объёмный луч над редкими предметами", () -> c.rarityBeam, () -> c.rarityBeam = !c.rarityBeam);
+                toggle(out, "Кристаллы Энда", "Объёмные кубики вокруг кристаллов", () -> c.crystalEffects, () -> c.crystalEffects = !c.crystalEffects);
+                toggle(out, "Границы чанка", "Объёмная рамка текущего чанка", () -> c.chunkBorders, () -> c.chunkBorders = !c.chunkBorders);
+                toggle(out, "Физика предметов", "Предметы лежат плоско и вращаются", () -> c.itemPhysics, () -> c.itemPhysics = !c.itemPhysics);
+                list(out, "Погода", "Своя погода только у тебя", WEATHER, () -> c.weather, v -> c.weather = v);
+                toggle(out, "Кольцо при прыжке", "Кольцо под ногами при прыжке", () -> c.jumpRing, () -> c.jumpRing = !c.jumpRing);
+                open(out, "Небо и цвет", "Туман, аврора, чёрная дыра, насыщенность", () -> client.setScreen(new SkyScreen()));
+                open(out, "Сонар (V)", "Объёмная волна вокруг тебя", () -> {
+                    Extras.sonar(client);
+                    close();
+                });
+            }
+            case 3 -> {
+                list(out, "Цвет экрана", "Цветовой фильтр поверх картинки", TONES, () -> c.screenTone, v -> c.screenTone = v);
+                list(out, "Сила цвета", "Насколько сильный фильтр", STRENGTH, () -> c.toneStrength, v -> c.toneStrength = v);
+                toggle(out, "Тёмные края", "Виньетка по краям", () -> c.vignette, () -> c.vignette = !c.vignette);
+                toggle(out, "Яркость (G)", "Полная яркость без ночного зрения у других", () -> c.fullBright, () -> c.fullBright = !c.fullBright);
+                toggle(out, "Уровень освещения", "Показывает свет блоков и неба", () -> c.lightLevel, () -> c.lightLevel = !c.lightLevel);
+                toggle(out, "Обводка блока", "Фиолетовая обводка блока под прицелом", () -> c.outline, () -> c.outline = !c.outline);
+                toggle(out, "Вспышка подбора", "Белая вспышка по краям при подборе", () -> c.pickupFlash, () -> c.pickupFlash = !c.pickupFlash);
+                open(out, "Небо и цвет", "Насыщенность, контраст, яркость, туман", () -> client.setScreen(new SkyScreen()));
+                open(out, "Бой и обзор", "Тотем, hitstop и другие эффекты боя", () -> client.setScreen(new CombatScreen()));
+            }
+            case 4 -> {
+                open(out, "Двигать HUD", "Перетащи элементы и поменяй размер 10-100%", () -> client.setScreen(new HudEditScreen()));
+                toggle(out, "Верхняя плашка", "Название, пинг, FPS и время", () -> c.topBar, () -> c.topBar = !c.topBar);
+                toggle(out, "FPS", "Счётчик кадров", () -> c.fps, () -> c.fps = !c.fps);
+                toggle(out, "Координаты", "XYZ игрока", () -> c.coords, () -> c.coords = !c.coords);
+                toggle(out, "Пинг", "Задержка до сервера", () -> c.ping, () -> c.ping = !c.ping);
+                toggle(out, "Клавиши", "WASD и пробел", () -> c.keys, () -> c.keys = !c.keys);
+                toggle(out, "Броня", "Броня и её прочность", () -> c.armor, () -> c.armor = !c.armor);
+                toggle(out, "Друзья", "Кто из друзей на сервере", () -> c.friends, () -> c.friends = !c.friends);
+                toggle(out, "Полоска насыщения", "Насыщение под едой", () -> c.saturation, () -> c.saturation = !c.saturation);
+                toggle(out, "Что даст еда", "Подсказка по еде в руке", () -> c.foodPreview, () -> c.foodPreview = !c.foodPreview);
+            }
+            default -> {
+                open(out, "Руки и меч", "Положение и размер предмета в руках", () -> client.setScreen(new HandScreen()));
+                list(out, "Прицел", "Стиль прицела", CROSSHAIRS, () -> c.crosshair, v -> c.crosshair = v);
+                open(out, "Нарисовать прицел", "Свой прицел по клеточкам", () -> client.setScreen(new CrosshairScreen()));
+                open(out, "Ресурспаки", "Сменить ресурспаки прямо в игре", () -> client.setScreen(new PackScreen(client.getResourcePackManager(), manager -> {
+                    client.options.refreshResourcePacks(manager);
+                    client.setScreen(this);
+                }, client.getResourcePackDir(), Text.translatable("resourcePack.title"))));
+                open(out, "Буст FPS", "Дальность прорисовки, облака, тени", this::boost);
+                toggle(out, "Звуки клавиш", "Щелчки при нажатии клавиш и мыши", () -> c.keySounds, () -> c.keySounds = !c.keySounds);
+                list(out, "Громкость щелчков", "От 1 до 5", new String[]{"1", "2", "3", "4", "5"}, () -> c.keySoundVolume - 1, v -> c.keySoundVolume = v + 1);
+                toggle(out, "Шалкер в подсказке", "Что лежит внутри шалкера", () -> c.shulkerTip, () -> c.shulkerTip = !c.shulkerTip);
+                open(out, "Сбросить всё", "Вернуть все настройки по умолчанию", () -> {
+                    AuraClient.config = new Config();
+                    AuraClient.config.save();
+                    rebuildCards();
+                });
             }
         }
     }
 
-    private void icon(ButtonWidget button, Item item) {
-        iconButtons.add(button);
-        icons.add(new ItemStack(item));
+    private static void toggle(List<Mod> out, String name, String desc, Supplier<Boolean> value, Runnable action) {
+        out.add(new Mod(name, desc, value, null, action));
+    }
+
+    private static void list(List<Mod> out, String name, String desc, String[] options, IntSupplier get, IntConsumer set) {
+        out.add(new Mod(name, desc, null, () -> options[Math.floorMod(get.getAsInt(), options.length)],
+                () -> set.accept((Math.floorMod(get.getAsInt(), options.length) + 1) % options.length)));
+    }
+
+    private static void open(List<Mod> out, String name, String desc, Runnable action) {
+        out.add(new Mod(name, desc, null, null, action));
     }
 
     private void boost() {
@@ -177,21 +283,70 @@ public class AuraScreen extends Screen {
         client.options.write();
     }
 
+    // ---------- рисование ----------
+
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        int left = width / 2 - 170;
-        int top = height / 2 - 100;
-        context.fill(left, top, left + 340, top + 220, 0xD0100E1C);
-        context.fill(left, top, left + 340, top + 2, 0xFF783CFF);
-        context.fill(width / 2 - 63, top + 28, width / 2 - 62, top + 200, 0xFF3A3358);
-        super.render(context, mouseX, mouseY, delta);
-        for (int i = 0; i < iconButtons.size(); i++) {
-            context.drawItem(icons.get(i), iconButtons.get(i).getX() + 2, iconButtons.get(i).getY() + 2);
+        Island.pill(context, left, top, panelW, panelH, PANEL);
+        context.fill(left + 8, top + 30, left + panelW - 8, top + 31, 0xFF2A2650);
+        Island.pill(context, left + 8, top + 7, 24, 20, ACCENT);
+        context.drawCenteredTextWithShadow(textRenderer, "A", left + 20, top + 13, 0xFFFFFFFF);
+
+        int tabX = left + 40;
+        for (int i = 0; i < TABS.length; i++) {
+            int w = textRenderer.getWidth(TABS[i]) + 14;
+            boolean active = query.isEmpty() && tab == i;
+            boolean hover = mouseX >= tabX && mouseX < tabX + w && mouseY >= top + 8 && mouseY < top + 26;
+            if (active) Island.pill(context, tabX, top + 8, w, 18, ACCENT);
+            else if (hover) Island.pill(context, tabX, top + 8, w, 18, CARD_HOVER);
+            context.drawTextWithShadow(textRenderer, TABS[i], tabX + 7, top + 13, active ? 0xFFFFFFFF : MUTED);
+            tabX += w + 4;
         }
-        context.drawTextWithShadow(textRenderer, "AURA LAUNCHER", left + 10, top + 11, 0xFFB48CFF);
-        context.drawTextWithShadow(textRenderer, TABS[tab], width / 2 - 55, top + 11, 0xFFFFFFFF);
-        context.drawCenteredTextWithShadow(textRenderer, "C: зум   Левый Alt: фрилук",
-                width / 2, top + 207, 0xFFBBBBCC);
+
+        for (int i = 0; i < shown.size(); i++) {
+            int row = i / 3 - scroll;
+            if (row < 0 || row >= visibleRows) continue;
+            Mod mod = shown.get(i);
+            int x = left + 12 + (i % 3) * (cardW + GAP);
+            int y = top + 38 + row * (CARD_H + GAP);
+            boolean hover = mouseX >= x && mouseX < x + cardW && mouseY >= y && mouseY < y + CARD_H;
+            boolean on = mod.on != null && mod.on.get();
+            Island.pill(context, x, y, cardW, CARD_H, hover ? CARD_HOVER : CARD);
+            if (on) context.fill(x + 1, y + 6, x + 3, y + CARD_H - 6, ACCENT);
+            context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(mod.name, cardW - 46), x + 8, y + 6, TEXT);
+            context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(mod.desc, cardW - 14), x + 8, y + 18, MUTED);
+            if (mod.on != null) {
+                int sx = x + cardW - 26;
+                Island.pill(context, sx, y + 5, 20, 10, on ? ACCENT : 0xFF3A3658);
+                int knob = on ? sx + 11 : sx + 1;
+                context.fill(knob, y + 6, knob + 8, y + 14, 0xFFFFFFFF);
+            } else if (mod.value != null) {
+                String value = textRenderer.trimToWidth(mod.value.get(), cardW - 70);
+                int w = textRenderer.getWidth(value);
+                context.drawTextWithShadow(textRenderer, value, x + 8, y + 28 - 0, ACCENT);
+                context.drawTextWithShadow(textRenderer, "›", x + cardW - 12, y + 6, MUTED);
+            } else {
+                context.drawTextWithShadow(textRenderer, "›", x + cardW - 12, y + 6, ACCENT);
+            }
+        }
+        if (shown.isEmpty()) {
+            context.drawCenteredTextWithShadow(textRenderer, "Ничего не найдено", width / 2, top + 80, MUTED);
+        }
+        context.drawCenteredTextWithShadow(textRenderer, "ЛКМ: включить или сменить значение.  Колесо: прокрутка.  Esc: закрыть",
+                width / 2, top + panelH - 14, MUTED);
+        super.render(context, mouseX, mouseY, delta);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
+        int rows = (shown.size() + 2) / 3;
+        int max = Math.max(0, rows - visibleRows);
+        int next = Math.max(0, Math.min(max, scroll - (int) Math.signum(verticalAmount)));
+        if (next != scroll) {
+            scroll = next;
+            rebuildCards();
+        }
+        return true;
     }
 
     @Override

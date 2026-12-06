@@ -15,5 +15,6 @@ public class HitboxMixin {
                                float tickProgress, CallbackInfo info) {
         Hitboxes.draw(tickProgress);
         dev.aura.Effects.world(tickProgress);
+        dev.aura.Fx3D.world(net.minecraft.client.MinecraftClient.getInstance(), tickProgress);
     }
 }

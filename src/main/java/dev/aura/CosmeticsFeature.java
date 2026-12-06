@@ -54,7 +54,7 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, P
             matrices.translate(0f, 0f, 2.2f / 16f);
             float swing = 6f + Math.min(1f, limbDistance) * 40f + (float) Math.sin(state.age * 0.1f) * 2f;
             matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(swing));
-            int[] capes = {0xFF783CFF, 0xFF18181F, 0xFFB01830, 0xFFE8B030};
+            int[] capes = {0xFF783CFF, 0xFF18181F, 0xFFB01830, 0xFFE8B030, 0xFFC4182C, 0xFF2E9A4A};
             int color = capes[Math.floorMod(config.cape - 1, capes.length)];
             box(matrices, queue, layer, light, -4.5f, 0, 0, 4.5f, 15, 0.7f, color);
             box(matrices, queue, layer, light, -4.5f, 12.5f, -0.1f, 4.5f, 13.5f, 0.8f, 0xFFF4F0FF);
@@ -72,7 +72,7 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, P
             tail(matrices, queue, layer, light, config.tail, state.age);
             matrices.pop();
         }
-        if (config.pet) {
+        if (config.pet && config.petType == 0) {
             matrices.push();
             pet(matrices, queue, layer, state.age);
             matrices.pop();
@@ -85,7 +85,10 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, P
                 matrices.push();
                 matrices.translate(side * 1.5f / 16f, 3f / 16f, 2.6f / 16f);
                 matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(-side * flap));
-                if (config.wings == 6) dragonWing(matrices, queue, layer, light, side, state.age);
+                if (config.wings == 6) dragonWing(matrices, queue, layer, light, side, state.age, 0xFF2A1420, 0xFF7A1830, 0xFF651226);
+                else if (config.wings == 7) dragonWing(matrices, queue, layer, 0xF000F0, side, state.age, 0xFFB8D8F0, 0xFFE8F4FF, 0xFFC8E4FA);
+                else if (config.wings == 8) dragonWing(matrices, queue, layer, 0xF000F0, side, state.age, 0xFF6A4DFF, 0xFFB48CFF, 0xFF8A6AF0);
+                else if (config.wings == 9) snowflakeWing(matrices, queue, layer, side, state.age);
                 else wing(matrices, queue, layer, light, side, config.wings);
                 matrices.pop();
             }
@@ -210,6 +213,45 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, P
                 box(m, q, l, light, c - 1.1f, -12.5f, -3.9f, c + 1.1f, -10.5f, -3.6f, 0xFFF8F8F8);
                 box(m, q, l, light, c - 0.5f, -12, -4.1f, c + 0.5f, -11, -3.9f, 0xFF101014);
             }
+        } else if (type == 14) {    // китайская шляпа-конус (доули)
+            for (int i = 0; i < 7; i++) {
+                float half = 8.6f - i * 1.15f;
+                float y = -8.6f - i * 1.05f;
+                box(m, q, l, light, -half, y - 1.05f, -half, half, y, half, i % 2 == 0 ? 0xFFD9B26A : 0xFFC79A4E);
+            }
+            box(m, q, l, light, -1f, -16.6f, -1f, 1f, -15.4f, 1f, 0xFF8A5A2E);
+            box(m, q, l, light, -8.7f, -8.9f, -8.7f, 8.7f, -8.5f, -8.3f, 0xFFB02030);
+            box(m, q, l, light, -8.7f, -8.9f, 8.3f, 8.7f, -8.5f, 8.7f, 0xFFB02030);
+            box(m, q, l, light, -4.3f, -8.5f, -4.4f, 4.3f, -8.1f, -4.0f, 0xFFB02030);
+        } else if (type == 15) {    // ёлочка на голове
+            for (int i = 0; i < 4; i++) {
+                float half = 5f - i * 1.1f;
+                box(m, q, l, light, -half, -12.4f - i * 2.4f, -half, half, -9.4f - i * 2.4f, half, i % 2 == 0 ? 0xFF1F7A3A : 0xFF2E9A4A);
+            }
+            box(m, q, l, light, -1f, -9.4f, -1f, 1f, -8.4f, 1f, 0xFF5A3A1E);
+            box(m, q, l, light, -0.9f, -22.4f, -0.9f, 0.9f, -20.8f, 0.9f, 0xFFFFE070);
+            box(m, q, l, light, 2.6f, -13.2f, 1.6f, 3.6f, -12.2f, 2.6f, 0xFFE0243A);
+            box(m, q, l, light, -3.4f, -15.8f, -1.8f, -2.4f, -14.8f, -0.8f, 0xFF40A8FF);
+            box(m, q, l, light, 0.6f, -18.2f, 1f, 1.6f, -17.2f, 2f, 0xFFFFC928);
+        } else if (type == 16) {    // рога оленя с гирляндой
+            for (int side = -1; side <= 1; side += 2) {
+                float c = side * 3.4f;
+                box(m, q, l, light, c - 0.6f, -13f, -0.6f, c + 0.6f, -8.4f, 0.6f, 0xFFD8C8A0);
+                box(m, q, l, light, c + side * 0.2f - 0.5f, -12f, -0.5f, c + side * 2.8f, -11f, 0.5f, 0xFFD8C8A0);
+                box(m, q, l, light, c + side * 0.4f - 0.5f, -14.4f, -0.5f, c + side * 2.2f, -13.4f, 0.5f, 0xFFD8C8A0);
+                box(m, q, l, light, c - 0.5f, -15.4f, -0.5f, c + 0.5f, -13f, 0.5f, 0xFFD8C8A0);
+                box(m, q, l, 0xF000F0, c + side * 2.6f - 0.5f, -11.8f, -0.5f, c + side * 2.6f + 0.5f, -10.8f, 0.5f, 0xFFFFE070);
+            }
+            box(m, q, l, light, -4.4f, -8.8f, -4.4f, 4.4f, -8.2f, 4.4f, 0xFF8A5A2E);
+            box(m, q, l, 0xF000F0, -0.8f, -9.4f, -4.7f, 0.8f, -8.4f, -4.4f, 0xFFE0243A);
+        } else if (type == 17) {    // колпак эльфа с бубенчиком
+            box(m, q, l, light, -4.6f, -9.8f, -4.6f, 4.6f, -8.4f, 4.6f, 0xFFF4F4FF);
+            for (int i = 0; i < 5; i++) {
+                float half = 4f - i * 0.7f;
+                box(m, q, l, light, -half + i * 0.2f, -11.6f - i * 1.8f, -half, half + i * 0.2f, -9.8f - i * 1.8f, half,
+                        i % 2 == 0 ? 0xFF2E9A4A : 0xFFC4182C);
+            }
+            box(m, q, l, 0xF000F0, 0.2f, -22f, -0.9f, 2f, -20.2f, 0.9f, 0xFFFFE070);
         } else {                    // рога
             for (int side = -1; side <= 1; side += 2) {
                 float c = side * 3.2f;
@@ -239,9 +281,8 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, P
     }
 
     /** Крыло дракона: два сустава кости и перепонка из полос, внешняя часть отгибается. */
-    private static void dragonWing(MatrixStack m, OrderedRenderCommandQueue q, RenderLayer l, int light, int side, float age) {
-        int bone = 0xFF2A1420;
-        int skin = 0xFF7A1830;
+    private static void dragonWing(MatrixStack m, OrderedRenderCommandQueue q, RenderLayer l, int light, int side, float age,
+                                   int bone, int skin, int skin2) {
         for (int part = 0; part < 2; part++) {
             if (part == 1) {
                 m.translate(side * 10f / 16f, -5f / 16f, 0f);
@@ -253,11 +294,30 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, P
                 float top = part == 0 ? -i * 0.5f : i * 0.45f;
                 float length = part == 0 ? 9f + (i % 5) : 13f - i + (i % 4) * 1.3f;
                 box(m, q, l, light, x1, top - 0.8f, -0.4f, x2, top + 0.8f, 1.2f, bone);
-                box(m, q, l, light, x1, top + 0.8f, 0.2f, x2, top + Math.max(1.5f, length), 0.6f, i % 2 == 0 ? skin : 0xFF651226);
+                box(m, q, l, light, x1, top + 0.8f, 0.2f, x2, top + Math.max(1.5f, length), 0.6f, i % 2 == 0 ? skin : skin2);
                 if (i % 4 == 0) box(m, q, l, light, x1, top + 0.8f, -0.1f, x1 + 0.6f, top + length + 1f, 0.9f, bone);
             }
         }
         box(m, q, l, light, side * 10 - 0.6f, 1.5f, -0.4f, side * 10 + 0.6f, 4.5f, 0.8f, 0xFFE8DCC8);
+    }
+
+    /** Крыло из ледяных кристаллов: ствол и ветви-снежинки. */
+    private static void snowflakeWing(MatrixStack m, OrderedRenderCommandQueue q, RenderLayer l, int side, float age) {
+        int light = 0xF000F0;
+        for (int i = 0; i < 6; i++) {
+            float x1 = Math.min(side * i * 2.6f, side * (i + 1) * 2.6f);
+            float x2 = x1 + 2.6f;
+            float lift = -i * 1.4f + (i > 3 ? (i - 3) * 2.4f : 0f);
+            box(m, q, l, light, x1, lift - 0.5f, 0f, x2, lift + 0.5f, 0.8f, 0xFFE8F6FF);
+            for (int branch = -1; branch <= 1; branch += 2) {
+                float len = 3.6f - Math.abs(i - 2.5f) * 0.7f;
+                float by = lift + branch * len;
+                box(m, q, l, light, x1 + 0.6f, Math.min(lift, by), 0.1f, x1 + 1.4f, Math.max(lift, by), 0.7f,
+                        i % 2 == 0 ? 0xFF9BD8FF : 0xFFD8F0FF);
+            }
+        }
+        float twinkle = 0.8f + (float) Math.sin(age * 0.2f) * 0.4f;
+        box(m, q, l, light, side * 15.6f - twinkle, -4f - twinkle, 0f, side * 15.6f + twinkle, -4f + twinkle, 0.8f, 0xFFFFFFFF);
     }
 
     private static void backItem(MatrixStack m, OrderedRenderCommandQueue q, RenderLayer l, int light, int type, float age) {
@@ -275,6 +335,21 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, P
             box(m, q, l, light, -3, -7.2f, -0.8f, 3, -6, 0.8f, 0xFFF2C14E);
             box(m, q, l, light, -0.7f, -11, -0.7f, 0.7f, -7.2f, 0.7f, 0xFF4A2CA8);
             box(m, q, l, light, -1.1f, -12.4f, -1.1f, 1.1f, -11, 1.1f, 0xFFF2C14E);
+        } else if (type == 4) {     // мешок с подарками
+            box(m, q, l, light, -4f, 1.5f, 2.2f, 4f, 11f, 6.8f, 0xFFB0202E);
+            box(m, q, l, light, -3f, 0f, 2.6f, 3f, 1.5f, 6.2f, 0xFF8A1822);
+            box(m, q, l, light, -4.1f, 9.2f, 2.1f, 4.1f, 10.2f, 6.9f, 0xFFF2C14E);
+            box(m, q, l, 0xF000F0, 1.2f, 5f, 6.8f, 3.4f, 7.4f, 7.2f, 0xFFFFE070);
+            box(m, q, l, light, -3.4f, 2.4f, 6.8f, -1.4f, 4.4f, 7.6f, 0xFF2E9A4A);
+            box(m, q, l, light, -3.4f, 3.2f, 7.4f, -1.4f, 3.7f, 7.8f, 0xFFFFE070);
+        } else if (type == 5) {     // гирлянда на спине
+            for (int i = 0; i < 9; i++) {
+                float x = -4f + i;
+                float y = 2f + (float) Math.sin(i * 0.9f) * 1.2f;
+                int[] colors = {0xFFE0243A, 0xFFFFE070, 0xFF40A8FF, 0xFF40E060};
+                box(m, q, l, 0xF000F0, x - 0.4f, y, 2.2f, x + 0.4f, y + 0.9f, 3f, colors[i % 4]);
+            }
+            box(m, q, l, light, -4.4f, 1.6f, 2.1f, 4.4f, 2.1f, 2.4f, 0xFF1F5A2E);
         } else {                    // ракетный ранец
             for (int side = -1; side <= 1; side += 2) {
                 float c = side * 2.2f;

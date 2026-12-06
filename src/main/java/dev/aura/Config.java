@@ -95,6 +95,16 @@ public class Config {
     public boolean trajectory = false;
     public boolean pickupFlash = false;
     public boolean friends = true;
+    public int hitAnim = 1;           // 0 нет, 1 кольцо, 2 осколки, 3 разрез, 4 звезда, 5 спираль, 6 сердечки, 7 молния
+    public int petType = 0;           // 0 нет, см. Pets.NAMES
+    public boolean snowCloud = false; // новогоднее облако со снегом над головой
+    public boolean targetCard = true; // карточка с именем и сердцами того, кого бьёшь
+    public boolean topBar = true;     // верхняя плашка: название, пинг, FPS, время
+    public boolean durability = true; // прочность предмета и брони у прицела
+    public boolean keySounds = false; // звуки нажатия клавиш и мыши
+    public int keySoundVolume = 3;    // 1..5
+    public boolean shulkerTip = true; // содержимое шалкера в подсказке
+    public int menuQuery = 0;
     public boolean skin = true;
     public int cosmetic = 0;    // 0 нет, 1 нимб, 2 аура, 3 след
 

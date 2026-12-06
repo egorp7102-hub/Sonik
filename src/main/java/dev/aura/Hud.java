@@ -189,17 +189,9 @@ public final class Hud {
     private static void center(DrawContext context, MinecraftClient client, Config config) {
         int width = context.getScaledWindowWidth();
         int height = context.getScaledWindowHeight();
-        PlayerEntity target = Target.visible();
-        if (config.targetHud && target != null) {
-            int x = width / 2 + 20;
-            int y = height / 2 + 20;
-            float share = Math.max(0f, Math.min(1f, target.getHealth() / target.getMaxHealth()));
-            context.fill(x, y, x + 110, y + 32, PANEL);
-            context.drawTextWithShadow(client.textRenderer, target.getName().getString(), x + 5, y + 5, WHITE);
-            context.drawTextWithShadow(client.textRenderer, String.format("HP %.1f", target.getHealth()), x + 5, y + 16, WHITE);
-            context.fill(x + 5, y + 27, x + 105, y + 29, 0xFF33303F);
-            context.fill(x + 5, y + 27, x + 5 + (int) (100 * share), y + 29, PRESSED | 0xFF000000);
-        }
+        Island.top(context, client);
+        Island.target(context, client);
+        Addons.render(context, client);
         int x = width / 2 + 10;
         int y = height - 52;
         float saturation = client.player.getHungerManager().getSaturationLevel();

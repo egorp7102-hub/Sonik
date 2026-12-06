@@ -1,8 +1,9 @@
 {
   "schemaVersion": 1,
   "id": "aura",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "name": "Aura Client",
+  "icon": "assets/aura/icon.png",
   "description": "HUD, прицел, зум, фрилук, косметика и буст FPS",
   "environment": "client",
   "entrypoints": { "client": ["dev.aura.AuraClient"] },

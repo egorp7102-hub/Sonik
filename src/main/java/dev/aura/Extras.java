@@ -25,7 +25,8 @@ public final class Extras {
 
     public static void sonar(MinecraftClient client) {
         if (client.player == null) return;
-        sonarStep = 0;
+        Fx3D.sonar(client.player.getX(), client.player.getY() + 0.2, client.player.getZ());
+        sonarStep = -1;
         sonarX = client.player.getX();
         sonarY = client.player.getY() + 0.2;
         sonarZ = client.player.getZ();
@@ -43,8 +44,6 @@ public final class Extras {
         brightness(client, c.fullBright);
         sonarWave(client);
         ambient(client, c);
-        if (age % 4 == 0) entities(client, c);
-        if (c.chunkBorders && age % 10 == 0) borders(client);
     }
 
     /** Яркость через ночное зрение только на клиенте. Настоящий эффект от зелья не трогаем. */
