@@ -78,7 +78,6 @@ public class AuraClient implements ClientModInitializer {
         Target.tick(client);
         World.tick(client);
         CombatFx.tick(client);
-        Addons.tick(client);
         while (brightKey.wasPressed()) {
             config.fullBright = !config.fullBright;
             config.save();

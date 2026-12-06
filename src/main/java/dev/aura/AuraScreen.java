@@ -250,7 +250,6 @@ public class AuraScreen extends Screen {
                     client.setScreen(this);
                 }, client.getResourcePackDir(), Text.translatable("resourcePack.title"))));
                 open(out, "Буст FPS", "Дальность прорисовки, облака, тени", this::boost);
-                toggle(out, "Звуки клавиш", "Щелчки при нажатии клавиш и мыши", () -> c.keySounds, () -> c.keySounds = !c.keySounds);
                 toggle(out, "Шалкер в подсказке", "Что лежит внутри шалкера", () -> c.shulkerTip, () -> c.shulkerTip = !c.shulkerTip);
                 open(out, "Сбросить всё", "Вернуть все настройки по умолчанию", () -> {
                     AuraClient.config = new Config();

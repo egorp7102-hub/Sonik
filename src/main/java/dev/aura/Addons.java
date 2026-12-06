@@ -3,23 +3,18 @@ package dev.aura;
 import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.sound.PositionedSoundInstance;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.ContainerComponent;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.item.ItemStack;
-import net.minecraft.sound.SoundEvents;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/** Мелкие моды: прочность у прицела, звуки клавиш, содержимое шалкера в подсказке. */
+/** Мелкие моды: прочность у прицела и содержимое шалкера в подсказке. */
 public final class Addons {
-    private static final boolean[] KEYS = new boolean[GLFW.GLFW_KEY_LAST + 1];
-    private static final boolean[] BUTTONS = new boolean[8];
     private static final EquipmentSlot[] ARMOR = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
 
     public static void register() {
@@ -69,28 +64,5 @@ public final class Addons {
         int color = percent > 50 ? 0xFF9CFF8A : percent > 20 ? 0xFFFFD95A : 0xFFFF5A6A;
         int px = right ? x - client.textRenderer.getWidth(text) : x;
         context.drawTextWithShadow(client.textRenderer, text, px, y, color);
-    }
-
-    /** Щелчки клавиатуры и мыши. Опрашиваем клавиши раз в тик, звук один на нажатие. */
-    public static void tick(MinecraftClient client) {
-        Config c = AuraClient.config;
-        if (!c.keySounds || client.player == null || client.isPaused()) return;
-        long window = client.getWindow().getHandle();
-        boolean typing = client.currentScreen != null;
-        for (int key = GLFW.GLFW_KEY_SPACE; key <= GLFW.GLFW_KEY_LAST; key++) {
-            if (key == 0 || (key > GLFW.GLFW_KEY_GRAVE_ACCENT && key < GLFW.GLFW_KEY_ESCAPE)) continue;
-            boolean down = GLFW.glfwGetKey(window, key) == GLFW.GLFW_PRESS;
-            if (down && !KEYS[key] && !typing) click(client, key == GLFW.GLFW_KEY_SPACE ? 0.7f : 1.1f, c);
-            KEYS[key] = down;
-        }
-        for (int button = 0; button < BUTTONS.length; button++) {
-            boolean down = GLFW.glfwGetMouseButton(window, button) == GLFW.GLFW_PRESS;
-            if (down && !BUTTONS[button] && !typing) click(client, 0.55f, c);
-            BUTTONS[button] = down;
-        }
-    }
-
-    private static void click(MinecraftClient client, float pitch, Config c) {
-        client.getSoundManager().play(PositionedSoundInstance.master(SoundEvents.UI_BUTTON_CLICK.value(), pitch));
     }
 }
