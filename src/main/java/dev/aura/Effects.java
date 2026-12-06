@@ -132,6 +132,7 @@ public final class Effects {
         Vec3d eye = client.player.getLerpedPos(tickProgress);
         if (c.skyEffect == 1) aurora(eye);
         else if (c.skyEffect == 2) blackHole(eye);
+        else if (c.skyEffect >= 3) Skies.draw(c.skyEffect, eye, System.currentTimeMillis());
     }
 
     private static void trajectory(MinecraftClient client, float tickProgress) {

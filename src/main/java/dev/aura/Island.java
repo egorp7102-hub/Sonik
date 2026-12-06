@@ -92,4 +92,32 @@ public final class Island {
         int color = share > 0.5f ? 0xFF9B6BFF : share > 0.25f ? 0xFFFFC928 : 0xFFFF4050;
         context.fill(barX, y + 28, barX + (int) (barW * share), y + 31, color);
     }
+
+    /** Кто рядом: игроки в заданной дистанции, ближайшие сверху. */
+    public static void nearby(DrawContext context, MinecraftClient client) {
+        Config config = AuraClient.config;
+        if (!config.nearby || client.player == null || client.world == null || client.currentScreen != null) return;
+        java.util.List<net.minecraft.entity.player.PlayerEntity> near = new java.util.ArrayList<>();
+        for (net.minecraft.entity.player.PlayerEntity other : client.world.getPlayers()) {
+            if (other == client.player) continue;
+            if (other.distanceTo(client.player) <= config.nearbyRange) near.add(other);
+        }
+        if (near.isEmpty()) return;
+        near.sort(java.util.Comparator.comparingDouble(other -> other.distanceTo(client.player)));
+        int shown = Math.min(6, near.size());
+        int width = 110;
+        for (int i = 0; i < shown; i++) {
+            String line = near.get(i).getName().getString() + "  " + Math.round(near.get(i).distanceTo(client.player)) + "m";
+            width = Math.max(width, client.textRenderer.getWidth(line) + 14);
+        }
+        int x = context.getScaledWindowWidth() - width - 6;
+        int y = 28;
+        pill(context, x, y, width, 14 + shown * 11, PANEL);
+        context.drawTextWithShadow(client.textRenderer, "Рядом: " + near.size(), x + 6, y + 4, ACCENT);
+        for (int i = 0; i < shown; i++) {
+            net.minecraft.entity.player.PlayerEntity other = near.get(i);
+            String line = other.getName().getString() + "  " + Math.round(other.distanceTo(client.player)) + "m";
+            context.drawTextWithShadow(client.textRenderer, line, x + 6, y + 16 + i * 11, 0xFFE8E4FF);
+        }
+    }
 }

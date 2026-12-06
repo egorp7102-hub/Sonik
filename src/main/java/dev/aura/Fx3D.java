@@ -32,6 +32,7 @@ public final class Fx3D {
     private static final int[] COLORS = {0xFFFFFF, 0x9B4DFF, 0xFF3040, 0xFFC928};
     private static final int DEATH_MS = 1900;
 
+    private static long flashAt;
     private static final List<Hit> HITS = new ArrayList<>();
     private static final List<Death> DEATHS = new ArrayList<>();
     private static final List<Wave> WAVES = new ArrayList<>();
@@ -185,6 +186,7 @@ public final class Fx3D {
     // ---------- запуск эффектов ----------
 
     public static void hit(LivingEntity entity) {
+        flashAt = System.currentTimeMillis();
         int type = AuraClient.config.hitAnim;
         MinecraftClient client = MinecraftClient.getInstance();
         if (type <= 0 || type >= HIT_MS.length || client.player == null) return;
@@ -243,12 +245,21 @@ public final class Fx3D {
 
         LivingEntity target = CombatFx.target();
         if (target != null && c.targetFx != 0 && client.player.canSee(target)) {
-            if (c.targetFx == 1) targetSpiral(target, tp, now, rgb);
-            else targetSquare(target, tp, now, rgb);
+            float flash = c.targetFlash ? Math.max(0f, 1f - (now - flashAt) / 280f) : 0f;
+            int shown = Draw3D.mix(0xFF000000 | rgb, 0xFFFFFFFF, flash) & 0xFFFFFF;
+            double spd = 0.4 + c.targetSpeed * 0.25;
+            switch (c.targetFx) {
+                case 1 -> targetSpiral(target, tp, now, shown, spd);
+                case 2 -> targetSquare(target, tp, now, shown, spd, flash);
+                case 3 -> targetDiamonds(target, tp, now, shown, spd, flash);
+                case 4 -> targetGhosts(target, tp, now, shown, spd, flash);
+                default -> targetRing(target, tp, now, shown, spd, flash);
+            }
         }
         playerCosmetics(client, c, tp, now);
         scene(client, c, tp, now);
         Pets.draw(client, tp, now);
+        Marks.world(client, now);
     }
 
     private static float clamp(float v) {
@@ -543,11 +554,11 @@ public final class Fx3D {
 
     // ---------- цель, на которую смотрит бой ----------
 
-    private static void targetSpiral(LivingEntity e, float tp, long now, int rgb) {
+    private static void targetSpiral(LivingEntity e, float tp, long now, int rgb, double spd) {
         Vec3d p = e.getLerpedPos(tp);
         double w = e.getWidth();
         double h = e.getHeight();
-        double phase = now * 0.004;
+        double phase = now * 0.004 * spd;
         for (int strand = 0; strand < 2; strand++) {
             double[] prev = null;
             for (int i = 0; i <= 36; i++) {
@@ -563,10 +574,10 @@ public final class Fx3D {
         }
     }
 
-    private static void targetSquare(LivingEntity e, float tp, long now, int rgb) {
+    private static void targetSquare(LivingEntity e, float tp, long now, int rgb, double spd, float flash) {
         Vec3d p = e.getLerpedPos(tp);
-        double half = e.getWidth() * 0.8 + 0.3;
-        double turn = now * 0.0018;
+        double half = (e.getWidth() * 0.8 + 0.3) * (1 + 0.25 * flash);
+        double turn = now * 0.0018 * spd;
         double y = p.y + e.getHeight() * 0.5;
         double[][] corners = new double[4][];
         for (int i = 0; i < 4; i++) {
@@ -579,6 +590,50 @@ public final class Fx3D {
             line(a[0], y, a[1], b[0], y, b[1], Draw3D.argb(rgb, 0.95f), 6f);
             line(a[0], y - 0.35, a[1], a[0], y + 0.35, a[1], Draw3D.argb(rgb, 0.8f), 4f);
             new Draw3D(a[0], y, a[1], 0).cube(-1.4f, -1.4f, -1.4f, 1.4f, 1.4f, 1.4f, 0xFF000000 | rgb);
+        }
+    }
+
+
+    private static void targetDiamonds(LivingEntity e, float tp, long now, int rgb, double spd, float flash) {
+        Vec3d p = e.getLerpedPos(tp);
+        double radius = e.getWidth() * 0.8 + 0.55 + 0.25 * flash;
+        double turn = now * 0.0025 * spd;
+        for (int i = 0; i < 4; i++) {
+            double a = turn + i * Math.PI / 2;
+            double y = p.y + e.getHeight() * 0.55 + Math.sin(now * 0.004 + i) * 0.12;
+            Draw3D d = new Draw3D(p.x + Math.cos(a) * radius, y, p.z + Math.sin(a) * radius, (float) Math.toDegrees(a) * 2f);
+            d.rotX(45f).rotZ(45f);
+            float size = 2f + flash * 1.2f;
+            d.cube(-size, -size, -size, size, size, size, 0xFF000000 | rgb);
+        }
+    }
+
+    private static void targetGhosts(LivingEntity e, float tp, long now, int rgb, double spd, float flash) {
+        Vec3d p = e.getLerpedPos(tp);
+        double radius = e.getWidth() * 0.8 + 0.7;
+        double turn = now * 0.002 * spd;
+        for (int i = 0; i < 3; i++) {
+            double a = turn + i * Math.PI * 2 / 3;
+            double y = p.y + e.getHeight() * 0.5 + Math.sin(now * 0.005 + i * 2) * 0.18;
+            float yaw = (float) Math.toDegrees(Math.atan2(Math.cos(a), -Math.sin(a)));
+            Draw3D d = new Draw3D(p.x + Math.cos(a) * radius, y, p.z + Math.sin(a) * radius, yaw).alpha(0.9f);
+            int body = Draw3D.mix(0xFFFFFFFF, 0xFF000000 | rgb, 0.35f + 0.65f * flash);
+            d.cube(-2.5f, 0f, -1.6f, 2.5f, 5.5f, 1.6f, body);
+            d.cube(-2.5f, -1f, -1.6f, -1.2f, 0f, 1.6f, body);
+            d.cube(-0.6f, -1.4f, -1.6f, 0.6f, 0f, 1.6f, body);
+            d.cube(1.2f, -1f, -1.6f, 2.5f, 0f, 1.6f, body);
+            d.cube(-1.6f, 3f, 1.5f, -0.7f, 4.4f, 1.9f, 0xFF101014);
+            d.cube(0.7f, 3f, 1.5f, 1.6f, 4.4f, 1.9f, 0xFF101014);
+        }
+    }
+
+    private static void targetRing(LivingEntity e, float tp, long now, int rgb, double spd, float flash) {
+        Vec3d p = e.getLerpedPos(tp);
+        double radius = e.getWidth() * 0.8 + 0.3 + 0.15 * flash;
+        for (int k = 0; k < 2; k++) {
+            double phase = now * 0.0016 * spd + k * Math.PI;
+            double y = p.y + (0.5 + 0.5 * Math.sin(phase)) * e.getHeight();
+            new Draw3D(p.x, y, p.z, 0).ring((float) radius, (float) radius + 0.1f, 0f, 32, Draw3D.argb(rgb, 0.95f - 0.35f * k));
         }
     }
 

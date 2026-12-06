@@ -12,7 +12,7 @@ import java.util.function.IntFunction;
 /** Цвет картинки, туман и небо: ползунки и сброс. */
 public class SkyScreen extends Screen {
     private static final String[] FOG = {"выкл", "сплошной", "переливающийся"};
-    private static final String[] SKY = {"нет", "аврора", "чёрная дыра"};
+    private static final String[] SKY = Skies.NAMES;
     private static final String[] SATURATION = {"0%", "50%", "75%", "100%", "130%", "160%", "200%"};
     private static final String[] CONTRAST = {"80%", "100%", "120%", "140%"};
     private static final String[] BRIGHTNESS = {"темнее", "обычная", "светлее", "очень светло"};
@@ -30,7 +30,7 @@ public class SkyScreen extends Screen {
         slider(left, 54, 0, 3, c.imgContrast, v -> "Контраст: " + CONTRAST[v], v -> c.imgContrast = v);
         slider(left, 78, 0, 3, c.imgBrightness, v -> "Яркость: " + BRIGHTNESS[v], v -> c.imgBrightness = v);
         button(left, 102, "Туман: " + FOG[Math.floorMod(c.fogMode, 3)], () -> c.fogMode = (c.fogMode + 1) % 3);
-        button(left, 126, "В небе: " + SKY[Math.floorMod(c.skyEffect, 3)], () -> c.skyEffect = (c.skyEffect + 1) % 3);
+        button(left, 126, "В небе: " + SKY[Math.floorMod(c.skyEffect, SKY.length)], () -> c.skyEffect = (c.skyEffect + 1) % SKY.length);
         slider(right, 30, 0, 255, c.fogRed, v -> "Туман, красный: " + v, v -> c.fogRed = v);
         slider(right, 54, 0, 255, c.fogGreen, v -> "Туман, зелёный: " + v, v -> c.fogGreen = v);
         slider(right, 78, 0, 255, c.fogBlue, v -> "Туман, синий: " + v, v -> c.fogBlue = v);

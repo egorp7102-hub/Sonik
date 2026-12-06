@@ -25,11 +25,13 @@ public class AuraClient implements ClientModInitializer {
     private static KeyBinding brightKey;
     private static KeyBinding sonarKey;
     private static KeyBinding hitboxKey;
+    private static KeyBinding markKey;
     private static Perspective previousPerspective;
 
     @Override
     public void onInitializeClient() {
         config = Config.load();
+        Packs.install();
         KeyBinding.Category category = KeyBinding.Category.create(Identifier.of("aura", "main"));
         menuKey = register("key.aura.menu", GLFW.GLFW_KEY_RIGHT_SHIFT, category);
         zoomKey = register("key.aura.zoom", GLFW.GLFW_KEY_C, category);
@@ -39,6 +41,7 @@ public class AuraClient implements ClientModInitializer {
         sonarKey = register("key.aura.sonar", GLFW.GLFW_KEY_V, category);
 
         hitboxKey = register("key.aura.hitboxes", GLFW.GLFW_KEY_H, category);
+        markKey = register("key.aura.mark", GLFW.GLFW_KEY_M, category);
 
         Friends.load();
         Addons.register();
@@ -83,6 +86,7 @@ public class AuraClient implements ClientModInitializer {
             config.save();
         }
         while (sonarKey.wasPressed()) Extras.sonar(client);
+        while (markKey.wasPressed()) Marks.add(client);
         Extras.tick(client);
         Effects.tick(client);
         while (hitboxKey.wasPressed()) {

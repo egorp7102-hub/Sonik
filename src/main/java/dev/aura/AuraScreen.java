@@ -31,7 +31,9 @@ public class AuraScreen extends Screen {
     private static final String[] STRENGTH = {"слабо", "средне", "сильно"};
     private static final String[] WEATHER = {"как на сервере", "ясно", "дождь", "гроза"};
     private static final String[] CAPES = {"нет", "фиолетовый", "чёрный", "красный", "золотой", "новогодний", "ёлочный"};
-    private static final String[] FX = {"нет", "спираль", "квадратик"};
+    private static final String[] FX = {"нет", "спираль", "квадрат", "ромбы", "призраки", "кольцо"};
+    private static final String[] RANGES = {"30", "50", "70", "100", "150"};
+    private static final int[] RANGE_VALUES = {30, 50, 70, 100, 150};
     private static final String[] BACKS = {"нет", "рюкзак", "меч", "ракетный ранец", "мешок с подарками", "гирлянда"};
     private static final String[] TAILS = {"нет", "дьявольский", "лисий"};
     private static final String[] BOXES = {"нет", "игроки", "мобы", "все"};
@@ -174,7 +176,9 @@ public class AuraScreen extends Screen {
                 list(out, "Цвет рамки", "Цвет рамки и эффектов на цели", COLORS, () -> c.markerColor, v -> c.markerColor = v);
                 toggle(out, "Карточка цели", "Имя, сердца и полоска здоровья того, кого бьёшь", () -> c.targetCard, () -> c.targetCard = !c.targetCard);
                 list(out, "Анимация удара", "Объёмный эффект при каждом ударе", Fx3D.HIT_NAMES, () -> c.hitAnim, v -> c.hitAnim = v);
-                list(out, "Эффект на цели", "Объёмная спираль или квадрат на цели", FX, () -> c.targetFx, v -> c.targetFx = v);
+                list(out, "Цель ESP", "Фигура вокруг цели: спираль, квадрат, ромбы, призраки, кольцо", FX, () -> c.targetFx, v -> c.targetFx = v);
+                list(out, "Скорость цели", "Как быстро вращается фигура, от 1 до 10", new String[]{"1", "2", "3", "4", "5", "6", "7", "8", "9", "10"}, () -> c.targetSpeed - 1, v -> c.targetSpeed = v + 1);
+                toggle(out, "Вспышка удара", "Фигура на цели вспыхивает при ударе", () -> c.targetFlash, () -> c.targetFlash = !c.targetFlash);
                 toggle(out, "Тело при смерти", "Из убитого вылетает его тело и разлетается кубами", () -> c.killSoul, () -> c.killSoul = !c.killSoul);
                 list(out, "Частицы удара", "Сердца, искры или криты при ударе по игроку", HITS, () -> c.hitParticles, v -> c.hitParticles = v);
                 list(out, "Тотем", "Анимация тотема бессмертия", TOTEM, () -> c.totemMode, v -> c.totemMode = v);
@@ -212,7 +216,10 @@ public class AuraScreen extends Screen {
                 toggle(out, "Физика предметов", "Предметы лежат плоско и вращаются", () -> c.itemPhysics, () -> c.itemPhysics = !c.itemPhysics);
                 list(out, "Погода", "Своя погода только у тебя", WEATHER, () -> c.weather, v -> c.weather = v);
                 toggle(out, "Кольцо при прыжке", "Кольцо под ногами при прыжке", () -> c.jumpRing, () -> c.jumpRing = !c.jumpRing);
-                open(out, "Небо и цвет", "Туман, аврора, чёрная дыра, насыщенность", () -> client.setScreen(new SkyScreen()));
+                toggle(out, "Метки", "Метки в мире с именем и расстоянием", () -> c.marks, () -> c.marks = !c.marks);
+                open(out, "Поставить метку (M)", "Метка на блоке под прицелом или под ногами", () -> Marks.add(client));
+                open(out, "Убрать метки", "Удалить все метки", Marks::clear);
+                open(out, "Небо и цвет", "Галактика, туманность, кровавое, луна, закат, аврора", () -> client.setScreen(new SkyScreen()));
                 open(out, "Сонар (V)", "Объёмная волна вокруг тебя", () -> {
                     Extras.sonar(client);
                     close();
@@ -231,6 +238,11 @@ public class AuraScreen extends Screen {
             }
             case 4 -> {
                 open(out, "Двигать HUD", "Перетащи элементы и поменяй размер 10-100%", () -> client.setScreen(new HudEditScreen()));
+                toggle(out, "Кто рядом", "Список игроков рядом с расстоянием", () -> c.nearby, () -> c.nearby = !c.nearby);
+                list(out, "Дистанция «Кто рядом»", "До скольки блоков показывать", RANGES, () -> {
+                    for (int i = 0; i < RANGE_VALUES.length; i++) if (RANGE_VALUES[i] == c.nearbyRange) return i;
+                    return 2;
+                }, v -> c.nearbyRange = RANGE_VALUES[v]);
                 toggle(out, "Верхняя плашка", "Название, пинг, FPS и время", () -> c.topBar, () -> c.topBar = !c.topBar);
                 toggle(out, "FPS", "Счётчик кадров", () -> c.fps, () -> c.fps = !c.fps);
                 toggle(out, "Координаты", "XYZ игрока", () -> c.coords, () -> c.coords = !c.coords);
@@ -245,7 +257,7 @@ public class AuraScreen extends Screen {
                 open(out, "Руки и меч", "Положение и размер предмета в руках", () -> client.setScreen(new HandScreen()));
                 list(out, "Прицел", "Стиль прицела", CROSSHAIRS, () -> c.crosshair, v -> c.crosshair = v);
                 open(out, "Нарисовать прицел", "Свой прицел по клеточкам", () -> client.setScreen(new CrosshairScreen()));
-                open(out, "Ресурспаки", "Сменить ресурспаки прямо в игре", () -> client.setScreen(new PackScreen(client.getResourcePackManager(), manager -> {
+                open(out, "Ресурспаки Aura", "Dark 3D, Noir White 3D, New Year 3D: включи стрелкой", () -> client.setScreen(new PackScreen(client.getResourcePackManager(), manager -> {
                     client.options.refreshResourcePacks(manager);
                     client.setScreen(this);
                 }, client.getResourcePackDir(), Text.translatable("resourcePack.title"))));

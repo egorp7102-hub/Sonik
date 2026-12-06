@@ -192,6 +192,8 @@ public final class Hud {
         Island.top(context, client);
         Island.target(context, client);
         Addons.render(context, client);
+        Island.nearby(context, client);
+        Marks.hud(context, client);
         int x = width / 2 + 10;
         int y = height - 52;
         float saturation = client.player.getHungerManager().getSaturationLevel();

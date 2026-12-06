@@ -105,6 +105,19 @@ public class Config {
     public int keySoundVolume = 3;    // 1..5
     public boolean shulkerTip = true; // содержимое шалкера в подсказке
     public int menuQuery = 0;
+    public int targetSpeed = 3;       // 1..10, скорость вращения формы на цели
+    public boolean targetFlash = true; // вспышка формы при ударе
+    public boolean marks = true;
+    public java.util.List<Mark> markList = new java.util.ArrayList<>();
+    public boolean nearby = true;     // список игроков рядом
+    public int nearbyRange = 70;
+
+    public static class Mark {
+        public String name = "Метка";
+        public double x;
+        public double y;
+        public double z;
+    }
     public boolean skin = true;
     public int cosmetic = 0;    // 0 нет, 1 нимб, 2 аура, 3 след
 
