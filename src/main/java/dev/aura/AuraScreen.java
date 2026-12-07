@@ -247,7 +247,7 @@ public class AuraScreen extends Screen {
                 toggle(out, "FPS", "Счётчик кадров", () -> c.fps, () -> c.fps = !c.fps);
                 toggle(out, "Координаты", "XYZ игрока", () -> c.coords, () -> c.coords = !c.coords);
                 toggle(out, "Пинг", "Задержка до сервера", () -> c.ping, () -> c.ping = !c.ping);
-                toggle(out, "Клавиши", "WASD и пробел", () -> c.keys, () -> c.keys = !c.keys);
+                toggle(out, "Клавиатура и мышь", "Кнопки светятся при нажатии", () -> c.keys, () -> c.keys = !c.keys);
                 toggle(out, "Броня", "Броня и её прочность", () -> c.armor, () -> c.armor = !c.armor);
                 toggle(out, "Друзья", "Кто из друзей на сервере", () -> c.friends, () -> c.friends = !c.friends);
                 toggle(out, "Полоска насыщения", "Насыщение под едой", () -> c.saturation, () -> c.saturation = !c.saturation);
@@ -257,7 +257,7 @@ public class AuraScreen extends Screen {
                 open(out, "Руки и меч", "Положение и размер предмета в руках", () -> client.setScreen(new HandScreen()));
                 list(out, "Прицел", "Стиль прицела", CROSSHAIRS, () -> c.crosshair, v -> c.crosshair = v);
                 open(out, "Нарисовать прицел", "Свой прицел по клеточкам", () -> client.setScreen(new CrosshairScreen()));
-                open(out, "Ресурспаки Aura", "Dark 3D, Noir White 3D, New Year 3D: включи стрелкой", () -> client.setScreen(new PackScreen(client.getResourcePackManager(), manager -> {
+                open(out, "Ресурспаки Aura", "6 паков Aura: включи стрелкой", () -> client.setScreen(new PackScreen(client.getResourcePackManager(), manager -> {
                     client.options.refreshResourcePacks(manager);
                     client.setScreen(this);
                 }, client.getResourcePackDir(), Text.translatable("resourcePack.title"))));

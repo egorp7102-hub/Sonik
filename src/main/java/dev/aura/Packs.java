@@ -8,7 +8,8 @@ import java.nio.file.Path;
 
 /** Кладёт встроенные ресурспаки Aura в папку resourcepacks. Включаются в меню «Ресурспаки». */
 public final class Packs {
-    private static final String[] NAMES = {"Aura-Dark-3D.zip", "Aura-Noir-White-3D.zip", "Aura-New-Year-3D.zip"};
+    private static final String[] NAMES = {"Aura-Dark-3D.zip", "Aura-Noir-White-3D.zip", "Aura-New-Year-3D.zip",
+            "Aura-Haron-1.zip", "Aura-Haron-2.zip", "Aura-TTxofmeno-RR1.zip"};
 
     public static void install() {
         try {

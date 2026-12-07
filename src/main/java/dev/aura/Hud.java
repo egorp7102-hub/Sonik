@@ -124,12 +124,7 @@ public final class Hud {
 
     private static int[] keys(DrawContext context, MinecraftClient client, Config config) {
         if (!config.keys) return new int[]{0, 0};
-        key(context, client, client.options.forwardKey, "W", 22, 0, 20);
-        key(context, client, client.options.leftKey, "A", 0, 22, 20);
-        key(context, client, client.options.backKey, "S", 22, 22, 20);
-        key(context, client, client.options.rightKey, "D", 44, 22, 20);
-        key(context, client, client.options.jumpKey, "SPACE", 0, 44, 64);
-        return new int[]{64, 64};
+        return KeyViz.draw(context, client);
     }
 
     private static int[] armor(DrawContext context, MinecraftClient client, Config config) {
