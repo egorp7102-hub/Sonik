@@ -6,7 +6,6 @@ import net.minecraft.client.gui.screen.pack.PackScreen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.client.option.CloudRenderMode;
-import net.minecraft.client.option.ParticlesMode;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.text.Text;
 
@@ -291,7 +290,11 @@ public class AuraScreen extends Screen {
                 volume(out, "Окружение", SoundCategory.AMBIENT);
                 list(out, "Частицы игры", "Все, меньше или минимум: заметно поднимает FPS", PARTICLE_LEVELS,
                         () -> client.options.getParticles().getValue().ordinal(),
-                        v -> client.options.getParticles().setValue(ParticlesMode.values()[Math.floorMod(v, ParticlesMode.values().length)]));
+                        v -> {
+                            var option = client.options.getParticles();
+                            var levels = option.getValue().getDeclaringClass().getEnumConstants();
+                            option.setValue(levels[Math.floorMod(v, levels.length)]);
+                        });
             }
             default -> {
                 open(out, "Руки и меч", "Положение и размер предмета в руках", () -> client.setScreen(new HandScreen()));
