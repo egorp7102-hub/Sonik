@@ -88,4 +88,43 @@ public final class Marks {
             context.drawTextWithShadow(client.textRenderer, text, x + 5, y + 3, 0xFFEDEBFF);
         }
     }
+
+    /** Здоровье над головой игроков рядом: сердечко и число. */
+    public static void healthTags(DrawContext context, MinecraftClient client) {
+        if (!AuraClient.config.nameHealth || client.player == null || client.world == null || client.currentScreen != null) return;
+        int w = context.getScaledWindowWidth();
+        int h = context.getScaledWindowHeight();
+        Vec3d eye = client.player.getEyePos();
+        double yaw = Math.toRadians(client.player.getYaw());
+        double pitch = Math.toRadians(client.player.getPitch());
+        double fx = -Math.sin(yaw) * Math.cos(pitch);
+        double fy = -Math.sin(pitch);
+        double fz = Math.cos(yaw) * Math.cos(pitch);
+        double rx = -Math.cos(yaw);
+        double rz = -Math.sin(yaw);
+        double ux = -rz * fy;
+        double uy = rz * fx - rx * fz;
+        double uz = rx * fy;
+        double fov = Math.toRadians(client.options.getFov().getValue());
+        double focal = (h / 2.0) / Math.tan(fov / 2.0);
+        for (net.minecraft.entity.player.PlayerEntity other : client.world.getPlayers()) {
+            if (other == client.player || other.isInvisible()) continue;
+            double dx = other.getX() - eye.x;
+            double dy = other.getY() + other.getHeight() + 0.85 - eye.y;
+            double dz = other.getZ() - eye.z;
+            double dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+            if (dist > 40) continue;
+            double depth = dx * fx + dy * fy + dz * fz;
+            if (depth < 0.5) continue;
+            double sx = w / 2.0 + (dx * rx + dz * rz) / depth * focal;
+            double sy = h / 2.0 - (dx * ux + dy * uy + dz * uz) / depth * focal;
+            if (sx < 10 || sx > w - 10 || sy < 10 || sy > h - 20) continue;
+            String text = "\u2764 " + Math.round(other.getHealth() / 2f * 10f) / 10f;
+            int tw = client.textRenderer.getWidth(text);
+            int x = (int) sx - tw / 2 - 4;
+            int y = (int) sy - 5;
+            Island.pill(context, x, y, tw + 8, 12, 0xB0121022);
+            context.drawTextWithShadow(client.textRenderer, text, x + 4, y + 2, 0xFFFF6A7A);
+        }
+    }
 }

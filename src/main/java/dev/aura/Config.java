@@ -109,6 +109,10 @@ public class Config {
     public boolean targetFlash = true; // вспышка формы при ударе
     public boolean marks = true;
     public java.util.List<Mark> markList = new java.util.ArrayList<>();
+    public boolean noFireOverlay = false;
+    public int petSize = 100;
+    public int menuTheme = 0;         // см. AuraScreen.THEMES
+    public boolean nameHealth = true; // здоровье у ника игроков рядом
     public boolean nearby = true;     // список игроков рядом
     public int nearbyRange = 70;
 

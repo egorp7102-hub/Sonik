@@ -15,7 +15,8 @@ public class FireMixin {
     @Inject(method = "renderFireOverlay", at = @At("HEAD"))
     private static void aura$lower(MatrixStack matrices, VertexConsumerProvider consumers, Sprite sprite, CallbackInfo info) {
         matrices.push();
-        if (AuraClient.config.lowFire) matrices.translate(0f, -0.3f, 0f);
+        if (AuraClient.config.noFireOverlay) matrices.translate(0f, -8f, 0f);
+        else if (AuraClient.config.lowFire) matrices.translate(0f, -0.3f, 0f);
     }
 
     @Inject(method = "renderFireOverlay", at = @At("RETURN"))

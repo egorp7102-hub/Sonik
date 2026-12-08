@@ -6,6 +6,8 @@ import net.minecraft.client.gui.screen.pack.PackScreen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.client.option.CloudRenderMode;
+import net.minecraft.client.option.ParticlesMode;
+import net.minecraft.sound.SoundCategory;
 import net.minecraft.text.Text;
 
 import java.util.ArrayList;
@@ -17,7 +19,7 @@ import java.util.function.Supplier;
 
 /** Меню по правому Shift: вкладки сверху, карточки модулей с переключателями, поиск. */
 public class AuraScreen extends Screen {
-    private static final String[] TABS = {"Бой", "Игрок", "Мир", "Экран", "HUD", "Конфиги"};
+    private static final String[] TABS = {"Бой", "Игрок", "Мир", "Экран", "HUD", "Звуки", "Конфиги"};
     private static final String[] CROSSHAIRS = {"обычный", "точка", "крест", "квадрат", "свой"};
     private static final String[] PARTICLES = {"нет", "нимб", "аура", "след"};
     private static final String[] HITS = {"нет", "сердца", "искры", "криты"};
@@ -32,6 +34,10 @@ public class AuraScreen extends Screen {
     private static final String[] WEATHER = {"как на сервере", "ясно", "дождь", "гроза"};
     private static final String[] CAPES = {"нет", "фиолетовый", "чёрный", "красный", "золотой", "новогодний", "ёлочный"};
     private static final String[] FX = {"нет", "спираль", "квадрат", "ромбы", "призраки", "кольцо"};
+    private static final String[] VOLUME = {"0%", "25%", "50%", "75%", "100%"};
+    private static final String[] PARTICLE_LEVELS = {"все", "меньше", "минимум"};
+    private static final String[] PET_SIZES = {"50%", "75%", "100%", "130%", "170%"};
+    private static final int[] PET_SIZE_VALUES = {50, 75, 100, 130, 170};
     private static final String[] RANGES = {"30", "50", "70", "100", "150"};
     private static final int[] RANGE_VALUES = {30, 50, 70, 100, 150};
     private static final String[] BACKS = {"нет", "рюкзак", "меч", "ракетный ранец", "мешок с подарками", "гирлянда"};
@@ -40,10 +46,10 @@ public class AuraScreen extends Screen {
     private static final String[] BOX_COLORS = {"белый", "фиолетовый", "красный", "зелёный", "жёлтый", "голубой"};
     private static final String[] TOTEM = {"обычная", "скрыта", "с сиянием"};
 
-    private static final int PANEL = 0xF2101020;
-    private static final int CARD = 0xFF1A1830;
-    private static final int CARD_HOVER = 0xFF25224A;
-    private static final int ACCENT = 0xFF7A5CFF;
+    private static int PANEL = 0xF2101020;
+    private static int CARD = 0xFF1A1830;
+    private static int CARD_HOVER = 0xFF25224A;
+    private static int ACCENT = 0xFF7A5CFF;
     private static final int TEXT = 0xFFEDEBFF;
     private static final int MUTED = 0xFF9A96BE;
 
@@ -84,8 +90,23 @@ public class AuraScreen extends Screen {
         super(Text.literal("Aura Client"));
     }
 
+    public static final String[] THEMES = {"Аура", "Ember", "Rose", "Midnight", "Emerald"};
+    private static final int[][] THEME_COLORS = {
+            {0xF2101020, 0xFF1A1830, 0xFF25224A, 0xFF7A5CFF},
+            {0xF2181008, 0xFF2A1A10, 0xFF3C2616, 0xFFFF8A3C},
+            {0xF2180E16, 0xFF2A1624, 0xFF3C2034, 0xFFFF5C9A},
+            {0xF2080C18, 0xFF101A30, 0xFF182848, 0xFF4C8CFF},
+            {0xF2081410, 0xFF102A20, 0xFF163C2E, 0xFF2EE08A},
+    };
+
+    public static void applyTheme() {
+        int[] t = THEME_COLORS[Math.floorMod(AuraClient.config.menuTheme, THEME_COLORS.length)];
+        PANEL = t[0]; CARD = t[1]; CARD_HOVER = t[2]; ACCENT = t[3];
+    }
+
     @Override
     protected void init() {
+        applyTheme();
         panelW = Math.min(width - 16, 430);
         panelH = Math.min(height - 16, 270);
         left = (width - panelW) / 2;
@@ -237,6 +258,13 @@ public class AuraScreen extends Screen {
                 open(out, "Бой и обзор", "Тотем, hitstop и другие эффекты боя", () -> client.setScreen(new CombatScreen()));
             }
             case 4 -> {
+                toggle(out, "Без огня на экране", "Убирает пламя перед глазами, когда горишь", () -> c.noFireOverlay, () -> c.noFireOverlay = !c.noFireOverlay);
+                list(out, "Размер питомца", "Насколько большой питомец рядом", PET_SIZES, () -> {
+                    for (int i = 0; i < PET_SIZE_VALUES.length; i++) if (PET_SIZE_VALUES[i] == c.petSize) return i;
+                    return 2;
+                }, v -> c.petSize = PET_SIZE_VALUES[v]);
+                list(out, "Тема меню", "Аура, Ember, Rose, Midnight, Emerald", THEMES, () -> c.menuTheme, v -> { c.menuTheme = v; applyTheme(); });
+                toggle(out, "Здоровье под ником", "Сколько сердец у игрока рядом", () -> c.nameHealth, () -> c.nameHealth = !c.nameHealth);
                 open(out, "Двигать HUD", "Перетащи элементы и поменяй размер 10-100%", () -> client.setScreen(new HudEditScreen()));
                 toggle(out, "Кто рядом", "Список игроков рядом с расстоянием", () -> c.nearby, () -> c.nearby = !c.nearby);
                 list(out, "Дистанция «Кто рядом»", "До скольки блоков показывать", RANGES, () -> {
@@ -252,6 +280,18 @@ public class AuraScreen extends Screen {
                 toggle(out, "Друзья", "Кто из друзей на сервере", () -> c.friends, () -> c.friends = !c.friends);
                 toggle(out, "Полоска насыщения", "Насыщение под едой", () -> c.saturation, () -> c.saturation = !c.saturation);
                 toggle(out, "Что даст еда", "Подсказка по еде в руке", () -> c.foodPreview, () -> c.foodPreview = !c.foodPreview);
+            }
+            case 5 -> {
+                volume(out, "Общая громкость", SoundCategory.MASTER);
+                volume(out, "Музыка", SoundCategory.MUSIC);
+                volume(out, "Блоки", SoundCategory.BLOCKS);
+                volume(out, "Враждебные существа", SoundCategory.HOSTILE);
+                volume(out, "Игроки", SoundCategory.PLAYERS);
+                volume(out, "Погода", SoundCategory.WEATHER);
+                volume(out, "Окружение", SoundCategory.AMBIENT);
+                list(out, "Частицы игры", "Все, меньше или минимум: заметно поднимает FPS", PARTICLE_LEVELS,
+                        () -> client.options.getParticles().getValue().ordinal(),
+                        v -> client.options.getParticles().setValue(ParticlesMode.values()[Math.floorMod(v, ParticlesMode.values().length)]));
             }
             default -> {
                 open(out, "Руки и меч", "Положение и размер предмета в руках", () -> client.setScreen(new HandScreen()));
@@ -270,6 +310,12 @@ public class AuraScreen extends Screen {
                 });
             }
         }
+    }
+
+    private void volume(List<Mod> out, String name, SoundCategory category) {
+        list(out, name, "Громкость: 0, 25, 50, 75 или 100%", VOLUME,
+                () -> (int) Math.round(client.options.getSoundVolume(category) * 4),
+                v -> client.options.getSoundVolumeOption(category).setValue(v / 4.0));
     }
 
     private static void toggle(List<Mod> out, String name, String desc, Supplier<Boolean> value, Runnable action) {

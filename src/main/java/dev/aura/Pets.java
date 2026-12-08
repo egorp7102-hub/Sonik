@@ -59,6 +59,8 @@ public final class Pets {
         double bob = speed > 0.5 ? Math.abs(Math.sin(walk * 2.2)) * 0.07 : Math.sin(now * 0.004) * 0.015;
 
         Draw3D d = new Draw3D(x, y + bob, z, yaw);
+        float size = Math.max(40, Math.min(200, AuraClient.config.petSize)) / 100f;
+        d.scale(size, size, size);
         float swing = speed > 0.5 ? (float) Math.sin(walk * 2.2) * 32f : 0f;
         float tick = now / 1000f;
         switch (type) {
