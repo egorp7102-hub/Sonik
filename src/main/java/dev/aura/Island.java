@@ -120,4 +120,62 @@ public final class Island {
             context.drawTextWithShadow(client.textRenderer, line, x + 6, y + 16 + i * 11, 0xFFE8E4FF);
         }
     }
+
+    private static final String[] ROMAN = {"I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"};
+
+    /** Список эффектов: название, уровень, время. Возвращает высоту панели, чтобы ниже поставить другую. */
+    public static int potions(DrawContext context, MinecraftClient client, int x, int y) {
+        if (!AuraClient.config.potionsHud || client.player == null || client.currentScreen != null) return 0;
+        java.util.Collection<net.minecraft.entity.effect.StatusEffectInstance> effects = client.player.getStatusEffects();
+        if (effects.isEmpty()) return 0;
+        java.util.List<String[]> rows = new java.util.ArrayList<>();
+        int width = 96;
+        for (net.minecraft.entity.effect.StatusEffectInstance effect : effects) {
+            String name = effect.getEffectType().value().getName().getString();
+            int level = effect.getAmplifier();
+            String lv = level < ROMAN.length ? ROMAN[level] : String.valueOf(level + 1);
+            String time;
+            if (effect.isInfinite()) {
+                time = "inf";
+            } else {
+                int sec = effect.getDuration() / 20;
+                time = (sec / 60) + ":" + String.format("%02d", sec % 60);
+            }
+            String left = name + " " + lv;
+            rows.add(new String[]{left, time});
+            width = Math.max(width, client.textRenderer.getWidth(left) + client.textRenderer.getWidth(time) + 26);
+        }
+        int height = 16 + rows.size() * 11;
+        pill(context, x, y, width, height, PANEL);
+        context.drawTextWithShadow(client.textRenderer, "Potions", x + 6, y + 4, 0xFFFFFFFF);
+        context.fill(x + 4, y + 14, x + width - 4, y + 15, EDGE);
+        for (int i = 0; i < rows.size(); i++) {
+            int ry = y + 19 + i * 11;
+            context.drawTextWithShadow(client.textRenderer, rows.get(i)[0], x + 7, ry, 0xFFE8E4FF);
+            context.drawTextWithShadow(client.textRenderer, rows.get(i)[1],
+                    x + width - client.textRenderer.getWidth(rows.get(i)[1]) - 7, ry, 0xFFFFD95A);
+        }
+        return height + 6;
+    }
+
+    /** Список горячих клавиш Aura. Включённые функции подсвечены. */
+    public static int hotkeys(DrawContext context, MinecraftClient client, int x, int y) {
+        if (!AuraClient.config.hotkeysHud || client.player == null || client.currentScreen != null) return 0;
+        String[][] rows = {{"Меню", "R-Shift"}, {"Зум", "C"}, {"Фрилук", "Alt"}, {"Яркость", "G"},
+                {"Сонар", "V"}, {"Хитбоксы", "H"}, {"Метка", "M"}};
+        boolean[] on = {false, AuraClient.zoomKey != null && AuraClient.zoomKey.isPressed(), AuraClient.freelook,
+                AuraClient.config.fullBright, false, AuraClient.config.hitboxes != 0, false};
+        int width = 104;
+        int height = 16 + rows.length * 11;
+        pill(context, x, y, width, height, PANEL);
+        context.drawTextWithShadow(client.textRenderer, "Hotkeys", x + 6, y + 4, 0xFFFFFFFF);
+        context.fill(x + 4, y + 14, x + width - 4, y + 15, EDGE);
+        for (int i = 0; i < rows.length; i++) {
+            int ry = y + 19 + i * 11;
+            context.drawTextWithShadow(client.textRenderer, rows[i][0], x + 7, ry, on[i] ? 0xFF9CFF8A : 0xFFE8E4FF);
+            context.drawTextWithShadow(client.textRenderer, rows[i][1],
+                    x + width - client.textRenderer.getWidth(rows[i][1]) - 7, ry, ACCENT);
+        }
+        return height + 6;
+    }
 }

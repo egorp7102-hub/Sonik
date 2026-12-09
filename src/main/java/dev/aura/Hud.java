@@ -188,6 +188,9 @@ public final class Hud {
         Island.target(context, client);
         Addons.render(context, client);
         Island.nearby(context, client);
+        int panelY = 28;
+        panelY += Island.potions(context, client, 6, panelY);
+        Island.hotkeys(context, client, 6, panelY);
         Marks.hud(context, client);
         Marks.healthTags(context, client);
         int x = width / 2 + 10;

@@ -109,6 +109,9 @@ public class Config {
     public boolean targetFlash = true; // вспышка формы при ударе
     public boolean marks = true;
     public java.util.List<Mark> markList = new java.util.ArrayList<>();
+    public boolean customTitle = true; // главное меню Aura вместо ванильного
+    public boolean potionsHud = true;  // список эффектов слева
+    public boolean hotkeysHud = false; // список клавиш Aura слева
     public boolean noFireOverlay = false;
     public int petSize = 100;
     public int menuTheme = 0;         // см. AuraScreen.THEMES

@@ -32,7 +32,7 @@ public class AuraScreen extends Screen {
     private static final String[] STRENGTH = {"слабо", "средне", "сильно"};
     private static final String[] WEATHER = {"как на сервере", "ясно", "дождь", "гроза"};
     static final String[] CAPES = {"нет", "фиолетовый", "чёрный", "красный", "золотой", "новогодний", "ёлочный"};
-    private static final String[] FX = {"нет", "спираль", "квадрат", "ромбы", "призраки", "кольцо"};
+    private static final String[] FX = {"нет", "спираль", "квадрат", "ромбы", "призраки", "кольцо", "череп", "атом"};
     private static final String[] VOLUME = {"0%", "25%", "50%", "75%", "100%"};
     private static final String[] PARTICLE_LEVELS = {"все", "меньше", "минимум"};
     private static final String[] PET_SIZES = {"50%", "75%", "100%", "130%", "170%"};
@@ -257,6 +257,9 @@ public class AuraScreen extends Screen {
                 open(out, "Бой и обзор", "Тотем, hitstop и другие эффекты боя", () -> client.setScreen(new CombatScreen()));
             }
             case 4 -> {
+                toggle(out, "Главное меню Aura", "Своё главное меню с часами и скином. Применится при следующем входе в меню", () -> c.customTitle, () -> c.customTitle = !c.customTitle);
+                toggle(out, "Эффекты слева (Potions)", "Список эффектов с уровнем и временем", () -> c.potionsHud, () -> c.potionsHud = !c.potionsHud);
+                toggle(out, "Список клавиш (Hotkeys)", "Горячие клавиши Aura на экране", () -> c.hotkeysHud, () -> c.hotkeysHud = !c.hotkeysHud);
                 toggle(out, "Без огня на экране", "Убирает пламя перед глазами, когда горишь", () -> c.noFireOverlay, () -> c.noFireOverlay = !c.noFireOverlay);
                 list(out, "Размер питомца", "Насколько большой питомец рядом", PET_SIZES, () -> {
                     for (int i = 0; i < PET_SIZE_VALUES.length; i++) if (PET_SIZE_VALUES[i] == c.petSize) return i;

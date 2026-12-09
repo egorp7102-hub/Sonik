@@ -31,6 +31,12 @@ public final class TitleSkin {
     public static void register() {
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
             if (!(screen instanceof TitleScreen)) return;
+            if (AuraClient.config.customTitle) {
+                client.execute(() -> {
+                    if (client.currentScreen == screen) client.setScreen(new AuraTitleScreen());
+                });
+                return;
+            }
             int bw = 104;
             int bx = width - bw - 14;
             int by = height - 44;

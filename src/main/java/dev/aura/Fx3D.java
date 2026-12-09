@@ -253,6 +253,8 @@ public final class Fx3D {
                 case 2 -> targetSquare(target, tp, now, shown, spd, flash);
                 case 3 -> targetDiamonds(target, tp, now, shown, spd, flash);
                 case 4 -> targetGhosts(target, tp, now, shown, spd, flash);
+                case 6 -> targetSkull(client, target, tp, now, spd, flash);
+                case 7 -> targetAtom(target, tp, now, shown, spd);
                 default -> targetRing(target, tp, now, shown, spd, flash);
             }
         }
@@ -624,6 +626,36 @@ public final class Fx3D {
             d.cube(1.2f, -1f, -1.6f, 2.5f, 0f, 1.6f, body);
             d.cube(-1.6f, 3f, 1.5f, -0.7f, 4.4f, 1.9f, 0xFF101014);
             d.cube(0.7f, 3f, 1.5f, 1.6f, 4.4f, 1.9f, 0xFF101014);
+        }
+    }
+
+    /** Череп над головой цели, повёрнутый к игроку. */
+    private static void targetSkull(MinecraftClient client, LivingEntity e, float tp, long now, double spd, float flash) {
+        Vec3d p = e.getLerpedPos(tp);
+        Vec3d me = client.player.getLerpedPos(tp);
+        float yaw = (float) Math.toDegrees(Math.atan2(-(me.x - p.x), me.z - p.z));
+        double y = p.y + e.getHeight() + 0.55 + Math.sin(now * 0.004 * spd) * 0.05;
+        Draw3D d = new Draw3D(p.x, y, p.z, yaw);
+        int bone = Draw3D.mix(0xFFF2F2F2, 0xFFFF6A8A, flash);
+        d.cube(-4f, 0f, -4f, 4f, 8f, 4f, bone);
+        d.cube(-3f, -3f, -3f, 3f, 0f, 3f, 0xFFDCDCDC);
+        d.cube(-3f, 3f, 3.9f, -0.8f, 5.6f, 4.2f, 0xFF2A0A18);
+        d.cube(0.8f, 3f, 3.9f, 3f, 5.6f, 4.2f, 0xFF2A0A18);
+        d.cube(-0.6f, 1.4f, 3.9f, 0.6f, 2.6f, 4.2f, 0xFF2A0A18);
+        d.cube(-2f, -2f, 3.1f, 2f, -1.6f, 3.2f, 0xFF2A0A18);
+    }
+
+    /** Три вращающихся кольца вокруг цели, как атом. */
+    private static void targetAtom(LivingEntity e, float tp, long now, int rgb, double spd) {
+        Vec3d p = e.getLerpedPos(tp);
+        float radius = (float) (e.getWidth() * 0.9 + 0.35);
+        for (int k = 0; k < 3; k++) {
+            Draw3D d = new Draw3D(p.x, p.y + e.getHeight() * 0.5, p.z, (float) (now * 0.06 * spd) + k * 60f);
+            d.rotX(62f);
+            d.ring(radius, radius + 0.04f, 0f, 36, Draw3D.argb(rgb, 0.9f));
+            double a = now * 0.003 * spd + k * 2.1;
+            new Draw3D(p.x + Math.cos(a) * radius * 0.85, p.y + e.getHeight() * 0.5 + Math.sin(a * 1.3) * 0.5,
+                    p.z + Math.sin(a) * radius * 0.85, 0).cube(-1f, -1f, -1f, 1f, 1f, 1f, 0xFFFFFFFF);
         }
     }
 
