@@ -45,6 +45,7 @@ public class AuraClient implements ClientModInitializer {
 
         Friends.load();
         Addons.register();
+        TitleSkin.register();
         Target.register();
         LivingEntityFeatureRendererRegistrationCallback.EVENT.register((type, renderer, helper, context) -> {
             if (renderer instanceof PlayerEntityRenderer<?> player) {

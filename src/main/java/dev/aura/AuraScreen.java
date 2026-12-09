@@ -20,18 +20,18 @@ import java.util.function.Supplier;
 public class AuraScreen extends Screen {
     private static final String[] TABS = {"Бой", "Игрок", "Мир", "Экран", "HUD", "Звуки", "Конфиги"};
     private static final String[] CROSSHAIRS = {"обычный", "точка", "крест", "квадрат", "свой"};
-    private static final String[] PARTICLES = {"нет", "нимб", "аура", "след"};
+    static final String[] PARTICLES = {"нет", "нимб", "аура", "след"};
     private static final String[] HITS = {"нет", "сердца", "искры", "криты"};
     private static final String[] COLORS = {"белый", "фиолетовый", "красный", "золотой"};
-    private static final String[] HATS = {"нет", "цилиндр", "корона", "колпак мага", "кошачьи уши", "рога", "шапка Санты",
+    static final String[] HATS = {"нет", "цилиндр", "корона", "колпак мага", "кошачьи уши", "рога", "шапка Санты",
             "наушники", "очки", "нимб", "пиратская", "гриб", "кристальная корона", "лягушка", "китайская шляпа",
             "ёлочка", "рога оленя", "колпак эльфа"};
-    private static final String[] WINGS = {"нет", "ангел", "демон", "аура", "бабочка", "ледяные", "дракон",
+    static final String[] WINGS = {"нет", "ангел", "демон", "аура", "бабочка", "ледяные", "дракон",
             "снежные", "призрачные", "снежинки"};
     private static final String[] TONES = {"обычный", "тёплый", "холодный", "фиолетовый", "закат", "нуар", "dreamcore", "film"};
     private static final String[] STRENGTH = {"слабо", "средне", "сильно"};
     private static final String[] WEATHER = {"как на сервере", "ясно", "дождь", "гроза"};
-    private static final String[] CAPES = {"нет", "фиолетовый", "чёрный", "красный", "золотой", "новогодний", "ёлочный"};
+    static final String[] CAPES = {"нет", "фиолетовый", "чёрный", "красный", "золотой", "новогодний", "ёлочный"};
     private static final String[] FX = {"нет", "спираль", "квадрат", "ромбы", "призраки", "кольцо"};
     private static final String[] VOLUME = {"0%", "25%", "50%", "75%", "100%"};
     private static final String[] PARTICLE_LEVELS = {"все", "меньше", "минимум"};
@@ -39,8 +39,8 @@ public class AuraScreen extends Screen {
     private static final int[] PET_SIZE_VALUES = {50, 75, 100, 130, 170};
     private static final String[] RANGES = {"30", "50", "70", "100", "150"};
     private static final int[] RANGE_VALUES = {30, 50, 70, 100, 150};
-    private static final String[] BACKS = {"нет", "рюкзак", "меч", "ракетный ранец", "мешок с подарками", "гирлянда"};
-    private static final String[] TAILS = {"нет", "дьявольский", "лисий"};
+    static final String[] BACKS = {"нет", "рюкзак", "меч", "ракетный ранец", "мешок с подарками", "гирлянда"};
+    static final String[] TAILS = {"нет", "дьявольский", "лисий"};
     private static final String[] BOXES = {"нет", "игроки", "мобы", "все"};
     private static final String[] BOX_COLORS = {"белый", "фиолетовый", "красный", "зелёный", "жёлтый", "голубой"};
     private static final String[] TOTEM = {"обычная", "скрыта", "с сиянием"};
