@@ -1,0 +1,9 @@
+{
+  "activateSkinCapeForUserVersion": false,
+  "skipHashsumValidation": false,
+  "tlauncherVersion": 0,
+  "source": "local_version_repo",
+  "jar": "1.16.5",
+  "skinVersion": false,
+  "updatedTime": "2021-01-10T18:05:51+02:00"
+}
