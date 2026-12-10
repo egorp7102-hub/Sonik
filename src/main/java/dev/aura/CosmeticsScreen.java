@@ -55,7 +55,7 @@ public class CosmeticsScreen extends Screen {
         int unit = Math.max(2, Math.min(6, (height - 90) / 36));
         int cx = (rowX - 20) / 2 + 10;
         int top = height / 2 - 16 * unit;
-        TitleSkin.figure(context, cx, top, unit);
+        Skin3D.draw(context, cx, top, unit, Skin3D.yawFor(mouseX, cx, width));
         context.drawCenteredTextWithShadow(textRenderer, "Косметика", cx, top + 32 * unit + 12, 0xFFFFFFFF);
     }
 

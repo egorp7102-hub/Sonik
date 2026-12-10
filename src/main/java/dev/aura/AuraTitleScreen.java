@@ -105,7 +105,8 @@ public class AuraTitleScreen extends Screen {
         // скин справа
         ButtonWidget cosmetics = buttons.get(buttons.size() - 1);
         int u = Math.max(2, Math.min(4, (cosmetics.getY() - 30) / 36));
-        TitleSkin.figure(context, cosmetics.getX() + cosmetics.getWidth() / 2, cosmetics.getY() - 10 - 32 * u, u);
+        int figX = cosmetics.getX() + cosmetics.getWidth() / 2;
+        Skin3D.draw(context, figX, cosmetics.getY() - 10 - 32 * u, u, Skin3D.yawFor(mouseX, figX, width));
         context.drawTextWithShadow(textRenderer, "Aura Client 1.3.0  /  Minecraft 1.21.11", 8, height - 14, 0xFF6C7899);
     }
 

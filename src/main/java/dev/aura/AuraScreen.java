@@ -200,6 +200,7 @@ public class AuraScreen extends Screen {
                 list(out, "Скорость цели", "Как быстро вращается фигура, от 1 до 10", new String[]{"1", "2", "3", "4", "5", "6", "7", "8", "9", "10"}, () -> c.targetSpeed - 1, v -> c.targetSpeed = v + 1);
                 toggle(out, "Вспышка удара", "Фигура на цели вспыхивает при ударе", () -> c.targetFlash, () -> c.targetFlash = !c.targetFlash);
                 toggle(out, "Тело при смерти", "Из убитого вылетает его тело и разлетается кубами", () -> c.killSoul, () -> c.killSoul = !c.killSoul);
+                list(out, "Эффект убийства", "Что происходит с убитым: тело, чёрная дыра, шарик, заморозка, вспышка", new String[]{"тело", "чёрная дыра", "шарик", "заморозка", "вспышка частиц"}, () -> c.killFx, v -> c.killFx = v);
                 list(out, "Частицы удара", "Сердца, искры или криты при ударе по игроку", HITS, () -> c.hitParticles, v -> c.hitParticles = v);
                 list(out, "Тотем", "Анимация тотема бессмертия", TOTEM, () -> c.totemMode, v -> c.totemMode = v);
                 toggle(out, "Hitstop", "Короткий толчок камеры при ударе", () -> c.hitstop, () -> c.hitstop = !c.hitstop);

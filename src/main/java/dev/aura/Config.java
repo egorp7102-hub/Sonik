@@ -69,6 +69,7 @@ public class Config {
     public boolean chunkBorders = false;
     public int targetFx = 1;          // 0 нет, 1 спираль, 2 квадратик
     public boolean killSoul = true;
+    public int killFx = 0;            // 0 тело, 1 чёрная дыра, 2 шарик, 3 заморозка, 4 вспышка частиц
     public boolean itemPhysics = true;
     public int crosshairColor = 0;
     public int[] crosshairRows = defaultCrosshair();

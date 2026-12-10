@@ -99,6 +99,7 @@ public final class Fx3D {
         final double w;
         final double h;
         final long start = System.currentTimeMillis();
+        final int mode = AuraClient.config.killFx;
         final List<Part> parts = new ArrayList<>();
 
         Death(LivingEntity e) {
@@ -445,6 +446,10 @@ public final class Fx3D {
 
     private static void drawDeath(Death d, long now) {
         float t = (now - d.start) / (float) DEATH_MS;
+        if (d.mode > 0) {
+            drawKill(d, t);
+            return;
+        }
         float spin = t * t * 540f;
         float alpha = t < 0.5f ? 0.9f : 0.9f * (1f - (t - 0.5f) / 0.5f);
         float split = Math.max(0f, (t - 0.3f) / 0.7f);
@@ -462,6 +467,66 @@ public final class Fx3D {
             double r = d.w * 0.7;
             new Draw3D(d.x + Math.cos(ang) * r, d.y + up, d.z + Math.sin(ang) * r, 0).alpha(0.7f * (1f - t))
                     .cube(-1.1f, -1.1f, -1.1f, 1.1f, 1.1f, 1.1f, 0xFFFFFFFF);
+        }
+    }
+
+    /** Режимы убийства: 1 чёрная дыра, 2 шарик, 3 заморозка, 4 вспышка частиц. */
+    private static void drawKill(Death d, float t) {
+        float fade = t < 0.7f ? 1f : 1f - (t - 0.7f) / 0.3f;
+        if (d.mode == 1) {
+            float r = 0.4f + 1.6f * Math.min(1f, t * 3f) * (t > 0.8f ? (1f - t) * 5f : 1f);
+            Draw3D hole = new Draw3D(d.x, d.y + 0.03, d.z, 0).alpha(0.95f * fade);
+            hole.ring(0f, r, 0f, 36, 0xFF07040F);
+            hole.ring(r, r + 0.12f, 0.01f, 36, 0xFF8A5CFF);
+            hole.ring(r * 0.6f, r * 0.6f + 0.05f, 0.02f, 36, 0xFFC9B2FF);
+            float shrink = Math.max(0f, 1f - t * 1.5f);
+            Draw3D body = new Draw3D(d.x, d.y, d.z, d.yaw + t * 900f).alpha(0.9f * shrink);
+            for (Part p : d.parts) {
+                body.cube(p.x1 * shrink, p.y1 * shrink, p.z1 * shrink, p.x2 * shrink, p.y2 * shrink, p.z2 * shrink,
+                        Draw3D.mix(p.color | 0xFF000000, 0xFF2A1450, t));
+            }
+            for (int i = 0; i < 18; i++) {
+                double ang = i * 0.35 + t * 9;
+                double rr = r * (1.0 - ((t * 1.4 + i * 0.07) % 1.0));
+                new Draw3D(d.x + Math.cos(ang) * rr, d.y + 0.1 + (i % 3) * 0.05, d.z + Math.sin(ang) * rr, 0).alpha(0.8f * fade)
+                        .cube(-0.8f, -0.8f, -0.8f, 0.8f, 0.8f, 0.8f, 0xFFE0D4FF);
+            }
+        } else if (d.mode == 2) {
+            double rise = t * t * 7.0 + t * 1.2;
+            Draw3D b = new Draw3D(d.x, d.y + d.h + 0.4 + rise, d.z, 0).alpha(0.95f * fade);
+            int col = 0xFFE8A050;
+            b.cube(-5f, -6f, -5f, 5f, 6f, 5f, col);
+            b.cube(-6f, -4f, -4f, 6f, 4f, 4f, col);
+            b.cube(-4f, -4f, -6f, 4f, 4f, 6f, col);
+            b.cube(-1.5f, -8f, -1.5f, 1.5f, -6f, 1.5f, 0xFFC27A30);
+            Draw3D string = new Draw3D(d.x, d.y + 0.2, d.z, 0).alpha(0.8f * fade);
+            string.cube(-0.2f, 0f, -0.2f, 0.2f, (float) ((d.h + 0.4 + rise) * 16 - 9), 0.2f, 0xFFEEEEEE);
+            Draw3D body = new Draw3D(d.x, d.y + rise * 0.5, d.z, d.yaw).alpha(0.8f * fade);
+            for (Part p : d.parts) body.cube(p.x1, p.y1, p.z1, p.x2, p.y2, p.z2, p.color | 0xFF000000);
+        } else if (d.mode == 3) {
+            float shatter = Math.max(0f, (t - 0.55f) / 0.45f);
+            float push = shatter * shatter * 26f;
+            Draw3D body = new Draw3D(d.x, d.y, d.z, d.yaw).alpha(0.85f * (shatter > 0 ? 1f - shatter : 1f));
+            for (Part p : d.parts) {
+                int color = Draw3D.mix(p.color | 0xFF000000, 0xFFBFE6FF, 0.7f);
+                body.cube(p.x1 + p.ex * push, p.y1 + p.ey * push - shatter * shatter * 14f, p.z1 + p.ez * push,
+                        p.x2 + p.ex * push, p.y2 + p.ey * push - shatter * shatter * 14f, p.z2 + p.ez * push, color);
+            }
+            if (shatter == 0f) {
+                Draw3D ice = new Draw3D(d.x, d.y, d.z, d.yaw).alpha(0.45f);
+                float hw = (float) (d.w * 8 + 2), hh = (float) (d.h * 16 + 2);
+                ice.cube(-hw, -1f, -hw, hw, hh, hw, 0xFFCFEFFF);
+            }
+        } else {
+            for (int i = 0; i < 46; i++) {
+                double ang = i * 2.399963;
+                double sp = 0.6 + (i % 7) * 0.22;
+                double dist = sp * Math.min(1f, t * 1.6f) * 1.6;
+                double up = d.h * 0.5 + Math.sin(i * 1.7) * 0.4 + t * 0.8 - t * t * 2.2 * (0.5 + (i % 3) * 0.3);
+                float s = 0.6f + (i % 4) * 0.3f;
+                new Draw3D(d.x + Math.cos(ang) * dist, d.y + Math.max(0.02, up), d.z + Math.sin(ang) * dist, i * 37f + t * 400f)
+                        .alpha(0.9f * fade).cube(-s, -s, -s, s, s, s, i % 2 == 0 ? 0xFFFFFFFF : 0xFFB5D2FF);
+            }
         }
     }
 

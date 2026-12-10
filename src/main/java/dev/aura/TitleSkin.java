@@ -20,13 +20,13 @@ public final class TitleSkin {
     private static BufferedImage image;
     private static boolean tried;
 
-    private static final int[] HAT_COL = {0, 0xFF222233, 0xFFF5C842, 0xFF6A3FD0, 0xFFE0A070, 0xFFB03030, 0xFFC8182B,
+    static final int[] HAT_COL = {0, 0xFF222233, 0xFFF5C842, 0xFF6A3FD0, 0xFFE0A070, 0xFFB03030, 0xFFC8182B,
             0xFF444455, 0xFF88CCEE, 0xFFF5E27A, 0xFF1A1A1A, 0xFFC04040, 0xFF8A5CFF, 0xFF3FA84A, 0xFFD6B25A, 0xFF1F8A3F,
             0xFF8B5A2B, 0xFF1F8A3F};
-    private static final int[] WING_COL = {0, 0xFFFFFFFF, 0xFFB01830, 0xFF8A5CFF, 0xFFFF8AD0, 0xFF9AE8FF, 0xFF2E9A4A,
+    static final int[] WING_COL = {0, 0xFFFFFFFF, 0xFFB01830, 0xFF8A5CFF, 0xFFFF8AD0, 0xFF9AE8FF, 0xFF2E9A4A,
             0xFFEAF6FF, 0xFFC9CDE0, 0xFFFFFFFF};
-    private static final int[] CAPE_COL = {0, 0xFF6A3FD0, 0xFF16161C, 0xFFC8182B, 0xFFF5C842, 0xFFC8182B, 0xFF1F8A3F};
-    private static final int[] PET_COL = {0, 0xFFFFFFFF, 0xFF8B5A2B, 0xFF222233, 0xFFE0A070, 0xFFE07A2B, 0xFF3FA84A, 0xFF1F8A3F};
+    static final int[] CAPE_COL = {0, 0xFF6A3FD0, 0xFF16161C, 0xFFC8182B, 0xFFF5C842, 0xFFC8182B, 0xFF1F8A3F};
+    static final int[] PET_COL = {0, 0xFFFFFFFF, 0xFF8B5A2B, 0xFF222233, 0xFFE0A070, 0xFFE07A2B, 0xFF3FA84A, 0xFF1F8A3F};
 
     public static void register() {
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
@@ -50,7 +50,7 @@ public final class TitleSkin {
         });
     }
 
-    private static BufferedImage skin() {
+    static BufferedImage skin() {
         if (!tried) {
             tried = true;
             try {

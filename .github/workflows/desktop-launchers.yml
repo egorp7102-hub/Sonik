@@ -1,0 +1,82 @@
+name: Aura Launcher for macOS and Linux
+
+# Собирает лаунчер для macOS (Apple Silicon и Intel) и Linux.
+# Мод берёт из артефакта AuraMod обычной сборки (той, что делает AuraLauncher.exe для Windows).
+on:
+  push:
+    branches: [main]
+    paths:
+      - "launcher/**"
+      - "src/**"
+      - ".github/workflows/desktop-launchers.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            name: AuraLauncher-macOS-AppleSilicon
+          - os: macos-15-intel
+            name: AuraLauncher-macOS-Intel
+          - os: ubuntu-latest
+            name: AuraLauncher-Linux
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Linux packages
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y python3-tk tk-dev
+
+      - name: Wait for the mod build and download AuraMod
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -e
+          mkdir -p mod
+          for i in $(seq 1 90); do
+            ids=$(gh run list --commit "$GITHUB_SHA" --json databaseId,status,conclusion,workflowName --limit 20 \
+              --jq '.[] | select(.workflowName != "Aura Launcher for macOS and Linux") | select(.conclusion=="success") | .databaseId')
+            for id in $ids; do
+              if gh run download "$id" -n AuraMod -D mod 2>/dev/null; then echo "AuraMod from run $id"; break 2; fi
+            done
+            echo "waiting for the mod build ($i)..."; sleep 20
+          done
+          ls -R mod || true
+          jar=$(find mod -name "*.jar" ! -name "*-sources*" ! -name "*-dev*" | head -1)
+          if [ -z "$jar" ]; then echo "AuraMod jar not found"; exit 1; fi
+          cp "$jar" launcher/aura-client-1.3.0.jar
+
+      - name: Build launcher
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip pyinstaller minecraft-launcher-lib
+          cd launcher
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            pyinstaller --noconfirm --windowed --name AuraLauncher \
+              --add-data "aura-client-1.3.0.jar:." AuraLauncher.pyw
+            ditto -c -k --keepParent dist/AuraLauncher.app "../${{ matrix.name }}.zip"
+          else
+            pyinstaller --noconfirm --onefile --name AuraLauncher \
+              --add-data "aura-client-1.3.0.jar:." AuraLauncher.pyw
+            tar -czf "../${{ matrix.name }}.tar.gz" -C dist AuraLauncher
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: |
+            ${{ matrix.name }}.zip
+            ${{ matrix.name }}.tar.gz
