@@ -258,6 +258,7 @@ public class AuraScreen extends Screen {
                 open(out, "Бой и обзор", "Тотем, hitstop и другие эффекты боя", () -> client.setScreen(new CombatScreen()));
             }
             case 4 -> {
+                open(out, "Запись экрана", "Включает и выключает запись через Xbox Game Bar (Win+Alt+R). Только Windows, Game Bar должен быть включён", Rec::toggle);
                 toggle(out, "Главное меню Aura", "Своё главное меню с часами и скином. Применится при следующем входе в меню", () -> c.customTitle, () -> c.customTitle = !c.customTitle);
                 toggle(out, "Эффекты слева (Potions)", "Список эффектов с уровнем и временем", () -> c.potionsHud, () -> c.potionsHud = !c.potionsHud);
                 toggle(out, "Список клавиш (Hotkeys)", "Горячие клавиши Aura на экране", () -> c.hotkeysHud, () -> c.hotkeysHud = !c.hotkeysHud);

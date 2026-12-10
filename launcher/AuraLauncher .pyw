@@ -38,19 +38,83 @@ PANEL_COLOR = "#151724"
 ACCENT_BASE = (120, 60, 255)
 TEXT_COLOR = "#FFFFFF"
 SUBTEXT_COLOR = "#8A8E9E"
+SIDEBAR_W = 230
+SIDE_BG = "#0A0712"
+PAGE_BG = "#0F0B1C"
+CARD_BG = "#161229"
+ACCENT_HEX = "#783CFF"
 
 # В собранном .exe __file__ указывает во временную папку, поэтому берём папку самого .exe
 BASE_DIR = os.path.dirname(
     os.path.abspath(sys.executable if getattr(sys, "frozen", False) else __file__)
 )
-ACCOUNTS_FILE = os.path.join(BASE_DIR, "accounts.json")
-SETTINGS_FILE = os.path.join(BASE_DIR, "settings.json")
-FRIENDS_FILE = os.path.join(BASE_DIR, "friends.json")
-INJECTOR_PATH = os.path.join(BASE_DIR, "authlib-injector.jar")
+IS_WIN = os.name == "nt"
+IS_MAC = sys.platform == "darwin"
 
-CLEAN_MC_DIR = os.path.join(BASE_DIR, "clean_minecraft")
-LEGACY_MC_DIR = os.path.join(os.environ.get("APPDATA", ""), ".minecraft")
-LOG_FILE = os.path.join(BASE_DIR, "aura_game.log")
+# Windows: данные рядом с .exe. macOS и Linux: в папке пользователя, потому что внутрь .app писать нельзя
+if IS_WIN or not getattr(sys, "frozen", False):
+    DATA_DIR = BASE_DIR
+elif IS_MAC:
+    DATA_DIR = os.path.join(os.path.expanduser("~"), "Library", "Application Support", "AuraLauncher")
+else:
+    DATA_DIR = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.join(os.path.expanduser("~"), ".local", "share"),
+                            "AuraLauncher")
+os.makedirs(DATA_DIR, exist_ok=True)
+
+ACCOUNTS_FILE = os.path.join(DATA_DIR, "accounts.json")
+SETTINGS_FILE = os.path.join(DATA_DIR, "settings.json")
+FRIENDS_FILE = os.path.join(DATA_DIR, "friends.json")
+INJECTOR_PATH = os.path.join(DATA_DIR, "authlib-injector.jar")
+
+CLEAN_MC_DIR = os.path.join(DATA_DIR, "clean_minecraft")
+if IS_WIN:
+    LEGACY_MC_DIR = os.path.join(os.environ.get("APPDATA", ""), ".minecraft")
+elif IS_MAC:
+    LEGACY_MC_DIR = os.path.join(os.path.expanduser("~"), "Library", "Application Support", "minecraft")
+else:
+    LEGACY_MC_DIR = os.path.join(os.path.expanduser("~"), ".minecraft")
+LOG_FILE = os.path.join(DATA_DIR, "aura_game.log")
+
+
+if IS_MAC:
+    class Button(tk.Label):
+        """Плоская кнопка: на macOS обычный tk.Button не принимает цвета."""
+
+        def __init__(self, master=None, **kw):
+            self._command = kw.pop("command", None)
+            kw.pop("activebackground", None)
+            kw.pop("activeforeground", None)
+            kw.setdefault("padx", 10)
+            kw.setdefault("pady", 4)
+            kw.pop("bd", None)
+            kw["cursor"] = "pointinghand"
+            super().__init__(master, **kw)
+            self.bind("<Button-1>", self._clicked)
+
+        def _clicked(self, _event=None):
+            if str(self.cget("state")) != "disabled" and self._command:
+                self._command()
+
+        def configure(self, cnf=None, **kw):
+            if "command" in kw:
+                self._command = kw.pop("command")
+            kw.pop("activebackground", None)
+            kw.pop("activeforeground", None)
+            return super().configure(cnf, **kw) if (cnf or kw) else None
+
+        config = configure
+else:
+    Button = tk.Button
+
+
+def open_folder(path):
+    """Открывает папку в проводнике, Finder или файловом менеджере."""
+    if IS_WIN:
+        os.startfile(path)
+    elif IS_MAC:
+        subprocess.Popen(["open", path])
+    else:
+        subprocess.Popen(["xdg-open", path])
 
 MC_VERSION = "1.21.11"
 ELY_URL = "https://authserver.ely.by/auth/"
@@ -86,19 +150,98 @@ def ely_error_text(err):
         return str(err.code)
 
 
-APP_VERSION = "5.2"
+APP_VERSION = "5.3"
 OLD_PACKS = ("AuraWeapons.zip",)
 NEW_JAR_NAME = "aura-client-1.2.0.jar"  # кладётся рядом с лаунчером после сборки на GitHub
 WEAPONS_NAME = "AuraPack.zip"
 SKIN_URL = "http://skinsystem.ely.by/skins/{}.png"
 SKIN_SITE = "https://ely.by/skins"
-PERF_PREFIXES = ("sodium-fabric", "lithium-fabric")
+PERF_PREFIXES = ("sodium-fabric", "lithium-fabric", "ferritecore", "entityculling", "immediatelyfast", "modernfix")
 CLIENT_JAR_NAME = "aura-client-1.0.0.jar"
 MIN_LOADER = (0, 18, 1)
 MODRINTH_URL = "https://api.modrinth.com/v2/project/{}/version?"
 # проект на Modrinth, начало имени файла, обязателен ли
-AUTO_MODS = (("fabric-api", "fabric-api", True), ("sodium", "sodium-fabric", False), ("lithium", "lithium-fabric", False))
-MAX_RAM_GB = 3
+AUTO_MODS = (("fabric-api", "fabric-api", True), ("sodium", "sodium-fabric", False), ("lithium", "lithium-fabric", False),
+             ("ferrite-core", "ferritecore", False), ("entityculling", "entityculling", False),
+             ("immediatelyfast", "immediatelyfast", False), ("modernfix", "modernfix", False))
+MAX_RAM_GB = 3  # запасное значение, пока железо не определено
+
+
+def detect_hardware():
+    """Память, ядра и видеокарта. Работает на Windows, macOS и Linux."""
+    info = {"ram": 0.0, "cores": os.cpu_count() or 2, "gpu": "", "integrated": True}
+    try:
+        if sys.platform.startswith("win"):
+            class MemStatus(ctypes.Structure):
+                _fields_ = [("length", ctypes.c_ulong), ("load", ctypes.c_ulong), ("total", ctypes.c_ulonglong),
+                            ("avail", ctypes.c_ulonglong), ("ptotal", ctypes.c_ulonglong),
+                            ("pavail", ctypes.c_ulonglong), ("vtotal", ctypes.c_ulonglong),
+                            ("vavail", ctypes.c_ulonglong), ("ext", ctypes.c_ulonglong)]
+            status = MemStatus()
+            status.length = ctypes.sizeof(MemStatus)
+            ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status))
+            info["ram"] = status.total / 1024 ** 3
+            flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+            out = subprocess.run(["powershell", "-NoProfile", "-Command",
+                                  "(Get-CimInstance Win32_VideoController).Name"],
+                                 capture_output=True, text=True, timeout=8, creationflags=flags).stdout
+            info["gpu"] = " / ".join(x.strip() for x in out.splitlines() if x.strip())
+        elif sys.platform == "darwin":
+            info["ram"] = int(subprocess.run(["sysctl", "-n", "hw.memsize"], capture_output=True, text=True,
+                                             timeout=5).stdout.strip()) / 1024 ** 3
+            out = subprocess.run(["system_profiler", "SPDisplaysDataType"], capture_output=True, text=True,
+                                 timeout=10).stdout
+            names = [line.split(":", 1)[1].strip() for line in out.splitlines() if "Chipset Model" in line]
+            info["gpu"] = " / ".join(names)
+        else:
+            with open("/proc/meminfo", "r", encoding="utf-8") as f:
+                for line in f:
+                    if line.startswith("MemTotal"):
+                        info["ram"] = int(line.split()[1]) / 1024 ** 2
+                        break
+            out = subprocess.run(["sh", "-c", "lspci 2>/dev/null | grep -i -E 'vga|3d|display'"],
+                                 capture_output=True, text=True, timeout=5).stdout
+            info["gpu"] = " / ".join(x.split(": ", 1)[-1].strip() for x in out.splitlines() if x.strip())
+    except Exception as exc:
+        print("Не удалось определить железо:", exc)
+    gpu = info["gpu"].lower()
+    discrete = bool(re.search(r"nvidia|geforce|rtx|gtx|radeon rx|radeon pro|arc a\d|rx \d", gpu))
+    if "apple" in gpu or re.search(r"\bm[1-9]\b", gpu):
+        discrete = info["ram"] >= 16
+    info["integrated"] = not discrete
+    return info
+
+
+def hardware_plan(info):
+    """Уровень (weak, mid, strong), число ГБ для игры, потолок ползунка."""
+    ram = info["ram"] or 4.0
+    cores = info["cores"]
+    if ram <= 6 or cores <= 4 or (info["integrated"] and ram <= 8):
+        tier = "weak"
+    elif not info["integrated"] and ram >= 12 and cores >= 6:
+        tier = "strong"
+    else:
+        tier = "mid"
+    for limit, value in ((4, 2), (6, 3), (8, 4), (12, 5), (16, 6)):
+        if ram <= limit:
+            rec = value
+            break
+    else:
+        rec = 8
+    cap = int(max(2, min(12, ram - 2)))
+    return tier, min(rec, cap), cap
+
+
+TIER_NAMES = {"weak": "слабый ПК", "mid": "средний ПК", "strong": "мощный ПК"}
+# ключи options.txt: дальность прорисовки и симуляции, графика (0 быстро, 1 красиво), частицы (0 все, 1 меньше, 2 минимум)
+TIER_OPTIONS = {
+    "weak": {"renderDistance": "6", "simulationDistance": "5", "graphicsMode": "0", "particles": "2",
+             "entityDistanceScaling": "0.6", "biomeBlendRadius": "1", "ao": "false", "mipmapLevels": "2"},
+    "mid": {"renderDistance": "10", "simulationDistance": "8", "graphicsMode": "1", "particles": "1",
+            "entityDistanceScaling": "0.9", "biomeBlendRadius": "3", "mipmapLevels": "3"},
+    "strong": {"renderDistance": "16", "simulationDistance": "12", "graphicsMode": "1", "particles": "0",
+               "entityDistanceScaling": "1.0", "biomeBlendRadius": "5", "mipmapLevels": "4"},
+}
 
 ICON_DATA = """
 AAABAAQAEBAAAAAAIABdAwAARgAAACAgAAAAACAAbAkAAKMDAAAwMAAAAAAgAO4RAAAPDQAAQEAAAAAAIADjGAAA/R4AAIlQ
@@ -365,6 +508,91 @@ SQ1daVQu1Vfp4ykmRnG/rIPd0KRFRQ0D+iWwoSKr99+zLvkcvaqj4ymrs3NxLc036pncit15B1j0Y4qb
 AGE2YEd/ckMj7jhIGvdpx60TvxlmG4E7dbZEJXE9k5biDNKXlR6vurPrx1uOIWc0uAAW/Zomov8B/e1U1wz4FSgAAAAASUVO
 RK5CYII=
 """
+
+
+def _mix(a, b, t):
+    return tuple(int(a[i] + (b[i] - a[i]) * t) for i in range(3))
+
+
+def _hexc(c):
+    return "#%02x%02x%02x" % c
+
+
+def draw_mountain(canvas, width, height):
+    """Фон лаунчера: фиолетовая ночь, полумесяц, снежная гора и тёмные холмы. Рисуется под любой размер."""
+    rnd = random.Random(7)
+    horizon = height * 0.80
+    top, glow = (4, 2, 10), (138, 50, 205)
+    steps = 56
+    for i in range(steps):
+        t = i / (steps - 1)
+        color = _hexc(_mix(top, glow, t ** 2.6))
+        y1 = int(horizon * i / steps)
+        y2 = int(horizon * (i + 1) / steps) + 1
+        canvas.create_rectangle(0, y1, width, y2, fill=color, outline="")
+    canvas.create_rectangle(0, int(horizon), width, height, fill="#07030f", outline="")
+    for _ in range(int(width * height / 9000)):
+        x, y = rnd.randint(0, width), rnd.randint(0, int(height * 0.55))
+        s = rnd.choice((1, 1, 2))
+        canvas.create_rectangle(x, y, x + s, y + s, fill=rnd.choice(("#d9ccff", "#9a86d8", "#ffffff")), outline="")
+    # полумесяц
+    mx, my, r = width * 0.22, height * 0.26, max(9, height * 0.017)
+    canvas.create_oval(mx - r, my - r, mx + r, my + r, fill="#efe6ff", outline="")
+    sky = _hexc(_mix(top, glow, ((my / horizon)) ** 2.6))
+    canvas.create_oval(mx - r * 0.55, my - r * 1.05, mx + r * 1.45, my + r * 0.95, fill=sky, outline="")
+
+    # гора
+    cx, peak, base = width * 0.5, height * 0.50, horizon + height * 0.02
+    half = width * 0.46
+    pts = []
+    n = 70
+    for i in range(n + 1):
+        u = i / n * 2 - 1
+        x = cx + u * half
+        f = (1 - abs(u)) ** 1.75
+        wobble = math.sin(i * 1.7) * height * 0.004 * (1 - abs(u))
+        pts.append((x, base - (base - peak) * f + wobble))
+    canvas.create_polygon([(cx - half, base)] + pts + [(cx + half, base)], fill="#2b1052", outline="")
+    # тень на правом склоне
+    shade = [(cx, peak)] + [p for p in pts if p[0] >= cx] + [(cx + half, base), (cx + half * 0.12, base)]
+    canvas.create_polygon(shade, fill="#1d0a3b", outline="")
+    # снежная шапка
+    cap_y = peak + (base - peak) * 0.27
+    cap = []
+    for x, y in pts:
+        if y <= cap_y:
+            cap.append((x, y))
+    if cap:
+        zig = []
+        count = 9
+        x0, x1 = cap[0][0], cap[-1][0]
+        for k in range(count + 1):
+            x = x0 + (x1 - x0) * k / count
+            zig.append((x, cap_y + (height * 0.03 if k % 2 else -height * 0.004) * (1 - abs(k / count * 2 - 1) * 0.3)))
+        canvas.create_polygon(cap + list(reversed(zig)), fill="#cdb7f4", outline="")
+        right_cap = [p for p in cap if p[0] >= cx]
+        canvas.create_polygon([(cx, peak)] + right_cap + [(zig[-1][0], zig[-1][1]), (cx + (x1 - cx) * 0.2, cap_y)],
+                              fill="#9f86d6", outline="")
+    # дальние и ближние холмы
+    for color, level, amp, phase in (("#190a30", 0.0, 0.035, 0.0), ("#0d0619", 0.045, 0.05, 2.1)):
+        line = [(0, height)]
+        for i in range(0, 81):
+            x = width * i / 80
+            y = horizon + height * (level - 0.025) + math.sin(i * 0.16 + phase) * height * amp * 0.5 \
+                + math.sin(i * 0.41 + phase) * height * amp * 0.25
+            line.append((x, y))
+        line.append((width, height))
+        canvas.create_polygon(line, fill=color, outline="")
+    # лес справа и слева
+    for side in (0, 1):
+        for _ in range(26):
+            x = (width * 0.62 + rnd.random() * width * 0.38) if side else rnd.random() * width * 0.3
+            h = height * (0.05 + rnd.random() * 0.07)
+            y = height * 0.97
+            w = h * 0.34
+            canvas.create_polygon([(x - w, y), (x, y - h), (x + w, y)], fill="#05020a", outline="")
+            canvas.create_polygon([(x - w * 0.8, y - h * 0.35), (x, y - h * 1.15), (x + w * 0.8, y - h * 0.35)],
+                                  fill="#05020a", outline="")
 
 
 def draw_background(canvas, width, height):
@@ -2351,7 +2579,16 @@ AAAAAIAB9SwAAGFzc2V0cy9taW5lY3JhZnQvdGV4dHVyZXMvYmxvY2svZmlyZV8xLnBuZy5tY21ldGFQ
 CgAAYy0AAAAA
 """,
 }
-PACK_CHOICES = ("Aura", *PVP_PACKS, "Выключен")
+NEW_PACKS = {
+    "Aura Dark 3D": "Aura-Dark-3D.zip",
+    "Aura Noir White 3D": "Aura-Noir-White-3D.zip",
+    "Aura New Year 3D": "Aura-New-Year-3D.zip",
+    "Haron 1": "Aura-Haron-1.zip",
+    "Haron 2": "Aura-Haron-2.zip",
+    "TTxofmeno RR1": "Aura-TTxofmeno-RR1.zip",
+    "Aura Swords 3D": "Aura-Swords-3D.zip",
+}
+PACK_CHOICES = ("Aura", *PVP_PACKS, *NEW_PACKS, "Выключен")
 
 
 def build_pack(name):
@@ -2406,14 +2643,14 @@ class AuraLauncher:
     def __init__(self, root):
         self.root = root
         self.root.title(f"Aura Launcher {APP_VERSION}")
-        self.root.geometry("900x720")
-        self.root.minsize(760, 680)
+        self.root.geometry("1000x720")
+        self.root.minsize(900, 680)
         self.root.configure(bg=BG_COLOR)
         self.root.resizable(True, True)
         self.fullscreen = False
         self.root.bind("<F11>", self._toggle_fullscreen)
         self.root.bind("<Escape>", self._exit_fullscreen)
-        icon_path = os.path.join(BASE_DIR, "aura.ico")
+        icon_path = os.path.join(DATA_DIR, "aura.ico")
         try:
             # чтобы на панели задач была иконка лаунчера, а не Python
             ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("AuraLauncher")
@@ -2428,7 +2665,8 @@ class AuraLauncher:
             if old != icon:
                 with open(icon_path, "wb") as f:
                     f.write(icon)
-            self.root.iconbitmap(default=icon_path)
+            if IS_WIN:
+                self.root.iconbitmap(default=icon_path)
         except (OSError, tk.TclError):
             pass
 
@@ -2439,7 +2677,12 @@ class AuraLauncher:
         self.ram_var = tk.IntVar(value=max(1, min(MAX_RAM_GB, settings["ram"])))
         self.auto_ram_var = tk.BooleanVar(value=settings["auto_ram"])
         self.perf_mods_var = tk.BooleanVar(value=settings["perf_mods"])
-        self.settings_window = None
+        self.hw_tune_var = tk.BooleanVar(value=settings["hw_tune"])
+        self.hw = None
+        self.hw_plan = ("mid", MAX_RAM_GB, MAX_RAM_GB)
+        self.hw_label = None
+        self.auto_ram_chk = None
+        self.hw_tune = True
         self.weapons_var = tk.BooleanVar(value=settings["weapons"])
         self.profile_window = None
         self.pack_var = tk.StringVar(value=settings["pack"] if settings["pack"] in PACK_CHOICES else "Aura")
@@ -2450,6 +2693,7 @@ class AuraLauncher:
 
         self.build_ui()
         self._apply_auto_ram()
+        threading.Thread(target=self._detect_hw_bg, daemon=True).start()
         self._maximize()
         self._refresh_account_dropdown()
         self.animate_pulse()
@@ -2460,7 +2704,10 @@ class AuraLauncher:
         try:
             self.root.state("zoomed")
         except tk.TclError:
-            pass
+            try:
+                self.root.attributes("-zoomed", True)  # Linux
+            except tk.TclError:
+                pass
 
     def _toggle_fullscreen(self, _event=None):
         self.fullscreen = not self.fullscreen
@@ -2470,15 +2717,97 @@ class AuraLauncher:
         self.fullscreen = False
         self.root.attributes("-fullscreen", False)
 
+    def _detect_hw_bg(self):
+        info = detect_hardware()
+        self.hw = info
+        self.hw_plan = hardware_plan(info)
+        try:
+            self.root.after(0, self._show_hw)
+        except Exception:
+            pass
+
+    def _show_hw(self):
+        if not self.hw:
+            return
+        tier, rec, cap = self.hw_plan
+        gpu = self.hw["gpu"] or "видеокарта не определена"
+        if self.hw_label is not None and self.hw_label.winfo_exists():
+            self.hw_label.config(text=f"{gpu}\nПамять {self.hw['ram']:.0f} ГБ, ядер {self.hw['cores']}: "
+                                      f"{TIER_NAMES[tier]}, игре дадим {rec} ГБ")
+        if self.ram_scale is not None and self.ram_scale.winfo_exists():
+            self.ram_scale.config(to=cap)
+        if self.ram_var.get() > cap:
+            self.ram_var.set(cap)
+        if self.auto_ram_chk is not None and self.auto_ram_chk.winfo_exists():
+            self.auto_ram_chk.config(text=f"Автоматически ({rec} ГБ)")
+        if tier == "weak":
+            self.is_low_pc_mode.set(True)
+        self._apply_auto_ram()
+
+    def _effective_ram(self, manual, auto):
+        return self.hw_plan[1] if auto and self.hw else (MAX_RAM_GB if auto else manual)
+
+    def _jvm_args(self, ram):
+        tier = self.hw_plan[0]
+        args = [f"-Xmx{ram}G", f"-Xms{max(1, ram // 2)}G", "-XX:+UseG1GC", "-XX:MaxGCPauseMillis=50",
+                "-XX:+UnlockExperimentalVMOptions", "-XX:G1NewSizePercent=25", "-XX:G1MaxNewSizePercent=40",
+                "-XX:+DisableExplicitGC"]
+        if tier != "weak":
+            args += ["-XX:G1HeapRegionSize=8M", "-XX:+AlwaysPreTouch"]
+        return args
+
+    def _tune_options(self):
+        """Правит options.txt под железо, остальные настройки игрока не трогает."""
+        values = TIER_OPTIONS[self.hw_plan[0]]
+        path = os.path.join(self.mc_dir, "options.txt")
+        lines = []
+        if os.path.isfile(path):
+            with open(path, "r", encoding="utf-8") as f:
+                lines = f.read().splitlines()
+        done = set()
+        for i, line in enumerate(lines):
+            key = line.split(":", 1)[0]
+            if key in values:
+                lines[i] = f"{key}:{values[key]}"
+                done.add(key)
+        lines += [f"{k}:{v}" for k, v in values.items() if k not in done]
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("\n".join(lines) + "\n")
+
+    def _tune_now(self):
+        def work():
+            if not self.hw:
+                self.hw = detect_hardware()
+                self.hw_plan = hardware_plan(self.hw)
+            tier, rec, _cap = self.hw_plan
+            error = None
+            try:
+                self._tune_options()
+            except OSError as exc:
+                error = exc
+
+            def done():
+                self._show_hw()
+                self.auto_ram_var.set(True)
+                self._apply_auto_ram()
+                self._save_settings()
+                if error:
+                    self._set_status(f"Не удалось записать настройки игры: {error}", "#F87171")
+                else:
+                    self._set_status(f"Подобрано под железо: {TIER_NAMES[tier]}, {rec} ГБ", "#4ADE80")
+            self.root.after(0, done)
+        self._set_status("Определяю железо...", "#38BDF8")
+        threading.Thread(target=work, daemon=True).start()
+
     def _apply_auto_ram(self):
         auto = self.auto_ram_var.get()
         if auto:
-            self.ram_var.set(MAX_RAM_GB)
+            self.ram_var.set(self.hw_plan[1])
         if self.ram_scale is not None and self.ram_scale.winfo_exists():
             self.ram_scale.config(state="disabled" if auto else "normal")
 
     def _load_settings(self):
-        settings = {"ram": MAX_RAM_GB, "auto_ram": True, "perf_mods": False, "weapons": True, "pack": "Aura"}
+        settings = {"ram": MAX_RAM_GB, "auto_ram": True, "perf_mods": True, "hw_tune": True, "weapons": True, "pack": "Aura"}
         try:
             with open(SETTINGS_FILE, "r", encoding="utf-8") as f:
                 saved = json.load(f)
@@ -2494,6 +2823,7 @@ class AuraLauncher:
             "ram": self.ram_var.get(),
             "auto_ram": self.auto_ram_var.get(),
             "perf_mods": self.perf_mods_var.get(),
+            "hw_tune": self.hw_tune_var.get(),
             "weapons": self.weapons_var.get(),
             "pack": self.pack_var.get(),
         }
@@ -2509,6 +2839,11 @@ class AuraLauncher:
         if not os.path.isdir(mods_dir):
             return
         for name in os.listdir(mods_dir):
+            # More Culling требует Cloth Config и дублирует Entity Culling, поэтому при бусте его отключаем
+            if enabled and name.lower().startswith("moreculling") and name.endswith(".jar"):
+                path = os.path.join(mods_dir, name)
+                os.replace(path, path + ".disabled")
+                continue
             if not name.lower().startswith(PERF_PREFIXES):
                 continue
             path = os.path.join(mods_dir, name)
@@ -2522,7 +2857,7 @@ class AuraLauncher:
         try:
             self._apply_perf_mods(self.perf_mods_var.get())
             state = "включены" if self.perf_mods_var.get() else "выключены"
-            self._set_status(f"Sodium и Lithium {state}", "#4ADE80")
+            self._set_status(f"Буст FPS (моды) {state}", "#4ADE80")
         except OSError as exc:
             self._set_status(f"Закрой игру и попробуй снова: {exc}", "#F87171")
 
@@ -2531,9 +2866,17 @@ class AuraLauncher:
         packs_dir = os.path.join(self.mc_dir, "resourcepacks")
         os.makedirs(packs_dir, exist_ok=True)
         path = os.path.join(packs_dir, WEAPONS_NAME)
-        if enabled:
+        chosen = self.pack_var.get() if threading.current_thread() is threading.main_thread() else self.pack_name
+        new_zip = NEW_PACKS.get(chosen) if enabled else None
+        entry = "file/" + (new_zip or WEAPONS_NAME)
+        if new_zip:
+            # паки вроде Aura Dark 3D лежат внутри мода: достаём нужный в папку игры
+            if os.path.isfile(path):
+                os.remove(path)
+            self._extract_new_pack(new_zip, packs_dir)
+        elif enabled:
             with open(path, "wb") as f:
-                f.write(build_pack(self.pack_var.get() if threading.current_thread() is threading.main_thread() else self.pack_name))
+                f.write(build_pack(chosen))
         elif os.path.isfile(path):
             os.remove(path)
         for old in OLD_PACKS:
@@ -2550,13 +2893,34 @@ class AuraLauncher:
                     packs = json.loads(line.split(":", 1)[1])
                 except ValueError:
                     return
-                entry = "file/" + WEAPONS_NAME
-                stale = {entry, *("file/" + old for old in OLD_PACKS)}
+                stale = {"file/" + WEAPONS_NAME, *("file/" + n for n in NEW_PACKS.values()),
+                         *("file/" + old for old in OLD_PACKS)}
                 # последний в списке имеет приоритет, поэтому перекрывает и старые текстуры мода
                 packs = [p for p in packs if p not in stale] + ([entry] if enabled else [])
                 lines[i] = "resourcePacks:" + json.dumps(packs, ensure_ascii=False, separators=(",", ":"))
         with open(options, "w", encoding="utf-8") as f:
             f.write("\n".join(lines) + "\n")
+
+    def _extract_new_pack(self, zip_name, packs_dir):
+        """Достаёт ресурспак из встроенного в мод набора (aura_packs) в папку resourcepacks."""
+        mods_dir = os.path.join(self.mc_dir, "mods")
+        jars = []
+        if os.path.isdir(mods_dir):
+            for name in os.listdir(mods_dir):
+                match = re.fullmatch(r"aura-client-(\d+)\.(\d+)\.(\d+)\.jar", name)
+                if match:
+                    jars.append((tuple(map(int, match.groups())), os.path.join(mods_dir, name)))
+        if not jars:
+            return
+        with zipfile.ZipFile(max(jars)[1]) as archive:
+            try:
+                data = archive.read("aura_packs/" + zip_name)
+            except KeyError:
+                return
+        target = os.path.join(packs_dir, zip_name)
+        if not (os.path.isfile(target) and os.path.getsize(target) == len(data)):
+            with open(target, "wb") as f:
+                f.write(data)
 
     def _toggle_weapons(self):
         self._save_settings()
@@ -2632,10 +2996,10 @@ class AuraLauncher:
         canvas = tk.Canvas(left, width=116, height=212, bg=BG_COLOR, highlightthickness=0)
         canvas.pack(pady=8)
         my_nick = self.nick_entry.get().strip() or "Player"
-        tk.Button(left, text="Мой скин", command=lambda: self._show_skin(my_nick, canvas, caption), **button).pack(fill="x")
-        tk.Button(left, text="Загрузить свой скин", command=lambda: self._choose_skin(canvas, caption), **button).pack(fill="x", pady=(6, 0))
-        tk.Button(left, text="Убрать свой скин", command=lambda: self._remove_skin(canvas, caption), **button).pack(fill="x", pady=(6, 0))
-        tk.Button(left, text="Изменить скин на Ely.by", command=lambda: webbrowser.open(SKIN_SITE), **button).pack(fill="x", pady=6)
+        Button(left, text="Мой скин", command=lambda: self._show_skin(my_nick, canvas, caption), **button).pack(fill="x")
+        Button(left, text="Загрузить свой скин", command=lambda: self._choose_skin(canvas, caption), **button).pack(fill="x", pady=(6, 0))
+        Button(left, text="Убрать свой скин", command=lambda: self._remove_skin(canvas, caption), **button).pack(fill="x", pady=(6, 0))
+        Button(left, text="Изменить скин на Ely.by", command=lambda: webbrowser.open(SKIN_SITE), **button).pack(fill="x", pady=6)
         tk.Label(
             left, text="Свой скин из файла видишь\nтолько ты (вид F5)", font=("Segoe UI", 8),
             bg=PANEL_COLOR, fg=SUBTEXT_COLOR,
@@ -2672,66 +3036,10 @@ class AuraLauncher:
                 self._show_skin(box.get(box.curselection()[0]), canvas, caption)
 
         box.bind("<<ListboxSelect>>", selected)
-        tk.Button(right, text="+ Добавить", command=add, **button).pack(side="left")
-        tk.Button(right, text="Удалить", command=remove, **button).pack(side="right")
+        Button(right, text="+ Добавить", command=add, **button).pack(side="left")
+        Button(right, text="Удалить", command=remove, **button).pack(side="right")
         if not self._show_own_skin(canvas, caption):
             self._show_skin(my_nick, canvas, caption)
-
-    def open_settings(self):
-        if self.settings_window is not None and self.settings_window.winfo_exists():
-            self.settings_window.lift()
-            return
-        window = tk.Toplevel(self.root)
-        self.settings_window = window
-        window.title("Настройки")
-        window.geometry("440x350")
-        window.resizable(False, False)
-        window.configure(bg=PANEL_COLOR)
-        window.transient(self.root)
-
-        self.ram_scale = tk.Scale(
-            window, from_=1, to=MAX_RAM_GB, orient="horizontal", variable=self.ram_var,
-            label="ПАМЯТЬ (ГБ)", font=("Segoe UI", 9, "bold"), bg=PANEL_COLOR,
-            fg=SUBTEXT_COLOR, troughcolor="#0B0E15", highlightthickness=0,
-            command=lambda _value: self._save_settings(),
-        )
-        self.ram_scale.pack(fill="x", padx=25, pady=(18, 0))
-
-        style = dict(
-            bg=PANEL_COLOR, fg=TEXT_COLOR, selectcolor=BG_COLOR, activebackground=PANEL_COLOR,
-            activeforeground=TEXT_COLOR, font=("Segoe UI", 10),
-        )
-
-        def toggle_auto():
-            self._apply_auto_ram()
-            self._save_settings()
-
-        tk.Checkbutton(
-            window, text=f"Автоматически ({MAX_RAM_GB} ГБ)", variable=self.auto_ram_var,
-            command=toggle_auto, **style,
-        ).pack(anchor="w", padx=22)
-        tk.Checkbutton(
-            window, text="Sodium и Lithium (буст FPS)", variable=self.perf_mods_var,
-            command=self._toggle_perf_mods, **style,
-        ).pack(anchor="w", padx=22, pady=(14, 0))
-        tk.Label(
-            window, text="РЕСУРСПАК", font=("Segoe UI", 9, "bold"), bg=PANEL_COLOR, fg=SUBTEXT_COLOR
-        ).pack(anchor="w", padx=25, pady=(10, 2))
-        pack_box = ttk.Combobox(window, textvariable=self.pack_var, values=PACK_CHOICES, state="readonly")
-        pack_box.pack(fill="x", padx=25)
-        pack_box.bind("<<ComboboxSelected>>", lambda _event: self._toggle_weapons())
-        tk.Button(
-            window, text="Готово", font=("Segoe UI", 10, "bold"), bg="#6B32E8", fg=TEXT_COLOR,
-            relief="flat", padx=24, pady=5, cursor="hand2", command=window.destroy,
-        ).pack(pady=20)
-        self._apply_auto_ram()
-
-    def _redraw_background(self, event):
-        size = (event.width, event.height)
-        if size != self.bg_size:
-            self.bg_size = size
-            self.background.delete("all")
-            draw_background(self.background, *size)
 
     def _import_legacy_files(self):
         """Один раз копирует версии и ресурсы из .minecraft (в фоне, чтобы окно не зависало)."""
@@ -2748,6 +3056,8 @@ class AuraLauncher:
     def _start_task(self, text, func):
         """Выполняет долгую задачу в фоне и блокирует кнопки на это время."""
         self.perf_mods = self.perf_mods_var.get()
+        self.hw_tune = self.hw_tune_var.get()
+        self.auto_ram = self.auto_ram_var.get()
         self.pack_name = self.pack_var.get()
         self._set_busy(True)
         self._set_status(text, "#38BDF8")
@@ -3147,7 +3457,7 @@ class AuraLauncher:
         mods_dir = os.path.join(self.mc_dir, "mods")
         os.makedirs(mods_dir, exist_ok=True)
         try:
-            os.startfile(mods_dir)
+            open_folder(mods_dir)
             self._set_status(f"Открыта папка модов: {mods_dir}", "#38BDF8")
         except Exception as exc:
             self._set_status(f"Не удалось открыть mods: {exc}", "#F87171")
@@ -3172,212 +3482,246 @@ class AuraLauncher:
                 return p
         return None
 
+    # ---------------- новое меню: боковая панель, страницы, карточки ----------------
+    def _setup_styles(self):
+        style = ttk.Style(self.root)
+        try:
+            style.theme_use("clam")
+        except tk.TclError:
+            pass
+        style.configure("TCombobox", fieldbackground="#0B0E15", background="#1E2133", foreground="#FFFFFF",
+                        arrowcolor="#A5B4FC", bordercolor="#2A2147", lightcolor="#0B0E15", darkcolor="#0B0E15",
+                        selectbackground="#0B0E15", selectforeground="#FFFFFF", padding=6)
+        style.map("TCombobox", fieldbackground=[("readonly", "#0B0E15")], foreground=[("readonly", "#FFFFFF")],
+                  selectbackground=[("readonly", "#0B0E15")], selectforeground=[("readonly", "#FFFFFF")])
+        self.root.option_add("*TCombobox*Listbox.background", "#0B0E15")
+        self.root.option_add("*TCombobox*Listbox.foreground", "#FFFFFF")
+        self.root.option_add("*TCombobox*Listbox.selectBackground", "#6B32E8")
+        self.root.option_add("*TCombobox*Listbox.selectForeground", "#FFFFFF")
+
+    def _card(self, parent):
+        return tk.Frame(parent, bg=CARD_BG, highlightthickness=1, highlightbackground="#2A2147")
+
+    @staticmethod
+    def _small_button(parent, text, command, bg="#262B45", fg=TEXT_COLOR, **extra):
+        return Button(parent, text=text, font=("Segoe UI", 9, "bold"), bg=bg, fg=fg, activebackground="#363D61",
+                         activeforeground=TEXT_COLOR, relief="flat", padx=12, pady=4, cursor="hand2",
+                         command=command, **extra)
+
+    @staticmethod
+    def _caption(parent, text):
+        return tk.Label(parent, text=text, font=("Segoe UI", 8, "bold"), fg="#8F86B8", bg=CARD_BG)
+
     def build_ui(self):
         self.bg_size = None
+        self._setup_styles()
+        self.logo = tk.PhotoImage(data="".join(LOGO_DATA.split()))
         self.background = tk.Canvas(self.root, bg=BG_COLOR, highlightthickness=0)
         self.background.place(x=0, y=0, relwidth=1, relheight=1)
         self.background.bind("<Configure>", self._redraw_background)
 
-        panel = tk.Frame(self.root, bg=BG_COLOR, highlightthickness=2, highlightbackground="#783CFF")
-        panel.place(relx=0.5, rely=0.5, anchor="center", width=720)
-
-        header = tk.Frame(panel, bg=BG_COLOR)
-        header.pack(fill="x", padx=25, pady=(12, 4))
-
-        self.logo = tk.PhotoImage(data="".join(LOGO_DATA.split()))
-        tk.Label(header, image=self.logo, bg=BG_COLOR).pack(side="left", padx=(0, 10))
-
-        title = tk.Label(
-            header,
-            text=f"AURA LAUNCHER {APP_VERSION}",
-            font=("Segoe UI", 15, "bold"),
-            fg=TEXT_COLOR,
-            bg=BG_COLOR,
-        )
-        title.pack(side="left")
-
-        low_pc_chk = tk.Checkbutton(
-            header,
-            text="Слабый ПК",
-            variable=self.is_low_pc_mode,
-            bg=BG_COLOR,
-            fg=SUBTEXT_COLOR,
-            selectcolor=PANEL_COLOR,
-            activebackground=BG_COLOR,
-            activeforeground=TEXT_COLOR,
-            font=("Segoe UI", 9),
-        )
-        low_pc_chk.pack(side="right")
-
-        tk.Button(
-            header, text="👤 Скин и друзья", font=("Segoe UI", 9, "bold"), bg="#262B45", fg=TEXT_COLOR,
-            activebackground="#363D61", activeforeground=TEXT_COLOR, relief="flat", padx=8, pady=3,
-            cursor="hand2", command=self.open_profile,
-        ).pack(side="right", padx=(0, 8))
-
-        tk.Button(
-            header, text="⚙ Настройки", font=("Segoe UI", 9, "bold"), bg="#262B45", fg=TEXT_COLOR,
-            activebackground="#363D61", activeforeground=TEXT_COLOR, relief="flat", padx=10, pady=3,
-            cursor="hand2", command=self.open_settings,
-        ).pack(side="right", padx=(0, 8))
-
-        main_card = tk.Frame(
-            panel,
-            bg=PANEL_COLOR,
-            highlightthickness=1,
-            highlightbackground="#25283D",
-        )
-        main_card.pack(fill="x", padx=25, pady=4)
-
-        acc_top = tk.Frame(main_card, bg=PANEL_COLOR)
-        acc_top.pack(fill="x", padx=25, pady=(10, 4))
-
-        tk.Label(
-            acc_top,
-            text="ТИП АККАУНТА",
-            font=("Segoe UI", 9, "bold"),
-            fg=SUBTEXT_COLOR,
-            bg=PANEL_COLOR,
-        ).pack(side="left")
-
-        type_menu = tk.OptionMenu(acc_top, self.account_type_var, "Офлайн", "Ely.by")
-        type_menu.config(
-            bg="#1E2133",
-            fg=TEXT_COLOR,
-            activebackground="#2A2E47",
-            activeforeground=TEXT_COLOR,
-            relief="flat",
-            highlightthickness=0,
-            font=("Segoe UI", 9, "bold"),
-        )
-        type_menu["menu"].config(bg="#0B0E15", fg=TEXT_COLOR)
-        type_menu.pack(side="left", padx=(10, 0))
-
-        self.login_btn = tk.Button(
-            acc_top,
-            text="+ Войти / Добавить",
-            font=("Segoe UI", 9, "bold"),
-            bg="#262B45",
-            fg=TEXT_COLOR,
-            activebackground="#363D61",
-            activeforeground=TEXT_COLOR,
-            relief="flat",
-            padx=10,
-            pady=3,
-            cursor="hand2",
-            command=self.add_or_login_account,
-        )
-        self.login_btn.pack(side="right")
-
-        tk.Button(
-            acc_top,
-            text="Удалить",
-            font=("Segoe UI", 9),
-            bg="#2A1B24",
-            fg="#FCA5A5",
-            activebackground="#3D2432",
-            activeforeground="#FFFFFF",
-            relief="flat",
-            padx=8,
-            pady=3,
-            cursor="hand2",
-            command=self.delete_selected_account,
-        ).pack(side="right", padx=(0, 6))
-
-        self.account_combo = ttk.Combobox(
-            main_card,
-            state="readonly",
-            font=("Segoe UI", 10),
-        )
-        self.account_combo.pack(fill="x", padx=25, pady=(2, 10))
-        self.account_combo.bind("<<ComboboxSelected>>", self._on_account_selected)
-
-        tk.Label(
-            main_card,
-            text="НИКНЕЙМ ИГРОКА",
-            font=("Segoe UI", 9, "bold"),
-            fg=SUBTEXT_COLOR,
-            bg=PANEL_COLOR,
-        ).pack(anchor="w", padx=25, pady=(6, 4))
-
-        self.nick_entry = tk.Entry(
-            main_card,
-            font=("Segoe UI", 11),
-            bg="#0B0E15",
-            fg=TEXT_COLOR,
-            insertbackground=TEXT_COLOR,
-            relief="flat",
-            bd=7,
-        )
-        self.nick_entry.insert(0, "Player")
-        self.nick_entry.pack(fill="x", padx=25)
-
-        ver_header = tk.Frame(main_card, bg=PANEL_COLOR)
-        ver_header.pack(fill="x", padx=25, pady=(14, 4))
-
-        tk.Label(
-            ver_header,
-            text="ВЕРСИЯ / ПРОФИЛЬ",
-            font=("Segoe UI", 9, "bold"),
-            fg=SUBTEXT_COLOR,
-            bg=PANEL_COLOR,
-        ).pack(side="left")
-
-        tk.Button(
-            ver_header,
-            text="📁 Папка модов",
-            font=("Segoe UI", 9, "bold"),
-            bg="#1E2133",
-            fg="#A5B4FC",
-            activebackground="#2A2E47",
-            activeforeground=TEXT_COLOR,
-            relief="flat",
-            padx=12,
-            pady=3,
-            cursor="hand2",
-            command=self.open_mods_folder,
-        ).pack(side="right")
-
+        self.version_title = tk.StringVar(value="не установлена")
         self.version_var = tk.StringVar()
-        self.version_combo = ttk.Combobox(
-            main_card, textvariable=self.version_var, state="readonly", font=("Segoe UI", 10)
-        )
-        self.version_combo.pack(fill="x", padx=25)
+        self.version_var.trace_add("write", lambda *_: self.version_title.set(self.version_var.get() or "не установлена"))
 
-        self.install_btn = tk.Button(
-            main_card, text=f"⬇ Установить Fabric {MC_VERSION}", font=("Segoe UI", 9, "bold"),
-            bg="#1E2133", fg="#A5B4FC", relief="flat", padx=12, pady=3, cursor="hand2",
-            command=self.install_fabric,
-        )
-        self.install_btn.pack(anchor="w", padx=25, pady=(8, 0))
+        self._build_sidebar()
+        self.pages = {
+            "home": self._build_home(),
+            "versions": self._build_versions(),
+            "settings": self._build_settings(),
+        }
+        self.status_label = tk.Label(self.root, text="Статус: Ожидание запуска", font=("Segoe UI", 9),
+                                     fg=SUBTEXT_COLOR, bg="#0A0712", padx=10, pady=3)
+        self.status_label.place(relx=0.5, x=SIDEBAR_W // 2, rely=1.0, y=-16, anchor="s")
+        self.current_page = None
+        self.show_page("home")
 
-        self.btn_glow = tk.Frame(main_card, bg="#783CFF", padx=2, pady=2)
-        self.btn_glow.pack(pady=10)
+    def _build_sidebar(self):
+        side = tk.Frame(self.root, bg=SIDE_BG)
+        side.place(x=0, y=0, width=SIDEBAR_W, relheight=1)
+        tk.Frame(side, bg="#1D1733", width=1).pack(side="right", fill="y")
+        head = tk.Frame(side, bg=SIDE_BG)
+        head.pack(fill="x", padx=22, pady=(26, 34))
+        tk.Label(head, image=self.logo, bg=SIDE_BG).pack(side="left")
+        tk.Label(head, text="Aura Launcher", font=("Segoe UI", 13, "bold"), fg=TEXT_COLOR, bg=SIDE_BG).pack(
+            side="left", padx=(10, 0))
+        self.nav_items = {}
+        for key, text in (("home", "Главная"), ("versions", "Версии"), ("settings", "Настройки"),
+                          ("profile", "Скин и друзья")):
+            row = tk.Frame(side, bg=SIDE_BG, cursor="hand2")
+            row.pack(fill="x", padx=(14, 14), pady=2)
+            bar = tk.Frame(row, bg=SIDE_BG, width=3)
+            bar.pack(side="left", fill="y", padx=(8, 12), pady=8)
+            label = tk.Label(row, text=text, font=("Segoe UI", 12, "bold"), fg=SUBTEXT_COLOR, bg=SIDE_BG,
+                             anchor="w", cursor="hand2")
+            label.pack(side="left", fill="x", expand=True, pady=8)
+            for widget in (row, bar, label):
+                widget.bind("<Button-1>", lambda _e, k=key: self._nav(k))
+                widget.bind("<Enter>", lambda _e, k=key: self._nav_hover(k, True))
+                widget.bind("<Leave>", lambda _e, k=key: self._nav_hover(k, False))
+            self.nav_items[key] = (row, bar, label)
+        tk.Label(side, text=f"Aura {APP_VERSION}  /  Minecraft {MC_VERSION}", font=("Segoe UI", 8),
+                 fg="#5E5780", bg=SIDE_BG).pack(side="bottom", pady=18)
 
-        self.play_btn = tk.Button(
-            self.btn_glow,
-            text="ЗАПУСТИТЬ ИГРУ",
-            font=("Segoe UI", 12, "bold"),
-            bg="#6B32E8",
-            fg=TEXT_COLOR,
-            activebackground="#783CFF",
-            activeforeground=TEXT_COLOR,
-            relief="flat",
-            padx=45,
-            pady=11,
-            cursor="hand2",
-            command=self.launch_game,
-        )
+    def _nav_hover(self, key, inside):
+        if key == getattr(self, "current_page", None):
+            return
+        row, bar, label = self.nav_items[key]
+        color = "#14102A" if inside else SIDE_BG
+        for widget in (row, bar, label):
+            widget.config(bg=color)
+
+    def _nav(self, key):
+        if key == "profile":
+            self.open_profile()
+        else:
+            self.show_page(key)
+
+    def show_page(self, key):
+        for name, page in self.pages.items():
+            page.place_forget()
+        self.current_page = key
+        for name, (row, bar, label) in self.nav_items.items():
+            active = name == key
+            row.config(bg="#1A1530" if active else SIDE_BG)
+            bar.config(bg=ACCENT_HEX if active else SIDE_BG)
+            label.config(bg="#1A1530" if active else SIDE_BG, fg=TEXT_COLOR if active else SUBTEXT_COLOR)
+        self._place_page(self.pages[key])
+
+    def _place_page(self, page):
+        width = max(380, min(720, self.root.winfo_width() - SIDEBAR_W - 60))
+        page.place(relx=0.5, x=SIDEBAR_W // 2, rely=0.30, anchor="n", width=width)
+
+    def open_settings(self):
+        self.show_page("settings")
+
+    def _build_home(self):
+        page = tk.Frame(self.root, bg=PAGE_BG, highlightthickness=1, highlightbackground="#2A2147")
+        row = tk.Frame(page, bg=PAGE_BG)
+        row.pack(fill="x", padx=22, pady=(22, 8))
+        row.columnconfigure(0, weight=1, uniform="cards")
+        row.columnconfigure(1, weight=1, uniform="cards")
+
+        version_card = self._card(row)
+        version_card.grid(row=0, column=0, sticky="nsew", padx=(0, 8))
+        self._caption(version_card, "ВЕРСИЯ").pack(anchor="w", padx=18, pady=(16, 6))
+        line = tk.Frame(version_card, bg=CARD_BG)
+        line.pack(fill="x", padx=18)
+        tk.Label(line, textvariable=self.version_title, font=("Segoe UI", 12, "bold"), fg=TEXT_COLOR,
+                 bg=CARD_BG, wraplength=170, justify="left").pack(side="left")
+        tk.Label(line, text="Fabric", font=("Segoe UI", 8, "bold"), fg="#C9BDFF", bg="#2A2147",
+                 padx=8, pady=2).pack(side="left", padx=(8, 0))
+        self._small_button(version_card, "Сменить", lambda: self.show_page("versions")).pack(
+            anchor="w", padx=18, pady=(14, 18))
+
+        nick_card = self._card(row)
+        nick_card.grid(row=0, column=1, sticky="nsew", padx=(8, 0))
+        self._caption(nick_card, "НИКНЕЙМ").pack(anchor="w", padx=18, pady=(16, 6))
+        entry_row = tk.Frame(nick_card, bg=CARD_BG)
+        entry_row.pack(fill="x", padx=18)
+        self.nick_entry = tk.Entry(entry_row, font=("Segoe UI", 11), bg="#0B0E15", fg=TEXT_COLOR,
+                                   insertbackground=TEXT_COLOR, relief="flat", bd=7, width=10)
+        self.nick_entry.insert(0, "Player")
+        self.nick_entry.pack(side="left", fill="x", expand=True)
+        self.login_btn = Button(entry_row, text="+", font=("Segoe UI", 13, "bold"), bg="#262B45", fg=TEXT_COLOR,
+                                   activebackground="#363D61", activeforeground=TEXT_COLOR, relief="flat",
+                                   width=3, cursor="hand2", command=self.add_or_login_account)
+        self.login_btn.pack(side="left", padx=(6, 0), fill="y")
+        self.account_combo = ttk.Combobox(nick_card, state="readonly", font=("Segoe UI", 10))
+        self.account_combo.pack(fill="x", padx=18, pady=(8, 0))
+        self.account_combo.bind("<<ComboboxSelected>>", self._on_account_selected)
+        bottom = tk.Frame(nick_card, bg=CARD_BG)
+        bottom.pack(fill="x", padx=18, pady=(8, 16))
+        type_menu = tk.OptionMenu(bottom, self.account_type_var, "Офлайн", "Ely.by")
+        type_menu.config(bg="#1E2133", fg=TEXT_COLOR, activebackground="#2A2E47", activeforeground=TEXT_COLOR,
+                         relief="flat", highlightthickness=0, font=("Segoe UI", 9, "bold"))
+        type_menu["menu"].config(bg="#0B0E15", fg=TEXT_COLOR)
+        type_menu.pack(side="left")
+        self._small_button(bottom, "Удалить", self.delete_selected_account, bg="#2A1B24", fg="#FCA5A5").pack(
+            side="right")
+
+        self.btn_glow = tk.Frame(page, bg=ACCENT_HEX, padx=2, pady=2)
+        self.btn_glow.pack(pady=(14, 24))
+        self.play_btn = Button(self.btn_glow, text="Запустить", font=("Segoe UI", 15, "bold"), bg="#ECE8FA",
+                                  fg="#14102A", activebackground="#FFFFFF", activeforeground="#14102A",
+                                  relief="flat", padx=110, pady=12, cursor="hand2", command=self.launch_game)
         self.play_btn.pack()
+        return page
 
-        self.status_label = tk.Label(
-            panel,
-            text="Статус: Ожидание запуска",
-            font=("Segoe UI", 9),
-            fg=SUBTEXT_COLOR,
-            bg=BG_COLOR,
-        )
-        self.status_label.pack(pady=(2, 8))
+    def _build_versions(self):
+        page = tk.Frame(self.root, bg=PAGE_BG, highlightthickness=1, highlightbackground="#2A2147")
+        card = self._card(page)
+        card.pack(fill="x", padx=22, pady=22)
+        self._caption(card, "УСТАНОВЛЕННАЯ ВЕРСИЯ").pack(anchor="w", padx=18, pady=(16, 6))
+        self.version_combo = ttk.Combobox(card, textvariable=self.version_var, state="readonly",
+                                          font=("Segoe UI", 10))
+        self.version_combo.pack(fill="x", padx=18)
+        buttons = tk.Frame(card, bg=CARD_BG)
+        buttons.pack(fill="x", padx=18, pady=(14, 8))
+        self.install_btn = self._small_button(buttons, f"Установить Fabric {MC_VERSION}", self.install_fabric,
+                                              bg="#6B32E8")
+        self.install_btn.pack(side="left")
+        self._small_button(buttons, "Папка модов", self.open_mods_folder).pack(side="left", padx=(8, 0))
+        tk.Label(card, text="Fabric ставится вместе с Fabric API, а клиент Aura кладётся в папку модов автоматически.",
+                 font=("Segoe UI", 9), fg="#8F86B8", bg=CARD_BG, wraplength=560, justify="left").pack(
+            anchor="w", padx=18, pady=(0, 16))
+        return page
+
+    def _build_settings(self):
+        page = tk.Frame(self.root, bg=PAGE_BG, highlightthickness=1, highlightbackground="#2A2147")
+        card = self._card(page)
+        card.pack(fill="x", padx=22, pady=22)
+        self._caption(card, "НАСТРОЙКИ").pack(anchor="w", padx=18, pady=(16, 0))
+        self.ram_scale = tk.Scale(card, from_=1, to=MAX_RAM_GB, orient="horizontal", variable=self.ram_var,
+                                  label="ПАМЯТЬ (ГБ)", font=("Segoe UI", 9, "bold"), bg=CARD_BG, fg=SUBTEXT_COLOR,
+                                  troughcolor="#0B0E15", highlightthickness=0, activebackground="#6B32E8",
+                                  command=lambda _value: self._save_settings())
+        self.ram_scale.pack(fill="x", padx=18, pady=(4, 0))
+        style = dict(bg=CARD_BG, fg=TEXT_COLOR, selectcolor="#0B0E15", activebackground=CARD_BG,
+                     activeforeground=TEXT_COLOR, font=("Segoe UI", 10))
+
+        def toggle_auto():
+            self._apply_auto_ram()
+            self._save_settings()
+
+        self.auto_ram_chk = tk.Checkbutton(card, text=f"Автоматически ({self.hw_plan[1]} ГБ)",
+                                           variable=self.auto_ram_var, command=toggle_auto, **style)
+        self.auto_ram_chk.pack(anchor="w", padx=14)
+        tk.Checkbutton(card, text="Буст FPS: Sodium, Lithium, FerriteCore, Entity Culling, ImmediatelyFast, ModernFix",
+                       variable=self.perf_mods_var, command=self._toggle_perf_mods, **style).pack(
+            anchor="w", padx=14, pady=(8, 0))
+        tk.Checkbutton(card, text="Подбирать настройки игры под моё железо при запуске", variable=self.hw_tune_var,
+                       command=self._save_settings, **style).pack(anchor="w", padx=14, pady=(4, 0))
+        self.hw_label = tk.Label(card, text="Определяю железо...", font=("Segoe UI", 9), fg="#8F86B8", bg=CARD_BG,
+                                 justify="left", anchor="w", wraplength=560)
+        self.hw_label.pack(anchor="w", padx=18, pady=(8, 0))
+        self._small_button(card, "Подобрать под моё железо", self._tune_now, bg="#6B32E8").pack(
+            anchor="w", padx=18, pady=(8, 0))
+        tk.Checkbutton(card, text="Слабый ПК (без анимации кнопки)", variable=self.is_low_pc_mode,
+                       **style).pack(anchor="w", padx=14, pady=(4, 0))
+        self._caption(card, "РЕСУРСПАК").pack(anchor="w", padx=18, pady=(14, 4))
+        pack_box = ttk.Combobox(card, textvariable=self.pack_var, values=PACK_CHOICES, state="readonly")
+        pack_box.pack(fill="x", padx=18, pady=(0, 18))
+        pack_box.bind("<<ComboboxSelected>>", lambda _event: self._toggle_weapons())
+        return page
+
+    def _redraw_background(self, event):
+        size = (event.width, event.height)
+        if size == self.bg_size:
+            return
+        self.bg_size = size
+        canvas = self.background
+        canvas.delete("all")
+        width, height = size
+        draw_mountain(canvas, width, height)
+        cx = SIDEBAR_W + (width - SIDEBAR_W) // 2
+        canvas.create_text(cx, int(height * 0.135), text="Aura Launcher", fill="#FFFFFF",
+                           font=("Segoe UI", max(24, min(44, int(height * 0.06))), "bold"))
+        canvas.create_text(cx, int(height * 0.135) + max(30, int(height * 0.05)),
+                           text=" ".join(f"CLIENT AURA | MINECRAFT {MC_VERSION}"), fill="#B79CFF",
+                           font=("Segoe UI", 8))
+        if getattr(self, "current_page", None):
+            self._place_page(self.pages[self.current_page])
 
     def animate_pulse(self):
         if self.is_low_pc_mode.get():
@@ -3422,7 +3766,16 @@ class AuraLauncher:
                 warnings = self._install_mods()
                 self._apply_weapons(self.pack_name != "Выключен")
                 self._export_for_mod()
-            jvm_args = [f"-Xmx{ram}G"]
+            if not self.hw:
+                self.hw = detect_hardware()
+                self.hw_plan = hardware_plan(self.hw)
+            ram_now = self._effective_ram(ram, self.auto_ram)
+            if self.hw_tune:
+                try:
+                    self._tune_options()
+                except OSError:
+                    pass
+            jvm_args = self._jvm_args(ram_now)
             if acc_type == "Ely.by":
                 self._ensure_ely_token(profile)
                 self._ensure_authlib_injector()
