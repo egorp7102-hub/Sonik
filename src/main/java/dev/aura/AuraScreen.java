@@ -195,6 +195,8 @@ public class AuraScreen extends Screen {
                 toggle(out, "Рамка на цели", "Вращающаяся рамка вокруг игрока", () -> c.marker, () -> c.marker = !c.marker);
                 list(out, "Цвет рамки", "Цвет рамки и эффектов на цели", COLORS, () -> c.markerColor, v -> c.markerColor = v);
                 toggle(out, "Карточка цели", "Имя, сердца и полоска здоровья того, кого бьёшь", () -> c.targetCard, () -> c.targetCard = !c.targetCard);
+                list(out, "Анимация меча", "Как выглядит замах предмета в руке от первого лица", new String[]{"обычная", "слэш", "рубящий", "тычок", "вращение", "как в старых версиях"}, () -> c.swingAnim, v -> c.swingAnim = v);
+                list(out, "Сила анимации меча", "Насколько сильно меняется замах", new String[]{"слабая", "обычная", "сильная"}, () -> c.swingPower, v -> c.swingPower = v);
                 list(out, "Анимация удара", "Объёмный эффект при каждом ударе", Fx3D.HIT_NAMES, () -> c.hitAnim, v -> c.hitAnim = v);
                 list(out, "Цель ESP", "Фигура вокруг цели: спираль, квадрат, ромбы, призраки, кольцо", FX, () -> c.targetFx, v -> c.targetFx = v);
                 list(out, "Скорость цели", "Как быстро вращается фигура, от 1 до 10", new String[]{"1", "2", "3", "4", "5", "6", "7", "8", "9", "10"}, () -> c.targetSpeed - 1, v -> c.targetSpeed = v + 1);

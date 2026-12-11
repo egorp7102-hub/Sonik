@@ -9,6 +9,7 @@ import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.Arm;
 import net.minecraft.util.Hand;
+import net.minecraft.util.math.RotationAxis;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -31,6 +32,42 @@ public class HeldItemMixin {
         // масштаб вокруг самой руки, иначе на экране размер не меняется
         matrices.translate(side, -0.52f, -0.72f);
         matrices.scale(scale, scale, scale);
+        matrices.translate(-side, 0.52f, 0.72f);
+        aura$swing(matrices, swingProgress, side);
+    }
+
+    /** Свои анимации удара: добавляются к обычному замаху и меняют его вид. */
+    private static void aura$swing(MatrixStack matrices, float progress, float side) {
+        int style = AuraClient.config.swingAnim;
+        if (style <= 0 || progress <= 0f) return;
+        float[] power = {0.6f, 1f, 1.5f};
+        float k = power[Math.max(0, Math.min(2, AuraClient.config.swingPower))];
+        float s = (float) Math.sin(progress * Math.PI);
+        float dir = side > 0 ? 1f : -1f;
+        matrices.translate(side, -0.52f, -0.72f);
+        switch (style) {
+            case 1 -> { // слэш по диагонали
+                matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(-55f * s * k * dir));
+                matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-20f * s * k));
+            }
+            case 2 -> { // рубящий сверху вниз
+                matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-85f * s * k));
+                matrices.translate(0f, 0.12f * s * k, 0f);
+            }
+            case 3 -> { // тычок вперёд
+                matrices.translate(0f, 0f, -0.65f * s * k);
+                matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(12f * s * k));
+            }
+            case 4 -> // вращение вокруг оси предмета
+                matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(360f * progress * k * dir));
+            case 5 -> { // как в старых версиях: предмет опускается и бьёт по дуге
+                matrices.translate(-0.1f * dir * s * k, -0.18f * s * k, 0f);
+                matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-45f * s * k));
+                matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(30f * s * k * dir));
+            }
+            default -> {
+            }
+        }
         matrices.translate(-side, 0.52f, 0.72f);
     }
 
