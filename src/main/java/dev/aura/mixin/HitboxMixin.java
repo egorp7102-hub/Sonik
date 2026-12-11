@@ -14,6 +14,7 @@ public class HitboxMixin {
     private void aura$hitboxes(Frustum frustum, double cameraX, double cameraY, double cameraZ,
                                float tickProgress, CallbackInfo info) {
         Hitboxes.draw(tickProgress);
+        if (dev.aura.AutoFps.lite()) return;
         dev.aura.Effects.world(tickProgress);
         dev.aura.Fx3D.world(net.minecraft.client.MinecraftClient.getInstance(), tickProgress);
     }

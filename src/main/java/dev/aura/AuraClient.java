@@ -79,6 +79,7 @@ public class AuraClient implements ClientModInitializer {
             client.options.setPerspective(previousPerspective);
             freelook = false;
         }
+        AutoFps.tick(client);
         Target.tick(client);
         World.tick(client);
         CombatFx.tick(client);

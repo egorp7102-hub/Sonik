@@ -171,14 +171,16 @@ NEW_JAR_NAME = "aura-client-1.2.0.jar"  # кладётся рядом с лау�
 WEAPONS_NAME = "AuraPack.zip"
 SKIN_URL = "http://skinsystem.ely.by/skins/{}.png"
 SKIN_SITE = "https://ely.by/skins"
-PERF_PREFIXES = ("sodium-fabric", "lithium-fabric", "ferritecore", "entityculling", "immediatelyfast", "modernfix")
+PERF_PREFIXES = ("sodium-fabric", "lithium-fabric", "ferritecore", "entityculling", "immediatelyfast", "modernfix",
+                 "sodium-extra", "dynamic-fps", "dynamic_fps")
 CLIENT_JAR_NAME = "aura-client-1.0.0.jar"
 MIN_LOADER = (0, 18, 1)
 MODRINTH_URL = "https://api.modrinth.com/v2/project/{}/version?"
 # проект на Modrinth, начало имени файла, обязателен ли
 AUTO_MODS = (("fabric-api", "fabric-api", True), ("sodium", "sodium-fabric", False), ("lithium", "lithium-fabric", False),
              ("ferrite-core", "ferritecore", False), ("entityculling", "entityculling", False),
-             ("immediatelyfast", "immediatelyfast", False), ("modernfix", "modernfix", False))
+             ("immediatelyfast", "immediatelyfast", False), ("modernfix", "modernfix", False),
+             ("sodium-extra", "sodium-extra", False), ("dynamic-fps", "dynamic-fps", False))
 MAX_RAM_GB = 3  # запасное значение, пока железо не определено
 
 
@@ -2693,6 +2695,7 @@ class AuraLauncher:
         self.auto_ram_var = tk.BooleanVar(value=settings["auto_ram"])
         self.perf_mods_var = tk.BooleanVar(value=settings["perf_mods"])
         self.hw_tune_var = tk.BooleanVar(value=settings["hw_tune"])
+        self.perf_preset = settings["perf_preset"] if settings["perf_preset"] in ("auto", "weak", "mid", "strong") else "auto"
         self.hw = None
         self.hw_plan = ("mid", MAX_RAM_GB, MAX_RAM_GB)
         self.hw_label = None
@@ -2747,6 +2750,7 @@ class AuraLauncher:
         if not self.hw:
             return
         tier, rec, cap = self.hw_plan
+        tier = self._tier()
         gpu = self.hw["gpu"] or "видеокарта не определена"
         if self.hw_label is not None and self.hw_label.winfo_exists():
             self.hw_label.config(text=f"{gpu}\nПамять {self.hw['ram']:.0f} ГБ, ядер {self.hw['cores']}: "
@@ -2761,11 +2765,21 @@ class AuraLauncher:
             self.is_low_pc_mode.set(True)
         self._apply_auto_ram()
 
+    def _tier(self):
+        """Уровень настроек: выбранный вручную или определённый по железу."""
+        return self.perf_preset if self.perf_preset in TIER_OPTIONS else self.hw_plan[0]
+
+    def _set_preset(self, _event=None):
+        names = {"Авто": "auto", "Слабый ПК": "weak", "Средний ПК": "mid", "Мощный ПК": "strong"}
+        self.perf_preset = names.get(self.preset_var.get(), "auto")
+        self._save_settings()
+        self._show_hw()
+
     def _effective_ram(self, manual, auto):
         return self.hw_plan[1] if auto and self.hw else (MAX_RAM_GB if auto else manual)
 
     def _jvm_args(self, ram):
-        tier = self.hw_plan[0]
+        tier = self._tier()
         args = [f"-Xmx{ram}G", f"-Xms{max(1, ram // 2)}G", "-XX:+UseG1GC", "-XX:MaxGCPauseMillis=50",
                 "-XX:+UnlockExperimentalVMOptions", "-XX:G1NewSizePercent=25", "-XX:G1MaxNewSizePercent=40",
                 "-XX:+DisableExplicitGC"]
@@ -2775,7 +2789,7 @@ class AuraLauncher:
 
     def _tune_options(self):
         """Правит options.txt под железо, остальные настройки игрока не трогает."""
-        values = TIER_OPTIONS[self.hw_plan[0]]
+        values = TIER_OPTIONS[self._tier()]
         path = os.path.join(self.game_dir, "options.txt")
         lines = []
         if os.path.isfile(path):
@@ -2797,6 +2811,7 @@ class AuraLauncher:
                 self.hw = detect_hardware()
                 self.hw_plan = hardware_plan(self.hw)
             tier, rec, _cap = self.hw_plan
+            tier = self._tier()
             error = None
             try:
                 self._tune_options()
@@ -2836,7 +2851,7 @@ class AuraLauncher:
         return "fabric" in name.lower() and name.endswith("-" + (mc or self.mc_ver))
 
     def _load_settings(self):
-        settings = {"ram": MAX_RAM_GB, "auto_ram": True, "perf_mods": True, "hw_tune": True, "weapons": True, "pack": "Aura", "mc_version": MC_VERSION}
+        settings = {"ram": MAX_RAM_GB, "auto_ram": True, "perf_mods": True, "hw_tune": True, "perf_preset": "auto", "weapons": True, "pack": "Aura", "mc_version": MC_VERSION}
         try:
             with open(SETTINGS_FILE, "r", encoding="utf-8") as f:
                 saved = json.load(f)
@@ -2853,6 +2868,7 @@ class AuraLauncher:
             "auto_ram": self.auto_ram_var.get(),
             "perf_mods": self.perf_mods_var.get(),
             "hw_tune": self.hw_tune_var.get(),
+            "perf_preset": self.perf_preset,
             "weapons": self.weapons_var.get(),
             "pack": self.pack_var.get(),
             "mc_version": self.mc_ver,
@@ -3889,6 +3905,13 @@ class AuraLauncher:
         self.hw_label = tk.Label(card, text="Определяю железо...", font=("Segoe UI", 9), fg="#8F86B8", bg=CARD_BG,
                                  justify="left", anchor="w", wraplength=560)
         self.hw_label.pack(anchor="w", padx=18, pady=(8, 0))
+        self._caption(card, "УРОВЕНЬ НАСТРОЕК ИГРЫ").pack(anchor="w", padx=18, pady=(10, 4))
+        labels = {"auto": "Авто", "weak": "Слабый ПК", "mid": "Средний ПК", "strong": "Мощный ПК"}
+        self.preset_var = tk.StringVar(value=labels[self.perf_preset])
+        preset_box = ttk.Combobox(card, textvariable=self.preset_var, values=list(labels.values()), state="readonly",
+                                  font=("Segoe UI", 10))
+        preset_box.pack(anchor="w", padx=18)
+        preset_box.bind("<<ComboboxSelected>>", self._set_preset)
         self._small_button(card, "Подобрать под моё железо", self._tune_now, bg="#6B32E8").pack(
             anchor="w", padx=18, pady=(8, 0))
         tk.Checkbutton(card, text="Слабый ПК (без анимации кнопки)", variable=self.is_low_pc_mode,
@@ -3999,7 +4022,7 @@ class AuraLauncher:
             with open(LOG_FILE, "w", encoding="utf-8") as log:
                 process = subprocess.Popen(
                     command, cwd=self.game_dir, stdout=log, stderr=subprocess.STDOUT,
-                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) | (0x00008000 if os.name == "nt" else 0),
                 )
             self.root.after(0, self.root.iconify)  # прячем лаунчер, пока идёт игра
             threading.Thread(target=self._watch_game, args=(process,), daemon=True).start()

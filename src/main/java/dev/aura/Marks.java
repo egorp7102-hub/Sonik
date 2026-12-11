@@ -91,6 +91,7 @@ public final class Marks {
 
     /** Здоровье над головой игроков рядом: сердечко и число. */
     public static void healthTags(DrawContext context, MinecraftClient client) {
+        if (AutoFps.lite()) return;
         if (!AuraClient.config.nameHealth || client.player == null || client.world == null || client.currentScreen != null) return;
         int w = context.getScaledWindowWidth();
         int h = context.getScaledWindowHeight();

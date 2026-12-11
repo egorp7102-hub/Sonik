@@ -96,6 +96,8 @@ public class Config {
     public boolean trajectory = false;
     public boolean pickupFlash = false;
     public boolean friends = true;
+    public boolean autoFps = true;    // сам отключать тяжёлые эффекты при низком FPS
+    public int autoFpsLimit = 2;      // порог: 0 это 30, 1 это 45, 2 это 60, 3 это 90 FPS
     public int swingAnim = 0;         // анимация меча: 0 обычная, 1 слэш, 2 рубящий, 3 тычок, 4 вращение, 5 как в старых версиях
     public int swingPower = 1;        // сила анимации: 0 слабая, 1 обычная, 2 сильная
     public int hitAnim = 1;           // 0 нет, 1 кольцо, 2 осколки, 3 разрез, 4 звезда, 5 спираль, 6 сердечки, 7 молния

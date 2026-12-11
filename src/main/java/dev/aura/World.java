@@ -10,6 +10,7 @@ public final class World {
     public static void tick(MinecraftClient client) {
         if (client.world == null || client.player == null || client.isPaused()) return;
         Config c = AuraClient.config;
+        if (AutoFps.lite()) return;
         if (c.weather != 0) {
             client.world.setRainGradient(c.weather == 1 ? 0f : 1f);
             client.world.setThunderGradient(c.weather == 3 ? 1f : 0f);
