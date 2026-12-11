@@ -260,6 +260,33 @@ TIER_OPTIONS = {
                "entityDistanceScaling": "1.0", "biomeBlendRadius": "5", "mipmapLevels": "4"},
 }
 
+LITE_PACK_NAME = "AuraLite.zip"
+# То, что убирается в режиме «без дряни»: настройки options.txt, не трогающие управление и интерфейс.
+MISC_OPTIONS = {"particles": "2", "entityShadows": "false", "ao": "false", "mipmapLevels": "0",
+                "biomeBlendRadius": "0", "enableVsync": "false", "autosaveIndicator": "false"}
+# Ключи Sodium Extra, отвечающие за анимированные текстуры.
+SODIUM_EXTRA_ANIM = ("water", "lava", "fire", "portal", "sculk_sensor", "block_animations")
+
+
+def build_lite_pack():
+    """Ресурспак, который убирает траву, папоротники и высокую траву (модель без геометрии)."""
+    import io
+    empty = '{"textures":{"particle":"minecraft:block/dirt"},"elements":[]}'
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("pack.mcmeta", json.dumps({"pack": {"pack_format": 75, "description": "Aura Lite: без травы",
+                   "supported_formats": {"min_inclusive": 34, "max_inclusive": 99}}}))
+        z.writestr("assets/aura/models/block/empty.json", empty)
+        variant = json.dumps({"variants": {"": {"model": "aura:block/empty"}}})
+        for name in ("short_grass", "fern", "grass"):
+            z.writestr(f"assets/minecraft/blockstates/{name}.json", variant)
+        tall = json.dumps({"variants": {"half=lower": {"model": "aura:block/empty"},
+                                        "half=upper": {"model": "aura:block/empty"}}})
+        for name in ("tall_grass", "large_fern"):
+            z.writestr(f"assets/minecraft/blockstates/{name}.json", tall)
+    return buf.getvalue()
+
+
 ICON_DATA = """
 AAABAAQAEBAAAAAAIABdAwAARgAAACAgAAAAACAAbAkAAKMDAAAwMAAAAAAgAO4RAAAPDQAAQEAAAAAAIADjGAAA/R4AAIlQ
 TkcNChoKAAAADUlIRFIAAAAQAAAAEAgGAAAAH/P/YQAAAyRJREFUeF49k0toXFUcxn//c8+9k5m8bIeJDh0TMKW2prOIxJbG
@@ -2694,13 +2721,21 @@ class AuraLauncher:
         self.ram_var = tk.IntVar(value=max(1, min(MAX_RAM_GB, settings["ram"])))
         self.auto_ram_var = tk.BooleanVar(value=settings["auto_ram"])
         self.perf_mods_var = tk.BooleanVar(value=settings["perf_mods"])
-        self.hw_tune_var = tk.BooleanVar(value=settings["hw_tune"])
+        self.hw_tune_var = tk.BooleanVar(value=settings["hw_tune_v2"])
         self.perf_preset = settings["perf_preset"] if settings["perf_preset"] in ("auto", "weak", "mid", "strong") else "auto"
+        self.gfx_on_var = tk.BooleanVar(value=settings["gfx_on"])
+        self.gfx_auto_var = tk.BooleanVar(value=settings["gfx_auto"])
+        self.gfx_render_var = tk.IntVar(value=max(2, min(32, settings["gfx_render"])))
+        self.gfx_sim_var = tk.IntVar(value=max(5, min(32, settings["gfx_sim"])))
+        self.gfx_nograss_var = tk.BooleanVar(value=settings["gfx_nograss"])
+        self.gfx_noanim_var = tk.BooleanVar(value=settings["gfx_noanim"])
+        self.gfx_misc_var = tk.BooleanVar(value=settings["gfx_misc"])
         self.hw = None
         self.hw_plan = ("mid", MAX_RAM_GB, MAX_RAM_GB)
         self.hw_label = None
         self.auto_ram_chk = None
         self.hw_tune = True
+        self.gfx = self._gfx_settings()
         self.weapons_var = tk.BooleanVar(value=settings["weapons"])
         self.profile_window = None
         self.pack_var = tk.StringVar(value=settings["pack"] if settings["pack"] in PACK_CHOICES else "Aura")
@@ -2772,6 +2807,8 @@ class AuraLauncher:
     def _set_preset(self, _event=None):
         names = {"Авто": "auto", "Слабый ПК": "weak", "Средний ПК": "mid", "Мощный ПК": "strong"}
         self.perf_preset = names.get(self.preset_var.get(), "auto")
+        if hasattr(self, "gfx_auto_label"):
+            self._gfx_changed(save=False)
         self._save_settings()
         self._show_hw()
 
@@ -2779,17 +2816,15 @@ class AuraLauncher:
         return self.hw_plan[1] if auto and self.hw else (MAX_RAM_GB if auto else manual)
 
     def _jvm_args(self, ram):
-        tier = self._tier()
-        args = [f"-Xmx{ram}G", f"-Xms{max(1, ram // 2)}G", "-XX:+UseG1GC", "-XX:MaxGCPauseMillis=50",
-                "-XX:+UnlockExperimentalVMOptions", "-XX:G1NewSizePercent=25", "-XX:G1MaxNewSizePercent=40",
-                "-XX:+DisableExplicitGC"]
-        if tier != "weak":
-            args += ["-XX:G1HeapRegionSize=8M", "-XX:+AlwaysPreTouch"]
-        return args
+        """Только лимит памяти: лишние флаги сборщика мусора FPS не добавляли, а на некоторых ПК снижали."""
+        return [f"-Xmx{ram}G"]
 
     def _tune_options(self):
         """Правит options.txt под железо, остальные настройки игрока не трогает."""
-        values = TIER_OPTIONS[self._tier()]
+        self._write_options(TIER_OPTIONS[self._tier()])
+
+    def _write_options(self, values):
+        """Меняет в options.txt только переданные ключи."""
         path = os.path.join(self.game_dir, "options.txt")
         lines = []
         if os.path.isfile(path):
@@ -2804,6 +2839,71 @@ class AuraLauncher:
         lines += [f"{k}:{v}" for k, v in values.items() if k not in done]
         with open(path, "w", encoding="utf-8") as f:
             f.write("\n".join(lines) + "\n")
+
+    def _gfx_settings(self):
+        return {"gfx_on": self.gfx_on_var.get(), "gfx_auto": self.gfx_auto_var.get(),
+                "gfx_render": self.gfx_render_var.get(), "gfx_sim": self.gfx_sim_var.get(),
+                "gfx_nograss": self.gfx_nograss_var.get(), "gfx_noanim": self.gfx_noanim_var.get(),
+                "gfx_misc": self.gfx_misc_var.get()}
+
+    def _gfx_values(self, gfx):
+        """Итоговые значения options.txt: в авто-режиме дальность выбирает лаунчер по железу."""
+        values = dict(TIER_OPTIONS[self._tier()])
+        if not gfx["gfx_auto"]:
+            values["renderDistance"] = str(gfx["gfx_render"])
+            values["simulationDistance"] = str(max(5, min(gfx["gfx_sim"], gfx["gfx_render"] + 4)))
+        if gfx["gfx_misc"]:
+            values.update(MISC_OPTIONS)
+        return values
+
+    def _apply_graphics(self, gfx):
+        """Применяет страницу «Графика»: options.txt, пак без травы, анимации Sodium Extra."""
+        self._write_options(self._gfx_values(gfx))
+        packs_dir = os.path.join(self.game_dir, "resourcepacks")
+        os.makedirs(packs_dir, exist_ok=True)
+        lite = os.path.join(packs_dir, LITE_PACK_NAME)
+        if gfx["gfx_nograss"]:
+            with open(lite, "wb") as f:
+                f.write(build_lite_pack())
+        elif os.path.isfile(lite):
+            os.remove(lite)
+        options = os.path.join(self.game_dir, "options.txt")
+        with open(options, "r", encoding="utf-8") as f:
+            lines = f.read().splitlines()
+        entry = "file/" + LITE_PACK_NAME
+        for i, line in enumerate(lines):
+            if line.startswith("resourcePacks:"):
+                try:
+                    packs = json.loads(line.split(":", 1)[1])
+                except ValueError:
+                    break
+                packs = [p for p in packs if p != entry] + ([entry] if gfx["gfx_nograss"] else [])
+                lines[i] = "resourcePacks:" + json.dumps(packs, ensure_ascii=False, separators=(",", ":"))
+        with open(options, "w", encoding="utf-8") as f:
+            f.write("\n".join(lines) + "\n")
+        self._apply_sodium_extra(gfx["gfx_noanim"])
+
+    def _apply_sodium_extra(self, off):
+        """Выключает анимацию воды, лавы, огня и портала в конфиге Sodium Extra (если он стоит)."""
+        cfg_dir = os.path.join(self.game_dir, "config")
+        path = os.path.join(cfg_dir, "sodium-extra-options.json")
+        data = {}
+        if os.path.isfile(path):
+            try:
+                with open(path, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+            except (OSError, ValueError):
+                return
+        elif not off:
+            return
+        section = data.setdefault("animation_settings", {})
+        if not isinstance(section, dict):
+            return
+        for key in SODIUM_EXTRA_ANIM:
+            section[key] = not off
+        os.makedirs(cfg_dir, exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=2)
 
     def _tune_now(self):
         def work():
@@ -2851,7 +2951,7 @@ class AuraLauncher:
         return "fabric" in name.lower() and name.endswith("-" + (mc or self.mc_ver))
 
     def _load_settings(self):
-        settings = {"ram": MAX_RAM_GB, "auto_ram": True, "perf_mods": True, "hw_tune": True, "perf_preset": "auto", "weapons": True, "pack": "Aura", "mc_version": MC_VERSION}
+        settings = {"ram": MAX_RAM_GB, "auto_ram": True, "perf_mods": True, "hw_tune_v2": False, "perf_preset": "auto", "gfx_on": True, "gfx_auto": True, "gfx_render": 8, "gfx_sim": 6, "gfx_nograss": False, "gfx_noanim": True, "gfx_misc": True, "weapons": True, "pack": "Aura", "mc_version": MC_VERSION}
         try:
             with open(SETTINGS_FILE, "r", encoding="utf-8") as f:
                 saved = json.load(f)
@@ -2867,8 +2967,9 @@ class AuraLauncher:
             "ram": self.ram_var.get(),
             "auto_ram": self.auto_ram_var.get(),
             "perf_mods": self.perf_mods_var.get(),
-            "hw_tune": self.hw_tune_var.get(),
+            "hw_tune_v2": self.hw_tune_var.get(),
             "perf_preset": self.perf_preset,
+            **self._gfx_settings(),
             "weapons": self.weapons_var.get(),
             "pack": self.pack_var.get(),
             "mc_version": self.mc_ver,
@@ -3103,6 +3204,7 @@ class AuraLauncher:
         """Выполняет долгую задачу в фоне и блокирует кнопки на это время."""
         self.perf_mods = self.perf_mods_var.get()
         self.hw_tune = self.hw_tune_var.get()
+        self.gfx = self._gfx_settings()
         self.auto_ram = self.auto_ram_var.get()
         self.pack_name = self.pack_var.get()
         self._set_busy(True)
@@ -3637,6 +3739,7 @@ class AuraLauncher:
             "home": self._build_home(),
             "versions": self._build_versions(),
             "mods": self._build_mods(),
+            "gfx": self._build_gfx(),
             "settings": self._build_settings(),
         }
         self.status_label = tk.Label(self.root, text="Статус: Ожидание запуска", font=("Segoe UI", 9),
@@ -3655,7 +3758,7 @@ class AuraLauncher:
         tk.Label(head, text="Aura Client", font=("Segoe UI", 13, "bold"), fg=TEXT_COLOR, bg=SIDE_BG).pack(
             side="left", padx=(10, 0))
         self.nav_items = {}
-        for key, text in (("home", "Главная"), ("versions", "Версии"), ("mods", "Скачать моды"), ("settings", "Настройки"),
+        for key, text in (("home", "Главная"), ("versions", "Версии"), ("mods", "Скачать моды"), ("gfx", "Графика"), ("settings", "Настройки"),
                           ("profile", "Скин и друзья")):
             row = tk.Frame(side, bg=SIDE_BG, cursor="hand2")
             row.pack(fill="x", padx=(14, 14), pady=2)
@@ -3877,6 +3980,53 @@ class AuraLauncher:
 
         self._start_task(f"Скачиваю {slug}...", task)
 
+    def _build_gfx(self):
+        page = tk.Frame(self.root, bg=PAGE_BG, highlightthickness=1, highlightbackground="#2A2147")
+        card = self._card(page)
+        card.pack(fill="x", padx=22, pady=22)
+        self._caption(card, "ГРАФИКА И FPS").pack(anchor="w", padx=18, pady=(16, 0))
+        style = dict(bg=CARD_BG, fg=TEXT_COLOR, selectcolor="#0B0E15", activebackground=CARD_BG,
+                     activeforeground=TEXT_COLOR, font=("Segoe UI", 10))
+        scale = dict(orient="horizontal", font=("Segoe UI", 9, "bold"), bg=CARD_BG, fg=SUBTEXT_COLOR,
+                     troughcolor="#0B0E15", highlightthickness=0, activebackground="#6B32E8",
+                     command=lambda _v: self._gfx_changed())
+        tk.Checkbutton(card, text="Применять при каждом запуске игры", variable=self.gfx_on_var,
+                       command=self._gfx_changed, **style).pack(anchor="w", padx=14, pady=(6, 0))
+        tk.Checkbutton(card, text="Авто: лаунчер сам выберет дальность по моему железу", variable=self.gfx_auto_var,
+                       command=self._gfx_changed, **style).pack(anchor="w", padx=14)
+        self.gfx_auto_label = tk.Label(card, text="", font=("Segoe UI", 9), fg="#8F86B8", bg=CARD_BG, anchor="w")
+        self.gfx_auto_label.pack(anchor="w", padx=18)
+        self.gfx_render_scale = tk.Scale(card, from_=2, to=32, variable=self.gfx_render_var,
+                                         label="ДАЛЬНОСТЬ ПРОРИСОВКИ (чанков)", **scale)
+        self.gfx_render_scale.pack(fill="x", padx=18, pady=(4, 0))
+        self.gfx_sim_scale = tk.Scale(card, from_=5, to=32, variable=self.gfx_sim_var,
+                                      label="ДАЛЬНОСТЬ СИМУЛЯЦИИ (чанков)", **scale)
+        self.gfx_sim_scale.pack(fill="x", padx=18)
+        self._caption(card, "УБРАТЬ ЛИШНЕЕ").pack(anchor="w", padx=18, pady=(10, 2))
+        tk.Checkbutton(card, text="Без травы (трава, папоротники, высокая трава)", variable=self.gfx_nograss_var,
+                       command=self._gfx_changed, **style).pack(anchor="w", padx=14)
+        tk.Checkbutton(card, text="Без анимации воды, лавы, огня и портала (нужен Sodium Extra)",
+                       variable=self.gfx_noanim_var, command=self._gfx_changed, **style).pack(anchor="w", padx=14)
+        tk.Checkbutton(card, text="Без дряни: частицы минимум, тени мобов, сглаживание, VSync, мягкое освещение",
+                       variable=self.gfx_misc_var, command=self._gfx_changed, **style).pack(anchor="w", padx=14,
+                                                                                            pady=(0, 16))
+        self._gfx_changed(save=False)
+        return page
+
+    def _gfx_changed(self, save=True):
+        auto = self.gfx_auto_var.get()
+        state = "disabled" if auto else "normal"
+        self.gfx_render_scale.config(state=state)
+        self.gfx_sim_scale.config(state=state)
+        if auto:
+            values = TIER_OPTIONS[self._tier()]
+            self.gfx_auto_label.config(text=f"Сейчас: прорисовка {values['renderDistance']}, "
+                                            f"симуляция {values['simulationDistance']} ({TIER_NAMES[self._tier()]})")
+        else:
+            self.gfx_auto_label.config(text="Дальность задана вручную ползунками ниже")
+        if save:
+            self._save_settings()
+
     def _build_settings(self):
         page = tk.Frame(self.root, bg=PAGE_BG, highlightthickness=1, highlightbackground="#2A2147")
         card = self._card(page)
@@ -3995,7 +4145,12 @@ class AuraLauncher:
                 self.hw = detect_hardware()
                 self.hw_plan = hardware_plan(self.hw)
             ram_now = self._effective_ram(ram, self.auto_ram)
-            if self.hw_tune:
+            if self.gfx["gfx_on"]:
+                try:
+                    self._apply_graphics(self.gfx)
+                except OSError:
+                    pass
+            elif self.hw_tune:
                 try:
                     self._tune_options()
                 except OSError:
