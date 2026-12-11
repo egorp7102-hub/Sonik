@@ -24,9 +24,9 @@ jobs:
         with:
           python-version: '3.13'
       - run: python -m pip install pyinstaller minecraft-launcher-lib
-      - run: python -m PyInstaller --onefile --noconsole --icon=aura.ico --collect-data minecraft_launcher_lib --add-data "../build/libs/aura-client-1.2.0.jar:." --name AuraLauncher AuraLauncher.pyw
+      - run: python -m PyInstaller --onefile --noconsole --icon=aura.ico --collect-data minecraft_launcher_lib --add-data "../build/libs/aura-client-1.2.0.jar:." --name AuraClient AuraLauncher.pyw
         working-directory: launcher
       - uses: actions/upload-artifact@v4
         with:
-          name: AuraLauncher
-          path: launcher/dist/AuraLauncher.exe
+          name: AuraClient
+          path: launcher/dist/AuraClient.exe

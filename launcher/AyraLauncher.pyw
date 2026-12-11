@@ -28,7 +28,7 @@ except ImportError:
     hidden = tk.Tk()
     hidden.withdraw()
     messagebox.showerror(
-        "Aura Launcher",
+        "Aura Client",
         "Не установлена библиотека.\nВыполни в cmd:\npy -m pip install minecraft-launcher-lib",
     )
     raise SystemExit(1)
@@ -117,6 +117,7 @@ def open_folder(path):
         subprocess.Popen(["xdg-open", path])
 
 MC_VERSION = "1.21.11"
+MC_VERSIONS = ["1.21.11", "1.21.6", "1.21.4", "1.21.1"]  # версии, которые можно поставить
 ELY_URL = "https://authserver.ely.by/auth/"
 INJECTOR_META_URL = "https://authlib-injector.yushi.moe/artifact/latest.json"
 USER_AGENT = "AuraLauncher/5.0"
@@ -2642,7 +2643,7 @@ def draw_skin(canvas, image, scale):
 class AuraLauncher:
     def __init__(self, root):
         self.root = root
-        self.root.title(f"Aura Launcher {APP_VERSION}")
+        self.root.title(f"Aura Client {APP_VERSION}")
         self.root.geometry("1000x720")
         self.root.minsize(900, 680)
         self.root.configure(bg=BG_COLOR)
@@ -2689,6 +2690,8 @@ class AuraLauncher:
         self.ram_scale = None
         os.makedirs(CLEAN_MC_DIR, exist_ok=True)
         self.mc_dir = CLEAN_MC_DIR
+        self.mc_ver_var = tk.StringVar(value=settings["mc_version"] if settings["mc_version"] in MC_VERSIONS else MC_VERSION)
+        self.mc_ver = self.mc_ver_var.get()
         self.accounts = self._load_accounts()
 
         self.build_ui()
@@ -2759,7 +2762,7 @@ class AuraLauncher:
     def _tune_options(self):
         """Правит options.txt под железо, остальные настройки игрока не трогает."""
         values = TIER_OPTIONS[self.hw_plan[0]]
-        path = os.path.join(self.mc_dir, "options.txt")
+        path = os.path.join(self.game_dir, "options.txt")
         lines = []
         if os.path.isfile(path):
             with open(path, "r", encoding="utf-8") as f:
@@ -2806,8 +2809,20 @@ class AuraLauncher:
         if self.ram_scale is not None and self.ram_scale.winfo_exists():
             self.ram_scale.config(state="disabled" if auto else "normal")
 
+    @property
+    def game_dir(self):
+        """Папка игры: у каждой версии Minecraft свои моды, настройки и ресурспаки."""
+        if self.mc_ver == MC_VERSION:
+            return self.mc_dir
+        path = os.path.join(self.mc_dir, "instances", self.mc_ver)
+        os.makedirs(path, exist_ok=True)
+        return path
+
+    def _is_fabric_for(self, name, mc=None):
+        return "fabric" in name.lower() and name.endswith("-" + (mc or self.mc_ver))
+
     def _load_settings(self):
-        settings = {"ram": MAX_RAM_GB, "auto_ram": True, "perf_mods": True, "hw_tune": True, "weapons": True, "pack": "Aura"}
+        settings = {"ram": MAX_RAM_GB, "auto_ram": True, "perf_mods": True, "hw_tune": True, "weapons": True, "pack": "Aura", "mc_version": MC_VERSION}
         try:
             with open(SETTINGS_FILE, "r", encoding="utf-8") as f:
                 saved = json.load(f)
@@ -2826,6 +2841,7 @@ class AuraLauncher:
             "hw_tune": self.hw_tune_var.get(),
             "weapons": self.weapons_var.get(),
             "pack": self.pack_var.get(),
+            "mc_version": self.mc_ver,
         }
         try:
             with open(SETTINGS_FILE, "w", encoding="utf-8") as f:
@@ -2835,7 +2851,7 @@ class AuraLauncher:
 
     def _apply_perf_mods(self, enabled):
         """Выключенный мод переименовывается в .disabled, и Fabric его не загружает."""
-        mods_dir = os.path.join(self.mc_dir, "mods")
+        mods_dir = os.path.join(self.game_dir, "mods")
         if not os.path.isdir(mods_dir):
             return
         for name in os.listdir(mods_dir):
@@ -2863,7 +2879,7 @@ class AuraLauncher:
 
     def _apply_weapons(self, enabled):
         """Кладёт ресурспак в игру и включает его в options.txt (или убирает)."""
-        packs_dir = os.path.join(self.mc_dir, "resourcepacks")
+        packs_dir = os.path.join(self.game_dir, "resourcepacks")
         os.makedirs(packs_dir, exist_ok=True)
         path = os.path.join(packs_dir, WEAPONS_NAME)
         chosen = self.pack_var.get() if threading.current_thread() is threading.main_thread() else self.pack_name
@@ -2882,7 +2898,7 @@ class AuraLauncher:
         for old in OLD_PACKS:
             if os.path.isfile(os.path.join(packs_dir, old)):
                 os.remove(os.path.join(packs_dir, old))
-        options = os.path.join(self.mc_dir, "options.txt")
+        options = os.path.join(self.game_dir, "options.txt")
         if not os.path.isfile(options):
             return  # появится после первого запуска игры
         with open(options, "r", encoding="utf-8") as f:
@@ -2903,7 +2919,7 @@ class AuraLauncher:
 
     def _extract_new_pack(self, zip_name, packs_dir):
         """Достаёт ресурспак из встроенного в мод набора (aura_packs) в папку resourcepacks."""
-        mods_dir = os.path.join(self.mc_dir, "mods")
+        mods_dir = os.path.join(self.game_dir, "mods")
         jars = []
         if os.path.isdir(mods_dir):
             for name in os.listdir(mods_dir):
@@ -3094,7 +3110,7 @@ class AuraLauncher:
         versions = self._installed_versions()
         self.version_combo["values"] = versions
         if self.version_var.get() not in versions:
-            fabric = [v for v in versions if "fabric" in v.lower() and MC_VERSION in v]
+            fabric = [v for v in versions if self._is_fabric_for(v)]
             self.version_var.set((fabric or versions or [""])[-1])
 
     def _progress_callback(self):
@@ -3125,13 +3141,13 @@ class AuraLauncher:
 
     def _install_fabric_files(self):
         callback = self._progress_callback()
-        minecraft_launcher_lib.install.install_minecraft_version(MC_VERSION, self.mc_dir, callback=callback)
+        minecraft_launcher_lib.install.install_minecraft_version(self.mc_ver, self.mc_dir, callback=callback)
         minecraft_launcher_lib.fabric.install_fabric(
-            MC_VERSION, self.mc_dir, callback=callback, java=self._find_java(MC_VERSION)
+            self.mc_ver, self.mc_dir, callback=callback, java=self._find_java(self.mc_ver)
         )
         found = [
             v for v in self._installed_versions()
-            if "fabric" in v.lower() and MC_VERSION in v and not self._loader_too_old(v)
+            if self._is_fabric_for(v) and not self._loader_too_old(v)
         ]
         if not found:
             raise RuntimeError("Fabric не установился")
@@ -3155,11 +3171,17 @@ class AuraLauncher:
         """Ставит самый новый aura-client: рядом с лаунчером, в mods или встроенный."""
         found = {}
         # третья папка: файлы, вшитые внутрь .exe
+        # имя aura-client-1.2.0.jar это 1.21.11, а aura-client-1.2.0+1.21.4.jar это 1.21.4
         for folder in (mods_dir, BASE_DIR, getattr(sys, "_MEIPASS", BASE_DIR)):
             for name in os.listdir(folder):
-                match = re.fullmatch(r"aura-client-(\d+)\.(\d+)\.(\d+)\.jar", name)
-                if match:
-                    found[tuple(map(int, match.groups()))] = os.path.join(folder, name)
+                match = re.fullmatch(r"aura-client-(\d+)\.(\d+)\.(\d+)(?:\+(\d+\.\d+(?:\.\d+)?))?\.jar", name)
+                if match and (match.group(4) or MC_VERSION) == self.mc_ver:
+                    found[tuple(map(int, match.groups()[:3]))] = os.path.join(folder, name)
+        if not found and self.mc_ver != MC_VERSION:
+            for name in os.listdir(mods_dir):
+                if name.startswith("aura-client") and name.endswith(".jar"):
+                    os.remove(os.path.join(mods_dir, name))
+            return False
         if found:
             source = found[max(found)]
             target = os.path.join(mods_dir, os.path.basename(source))
@@ -3172,10 +3194,11 @@ class AuraLauncher:
         for name in os.listdir(mods_dir):
             if name.startswith("aura-client") and name.endswith(".jar") and name != os.path.basename(target):
                 os.remove(os.path.join(mods_dir, name))
+        return True
 
     def _export_for_mod(self):
         """Передаёт моду список друзей."""
-        config_dir = os.path.join(self.mc_dir, "config")
+        config_dir = os.path.join(self.game_dir, "config")
         os.makedirs(config_dir, exist_ok=True)
         with open(os.path.join(config_dir, "aura_friends.json"), "w", encoding="utf-8") as f:
             json.dump(self._load_friends(), f, ensure_ascii=False)
@@ -3192,7 +3215,7 @@ class AuraLauncher:
             size = (int.from_bytes(header[16:20], "big"), int.from_bytes(header[20:24], "big"))
             if header[:8] != b"\x89PNG\r\n\x1a\n" or size != (64, 64):
                 raise ValueError("нужна картинка PNG размером 64x64")
-            config_dir = os.path.join(self.mc_dir, "config")
+            config_dir = os.path.join(self.game_dir, "config")
             os.makedirs(config_dir, exist_ok=True)
             shutil.copy2(path, os.path.join(config_dir, "aura_skin.png"))
             self._show_own_skin(canvas, caption)
@@ -3201,7 +3224,7 @@ class AuraLauncher:
             messagebox.showwarning("Скин", f"Не удалось: {exc}", parent=self.profile_window)
 
     def _show_own_skin(self, canvas, caption):
-        path = os.path.join(self.mc_dir, "config", "aura_skin.png")
+        path = os.path.join(self.game_dir, "config", "aura_skin.png")
         if not os.path.isfile(path):
             return False
         self.wanted_skin = None
@@ -3210,7 +3233,7 @@ class AuraLauncher:
         return True
 
     def _remove_skin(self, canvas, caption):
-        path = os.path.join(self.mc_dir, "config", "aura_skin.png")
+        path = os.path.join(self.game_dir, "config", "aura_skin.png")
         if os.path.isfile(path):
             os.remove(path)
         canvas.delete("all")
@@ -3218,12 +3241,12 @@ class AuraLauncher:
 
     def _install_mods(self):
         """Кладёт в mods Aura Client и скачивает недостающие моды. Возвращает предупреждения."""
-        mods_dir = os.path.join(self.mc_dir, "mods")
+        mods_dir = os.path.join(self.game_dir, "mods")
         os.makedirs(mods_dir, exist_ok=True)
 
-        self._install_client(mods_dir)
-
         warnings = []
+        if not self._install_client(mods_dir):
+            warnings.append(f"мод Aura для {self.mc_ver} пока не готов, ставится только Fabric")
         perf_mods = self.perf_mods
         self._apply_perf_mods(perf_mods)
         for project, prefix, required in AUTO_MODS:
@@ -3240,18 +3263,34 @@ class AuraLauncher:
                 warnings.append(f"не скачан {project}")
         return warnings
 
-    def _download_mod(self, project, mods_dir):
+    def _download_mod(self, project, mods_dir, _seen=None):
+        """Скачивает мод с Modrinth вместе с обязательными зависимостями. Возвращает имя файла."""
+        seen = _seen if _seen is not None else set()
+        if project in seen:
+            return None
+        seen.add(project)
         headers = {"User-Agent": USER_AGENT}
         query = urllib.parse.urlencode(
-            {"game_versions": json.dumps([MC_VERSION]), "loaders": json.dumps(["fabric"])}
+            {"game_versions": json.dumps([self.mc_ver]), "loaders": json.dumps(["fabric"])}
         )
         url = MODRINTH_URL.format(project) + query
         with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=20) as resp:
             versions = json.loads(resp.read().decode("utf-8"))
         if not versions:
-            raise RuntimeError(f"нет версии для {MC_VERSION}")
+            raise RuntimeError(f"нет версии для {self.mc_ver}")
         stable = [v for v in versions if v.get("version_type") == "release"]
-        files = (stable or versions)[0]["files"]
+        chosen = (stable or versions)[0]
+        for dep in chosen.get("dependencies", []):
+            dep_id = dep.get("project_id")
+            if dep.get("dependency_type") != "required" or not dep_id or dep_id in seen:
+                continue
+            if dep_id == "P7dR8mSH" and any(n.lower().startswith("fabric-api") for n in os.listdir(mods_dir)):
+                continue
+            try:
+                self._download_mod(dep_id, mods_dir, seen)
+            except Exception as exc:
+                print("Не удалось скачать зависимость", dep_id, exc)
+        files = chosen["files"]
         info = next((f for f in files if f.get("primary")), files[0])
         with urllib.request.urlopen(urllib.request.Request(info["url"], headers=headers), timeout=120) as resp:
             data = resp.read()
@@ -3261,14 +3300,48 @@ class AuraLauncher:
         with open(target + ".part", "wb") as f:
             f.write(data)
         os.replace(target + ".part", target)
+        return os.path.basename(target)
+
+    def _ask_boost(self):
+        """Перед скачиванием версии спрашиваем про Буст FPS."""
+        answer = messagebox.askyesno(
+            "Буст FPS",
+            f"Скачать Буст FPS для Minecraft {self.mc_ver}?\n\n"
+            "Sodium, Lithium, FerriteCore, Entity Culling, ImmediatelyFast и ModernFix. "
+            "Игра работает быстрее и занимает меньше памяти, особенно на слабом ПК.",
+            parent=self.root,
+        )
+        self.perf_mods_var.set(bool(answer))
+        self._save_settings()
+        return answer
 
     def install_fabric(self):
+        self._ask_boost()
+
         def task():
             self._install_fabric_files()
-            self._install_mods()
-            return f"Fabric {MC_VERSION} и моды установлены"
+            warnings = self._install_mods()
+            note = f". Внимание: {', '.join(warnings)}" if warnings else ""
+            return f"Fabric {self.mc_ver} установлен{note}"
 
-        self._start_task(f"Установка Fabric {MC_VERSION}...", task)
+        self._start_task(f"Установка Fabric {self.mc_ver}...", task)
+
+    def _change_mc_version(self, _event=None):
+        new = self.mc_ver_var.get()
+        if new == self.mc_ver:
+            return
+        self.mc_ver = new
+        self._save_settings()
+        fabric = [v for v in self._installed_versions() if self._is_fabric_for(v)]
+        self.version_var.set(fabric[-1] if fabric else "")
+        self.install_btn.config(text=f"Установить Fabric {new}")
+        if getattr(self, "side_info", None) is not None:
+            self.side_info.config(text=f"Aura {APP_VERSION}  /  Minecraft {new}")
+        canvas = self.background
+        event = type("Size", (), {"width": canvas.winfo_width(), "height": canvas.winfo_height()})()
+        self.bg_size = None
+        self._redraw_background(event)
+        self._set_status(f"Выбрана версия {new}", "#38BDF8")
 
     def _load_accounts(self):
         """Читает аккаунты; если основной файл повреждён, восстанавливает из копии."""
@@ -3454,7 +3527,7 @@ class AuraLauncher:
             self._set_status(f"Удалён аккаунт: {removed.get('nickname')}", SUBTEXT_COLOR)
 
     def open_mods_folder(self):
-        mods_dir = os.path.join(self.mc_dir, "mods")
+        mods_dir = os.path.join(self.game_dir, "mods")
         os.makedirs(mods_dir, exist_ok=True)
         try:
             open_folder(mods_dir)
@@ -3492,6 +3565,11 @@ class AuraLauncher:
         style.configure("TCombobox", fieldbackground="#0B0E15", background="#1E2133", foreground="#FFFFFF",
                         arrowcolor="#A5B4FC", bordercolor="#2A2147", lightcolor="#0B0E15", darkcolor="#0B0E15",
                         selectbackground="#0B0E15", selectforeground="#FFFFFF", padding=6)
+        style.configure("Aura.Treeview", background="#0B0E15", fieldbackground="#0B0E15", foreground="#FFFFFF",
+                        rowheight=26, borderwidth=0, font=("Segoe UI", 10))
+        style.configure("Aura.Treeview.Heading", background="#1E2133", foreground="#A5B4FC", relief="flat",
+                        font=("Segoe UI", 9, "bold"))
+        style.map("Aura.Treeview", background=[("selected", "#6B32E8")], foreground=[("selected", "#FFFFFF")])
         style.map("TCombobox", fieldbackground=[("readonly", "#0B0E15")], foreground=[("readonly", "#FFFFFF")],
                   selectbackground=[("readonly", "#0B0E15")], selectforeground=[("readonly", "#FFFFFF")])
         self.root.option_add("*TCombobox*Listbox.background", "#0B0E15")
@@ -3528,6 +3606,7 @@ class AuraLauncher:
         self.pages = {
             "home": self._build_home(),
             "versions": self._build_versions(),
+            "mods": self._build_mods(),
             "settings": self._build_settings(),
         }
         self.status_label = tk.Label(self.root, text="Статус: Ожидание запуска", font=("Segoe UI", 9),
@@ -3543,10 +3622,10 @@ class AuraLauncher:
         head = tk.Frame(side, bg=SIDE_BG)
         head.pack(fill="x", padx=22, pady=(26, 34))
         tk.Label(head, image=self.logo, bg=SIDE_BG).pack(side="left")
-        tk.Label(head, text="Aura Launcher", font=("Segoe UI", 13, "bold"), fg=TEXT_COLOR, bg=SIDE_BG).pack(
+        tk.Label(head, text="Aura Client", font=("Segoe UI", 13, "bold"), fg=TEXT_COLOR, bg=SIDE_BG).pack(
             side="left", padx=(10, 0))
         self.nav_items = {}
-        for key, text in (("home", "Главная"), ("versions", "Версии"), ("settings", "Настройки"),
+        for key, text in (("home", "Главная"), ("versions", "Версии"), ("mods", "Скачать моды"), ("settings", "Настройки"),
                           ("profile", "Скин и друзья")):
             row = tk.Frame(side, bg=SIDE_BG, cursor="hand2")
             row.pack(fill="x", padx=(14, 14), pady=2)
@@ -3560,8 +3639,9 @@ class AuraLauncher:
                 widget.bind("<Enter>", lambda _e, k=key: self._nav_hover(k, True))
                 widget.bind("<Leave>", lambda _e, k=key: self._nav_hover(k, False))
             self.nav_items[key] = (row, bar, label)
-        tk.Label(side, text=f"Aura {APP_VERSION}  /  Minecraft {MC_VERSION}", font=("Segoe UI", 8),
-                 fg="#5E5780", bg=SIDE_BG).pack(side="bottom", pady=18)
+        self.side_info = tk.Label(side, text=f"Aura {APP_VERSION}  /  Minecraft {self.mc_ver}", font=("Segoe UI", 8),
+                                  fg="#5E5780", bg=SIDE_BG)
+        self.side_info.pack(side="bottom", pady=18)
 
     def _nav_hover(self, key, inside):
         if key == getattr(self, "current_page", None):
@@ -3576,6 +3656,8 @@ class AuraLauncher:
             self.open_profile()
         else:
             self.show_page(key)
+            if key == "mods" and not self.mod_loaded:
+                self._search_mods()
 
     def show_page(self, key):
         for name, page in self.pages.items():
@@ -3652,20 +3734,118 @@ class AuraLauncher:
         page = tk.Frame(self.root, bg=PAGE_BG, highlightthickness=1, highlightbackground="#2A2147")
         card = self._card(page)
         card.pack(fill="x", padx=22, pady=22)
-        self._caption(card, "УСТАНОВЛЕННАЯ ВЕРСИЯ").pack(anchor="w", padx=18, pady=(16, 6))
+        self._caption(card, "ВЕРСИЯ MINECRAFT").pack(anchor="w", padx=18, pady=(16, 6))
+        mc_box = ttk.Combobox(card, textvariable=self.mc_ver_var, values=MC_VERSIONS, state="readonly",
+                              font=("Segoe UI", 10))
+        mc_box.pack(fill="x", padx=18)
+        mc_box.bind("<<ComboboxSelected>>", self._change_mc_version)
+        self._caption(card, "УСТАНОВЛЕННАЯ ВЕРСИЯ").pack(anchor="w", padx=18, pady=(14, 6))
         self.version_combo = ttk.Combobox(card, textvariable=self.version_var, state="readonly",
                                           font=("Segoe UI", 10))
         self.version_combo.pack(fill="x", padx=18)
         buttons = tk.Frame(card, bg=CARD_BG)
         buttons.pack(fill="x", padx=18, pady=(14, 8))
-        self.install_btn = self._small_button(buttons, f"Установить Fabric {MC_VERSION}", self.install_fabric,
+        self.install_btn = self._small_button(buttons, f"Установить Fabric {self.mc_ver}", self.install_fabric,
                                               bg="#6B32E8")
         self.install_btn.pack(side="left")
         self._small_button(buttons, "Папка модов", self.open_mods_folder).pack(side="left", padx=(8, 0))
-        tk.Label(card, text="Fabric ставится вместе с Fabric API, а клиент Aura кладётся в папку модов автоматически.",
+        tk.Label(card, text="Fabric ставится вместе с Fabric API, а клиент Aura кладётся в папку модов автоматически. У каждой версии свои моды и настройки.",
                  font=("Segoe UI", 9), fg="#8F86B8", bg=CARD_BG, wraplength=560, justify="left").pack(
             anchor="w", padx=18, pady=(0, 16))
         return page
+
+    def _build_mods(self):
+        self.mod_loaded = False
+        self.mod_info = {}
+        page = tk.Frame(self.root, bg=PAGE_BG, highlightthickness=1, highlightbackground="#2A2147")
+        card = self._card(page)
+        card.pack(fill="x", padx=22, pady=22)
+        self._caption(card, "СКАЧАТЬ МОД С MODRINTH").pack(anchor="w", padx=18, pady=(16, 6))
+        bar = tk.Frame(card, bg=CARD_BG)
+        bar.pack(fill="x", padx=18)
+        self.mod_query = tk.StringVar()
+        entry = tk.Entry(bar, textvariable=self.mod_query, bg="#0B0E15", fg=TEXT_COLOR, insertbackground=TEXT_COLOR,
+                         relief="flat", font=("Segoe UI", 10))
+        entry.pack(side="left", fill="x", expand=True, ipady=6)
+        entry.bind("<Return>", lambda _e: self._search_mods())
+        self._small_button(bar, "Найти", self._search_mods, bg="#6B32E8").pack(side="left", padx=(8, 0))
+        tree = ttk.Treeview(card, columns=("name", "author", "downloads"), show="headings", height=8,
+                            style="Aura.Treeview", selectmode="browse")
+        for key, title, width in (("name", "Мод", 280), ("author", "Автор", 140), ("downloads", "Скачиваний", 110)):
+            tree.heading(key, text=title)
+            tree.column(key, width=width, anchor="w")
+        tree.pack(fill="x", padx=18, pady=(10, 0))
+        tree.bind("<<TreeviewSelect>>", self._show_mod_desc)
+        self.mod_tree = tree
+        self.mod_desc = tk.Label(card, text="Выбери мод в списке", font=("Segoe UI", 9), fg="#8F86B8", bg=CARD_BG,
+                                 wraplength=540, justify="left", anchor="w")
+        self.mod_desc.pack(fill="x", padx=18, pady=(8, 0))
+        buttons = tk.Frame(card, bg=CARD_BG)
+        buttons.pack(fill="x", padx=18, pady=(10, 16))
+        self._small_button(buttons, "Установить выбранный мод", self._install_selected_mod, bg="#6B32E8").pack(
+            side="left")
+        self._small_button(buttons, "Папка модов", self.open_mods_folder).pack(side="left", padx=(8, 0))
+        return page
+
+    def _search_mods(self):
+        query = self.mod_query.get().strip()
+        mc = self.mc_ver
+        self.mod_loaded = True
+        self.mod_desc.config(text="Ищу на Modrinth...")
+
+        def work():
+            params = {
+                "query": query,
+                "facets": json.dumps([[f"versions:{mc}"], ["categories:fabric"], ["project_type:mod"]]),
+                "limit": "30",
+                "index": "relevance" if query else "downloads",
+            }
+            url = "https://api.modrinth.com/v2/search?" + urllib.parse.urlencode(params)
+            try:
+                with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": USER_AGENT}),
+                                            timeout=20) as resp:
+                    hits = json.loads(resp.read().decode("utf-8")).get("hits", [])
+                error = None
+            except Exception as exc:
+                hits, error = [], exc
+            self.root.after(0, lambda: self._fill_mods(hits, error, mc))
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def _fill_mods(self, hits, error, mc):
+        self.mod_tree.delete(*self.mod_tree.get_children())
+        self.mod_info = {}
+        if error:
+            self.mod_loaded = False
+            self.mod_desc.config(text=f"Не удалось получить список: {error}")
+            return
+        for hit in hits:
+            slug = hit.get("slug") or hit.get("project_id")
+            self.mod_info[slug] = hit.get("description", "")
+            downloads = f"{int(hit.get('downloads', 0)):,}".replace(",", " ")
+            self.mod_tree.insert("", "end", iid=slug, values=(hit.get("title", slug), hit.get("author", ""), downloads))
+        self.mod_desc.config(text=f"Найдено модов для Fabric {mc}: {len(hits)}" if hits else
+                             f"Для Fabric {mc} ничего не найдено")
+
+    def _show_mod_desc(self, _event=None):
+        selected = self.mod_tree.selection()
+        if selected:
+            self.mod_desc.config(text=self.mod_info.get(selected[0], ""))
+
+    def _install_selected_mod(self):
+        selected = self.mod_tree.selection()
+        if not selected:
+            self._set_status("Выбери мод в списке", "#F87171")
+            return
+        slug = selected[0]
+
+        def task():
+            mods_dir = os.path.join(self.game_dir, "mods")
+            os.makedirs(mods_dir, exist_ok=True)
+            name = self._download_mod(slug, mods_dir)
+            return f"Мод установлен: {name}"
+
+        self._start_task(f"Скачиваю {slug}...", task)
 
     def _build_settings(self):
         page = tk.Frame(self.root, bg=PAGE_BG, highlightthickness=1, highlightbackground="#2A2147")
@@ -3715,10 +3895,10 @@ class AuraLauncher:
         width, height = size
         draw_mountain(canvas, width, height)
         cx = SIDEBAR_W + (width - SIDEBAR_W) // 2
-        canvas.create_text(cx, int(height * 0.135), text="Aura Launcher", fill="#FFFFFF",
+        canvas.create_text(cx, int(height * 0.135), text="Aura Client", fill="#FFFFFF",
                            font=("Segoe UI", max(24, min(44, int(height * 0.06))), "bold"))
         canvas.create_text(cx, int(height * 0.135) + max(30, int(height * 0.05)),
-                           text=" ".join(f"CLIENT AURA | MINECRAFT {MC_VERSION}"), fill="#B79CFF",
+                           text=" ".join(f"CLIENT AURA | MINECRAFT {self.mc_ver}"), fill="#B79CFF",
                            font=("Segoe UI", 8))
         if getattr(self, "current_page", None):
             self._place_page(self.pages[self.current_page])
@@ -3746,6 +3926,14 @@ class AuraLauncher:
         acc_type = self.account_type_var.get()
         nick = self.nick_entry.get().strip() or "Player"
         version = self.version_var.get()
+        if version and "fabric" in version.lower() and not self._is_fabric_for(version):
+            version = ""
+        if not version:
+            fabric = [v for v in self._installed_versions() if self._is_fabric_for(v)]
+            if fabric:
+                version = fabric[-1]
+            else:
+                self._ask_boost()
         ram = self.ram_var.get()
         profile = self._find_profile(acc_type, nick)
 
@@ -3760,7 +3948,7 @@ class AuraLauncher:
             if not version:
                 version = self._install_fabric_files()
             warnings = []
-            if "fabric" in version.lower() and MC_VERSION in version:
+            if "fabric" in version.lower():
                 if self._loader_too_old(version):
                     version = self._install_fabric_files()
                 warnings = self._install_mods()
@@ -3786,8 +3974,8 @@ class AuraLauncher:
                 "uuid": profile["uuid"] if acc_type == "Ely.by" else offline_uuid(nick),
                 "token": profile["token"] if acc_type == "Ely.by" else "0",
                 "jvmArguments": jvm_args,
-                "gameDirectory": self.mc_dir,
-                "launcherName": "AuraLauncher",
+                "gameDirectory": self.game_dir,
+                "launcherName": "AuraClient",
             }
             java = self._find_java(version)
             if java:
@@ -3796,7 +3984,7 @@ class AuraLauncher:
             command = minecraft_launcher_lib.command.get_minecraft_command(version, self.mc_dir, options)
             with open(LOG_FILE, "w", encoding="utf-8") as log:
                 process = subprocess.Popen(
-                    command, cwd=self.mc_dir, stdout=log, stderr=subprocess.STDOUT,
+                    command, cwd=self.game_dir, stdout=log, stderr=subprocess.STDOUT,
                     creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
                 )
             self.root.after(0, self.root.iconify)  # прячем лаунчер, пока идёт игра

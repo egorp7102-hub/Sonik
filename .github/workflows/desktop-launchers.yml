@@ -1,4 +1,4 @@
-name: Aura Launcher for macOS and Linux
+name: Aura Client for macOS and Linux
 
 # Собирает лаунчер для macOS (Apple Silicon и Intel) и Linux.
 # Мод берёт из артефакта AuraMod обычной сборки (той, что делает AuraLauncher.exe для Windows).
@@ -22,11 +22,11 @@ jobs:
       matrix:
         include:
           - os: macos-latest
-            name: AuraLauncher-macOS-AppleSilicon
+            name: AuraClient-macOS-AppleSilicon
           - os: macos-15-intel
-            name: AuraLauncher-macOS-Intel
+            name: AuraClient-macOS-Intel
           - os: ubuntu-latest
-            name: AuraLauncher-Linux
+            name: AuraClient-Linux
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -48,7 +48,7 @@ jobs:
           mkdir -p mod
           for i in $(seq 1 90); do
             ids=$(gh run list --commit "$GITHUB_SHA" --json databaseId,status,conclusion,workflowName --limit 20 \
-              --jq '.[] | select(.workflowName != "Aura Launcher for macOS and Linux") | select(.conclusion=="success") | .databaseId')
+              --jq '.[] | select(.workflowName != "Aura Client for macOS and Linux") | select(.conclusion=="success") | .databaseId')
             for id in $ids; do
               if gh run download "$id" -n AuraMod -D mod 2>/dev/null; then echo "AuraMod from run $id"; break 2; fi
             done
@@ -65,13 +65,13 @@ jobs:
           python -m pip install --upgrade pip pyinstaller minecraft-launcher-lib
           cd launcher
           if [ "$RUNNER_OS" = "macOS" ]; then
-            pyinstaller --noconfirm --windowed --name AuraLauncher \
+            pyinstaller --noconfirm --windowed --name AuraClient \
               --add-data "aura-client-1.2.0.jar:." AuraLauncher.pyw
-            ditto -c -k --keepParent dist/AuraLauncher.app "../${{ matrix.name }}.zip"
+            ditto -c -k --keepParent dist/AuraClient.app "../${{ matrix.name }}.zip"
           else
-            pyinstaller --noconfirm --onefile --name AuraLauncher \
+            pyinstaller --noconfirm --onefile --name AuraClient \
               --add-data "aura-client-1.2.0.jar:." AuraLauncher.pyw
-            tar -czf "../${{ matrix.name }}.tar.gz" -C dist AuraLauncher
+            tar -czf "../${{ matrix.name }}.tar.gz" -C dist AuraClient
           fi
 
       - uses: actions/upload-artifact@v4
