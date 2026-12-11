@@ -19,6 +19,20 @@ import urllib.request
 import webbrowser
 import uuid
 import zipfile
+import ssl
+
+
+def _use_certifi():
+    """На части Windows системных сертификатов не хватает (CERTIFICATE_VERIFY_FAILED), берём набор из certifi."""
+    try:
+        import certifi
+        context = ssl.create_default_context(cafile=certifi.where())
+        urllib.request.install_opener(urllib.request.build_opener(urllib.request.HTTPSHandler(context=context)))
+    except Exception as exc:
+        print("certifi недоступен, используются системные сертификаты:", exc)
+
+
+_use_certifi()
 
 
 try:
