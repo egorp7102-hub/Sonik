@@ -1,0 +1,166 @@
+package dev.aura;
+
+import com.google.gson.Gson;
+import net.fabricmc.loader.api.FabricLoader;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+public class Config {
+    public boolean fps = true;
+    public boolean coords = true;
+    public boolean ping = true;
+    public boolean keys = true;
+    public boolean armor = true;
+    public int crosshair = 0;   // 0 обычный, 1 точка, 2 крест, 3 квадрат
+    public int hat = 0;        // 0 нет, 1 цилиндр, 2 корона, 3 колпак мага, 4 кошачьи уши, 5 рога
+    public int wings = 0;      // 0 нет, 1 ангел, 2 демон, 3 аура
+    public boolean marker = true;      // рамка вокруг игрока, которого ударил
+    public boolean targetHud = true;
+    public boolean items = true;       // счётчик тотемов, яблок, стрел
+    public boolean effects = true;
+    public boolean saturation = true;
+    public boolean foodPreview = true;
+    public int markerColor = 0;
+    public int hitParticles = 0;       // 0 нет, 1 сердца, 2 искры, 3 криты
+    public int screenTone = 0;        // 0 обычный, 1 тёплый, 2 холодный, 3 фиолетовый, 4 закат
+    public int toneStrength = 1;
+    public boolean vignette = false;
+    public int weather = 0;           // 0 как на сервере, 1 ясно, 2 дождь, 3 гроза
+    public boolean jumpRing = false;
+    public int cape = 0;
+    public java.util.Map<String, Pos> hud = new java.util.HashMap<>();
+
+    /** Место элемента HUD: доли экрана и размер в процентах. */
+    public static class Pos {
+        public float x;
+        public float y;
+        public int scale = 100;
+
+        public Pos() {
+        }
+
+        public Pos(float x, float y) {
+            this.x = x;
+            this.y = y;
+        }
+    }
+
+    public HandPos rightHand = new HandPos();
+    public HandPos leftHand = new HandPos();
+
+    /** Сдвиг и размер предмета в руке. Сдвиг в сотых долях блока, размер в процентах. */
+    public static class HandPos {
+        public int x;       // вправо (+) / влево (-)
+        public int y;       // вверх (+) / вниз (-)
+        public int z;       // дальше (+) / ближе (-)
+        public int scale = 100;
+    }
+
+    public boolean fullBright = false;
+    public boolean lightLevel = false;
+    public boolean fireflies = false;
+    public boolean caveDust = false;
+    public boolean fallingLeaves = false;
+    public boolean waterSplashes = false;
+    public boolean rarityBeam = false;
+    public boolean crystalEffects = false;
+    public boolean chunkBorders = false;
+    public int targetFx = 1;          // 0 нет, 1 спираль, 2 квадратик
+    public boolean killSoul = true;
+    public int killFx = 0;            // 0 тело, 1 чёрная дыра, 2 шарик, 3 заморозка, 4 вспышка частиц
+    public boolean itemPhysics = true;
+    public int crosshairColor = 0;
+    public int[] crosshairRows = defaultCrosshair();
+    public int back = 0;              // 0 нет, 1 рюкзак, 2 меч, 3 ракетный ранец
+    public int tail = 0;              // 0 нет, 1 дьявольский, 2 лисий
+    public boolean pet = false;
+    public int hitboxes = 0;          // 0 нет, 1 игроки, 2 мобы, 3 все
+    public int hitboxColor = 1;
+    public int imgSaturation = 3;
+    public int imgContrast = 1;
+    public int imgBrightness = 1;
+    public int fogMode = 0;
+    public int fogRed = 183;
+    public int fogGreen = 140;
+    public int fogBlue = 255;
+    public int fogStrength = 50;
+    public int skyEffect = 0;
+    public int totemMode = 0;
+    public boolean hitstop = false;
+    public boolean hurtEdge = false;
+    public boolean lowFire = false;
+    public boolean lowShield = false;
+    public boolean outline = false;
+    public boolean trajectory = false;
+    public boolean pickupFlash = false;
+    public boolean friends = true;
+    public boolean autoFps = true;    // сам отключать тяжёлые эффекты при низком FPS
+    public int autoFpsLimit = 2;      // порог: 0 это 30, 1 это 45, 2 это 60, 3 это 90 FPS
+    public int swingAnim = 0;         // анимация меча: 0 обычная, 1 слэш, 2 рубящий, 3 тычок, 4 вращение, 5 как в старых версиях
+    public int swingPower = 1;        // сила анимации: 0 слабая, 1 обычная, 2 сильная
+    public int hitAnim = 1;           // 0 нет, 1 кольцо, 2 осколки, 3 разрез, 4 звезда, 5 спираль, 6 сердечки, 7 молния
+    public int petType = 0;           // 0 нет, см. Pets.NAMES
+    public boolean snowCloud = false; // новогоднее облако со снегом над головой
+    public boolean targetCard = true; // карточка с именем и сердцами того, кого бьёшь
+    public boolean topBar = true;     // верхняя плашка: название, пинг, FPS, время
+    public boolean durability = true; // прочность предмета и брони у прицела
+    public boolean keySounds = false; // звуки нажатия клавиш и мыши
+    public int keySoundVolume = 3;    // 1..5
+    public boolean shulkerTip = true; // содержимое шалкера в подсказке
+    public int menuQuery = 0;
+    public int targetSpeed = 3;       // 1..10, скорость вращения формы на цели
+    public boolean targetFlash = true; // вспышка формы при ударе
+    public boolean marks = true;
+    public java.util.List<Mark> markList = new java.util.ArrayList<>();
+    public boolean customTitle = true; // главное меню Aura вместо ванильного
+    public boolean potionsHud = true;  // список эффектов слева
+    public boolean hotkeysHud = false; // список клавиш Aura слева
+    public boolean noFireOverlay = false;
+    public int petSize = 100;
+    public int menuTheme = 0;         // см. AuraScreen.THEMES
+    public boolean nameHealth = true; // здоровье у ника игроков рядом
+    public boolean nearby = true;     // список игроков рядом
+    public int nearbyRange = 70;
+
+    public static class Mark {
+        public String name = "Метка";
+        public double x;
+        public double y;
+        public double z;
+    }
+    public boolean skin = true;
+    public int cosmetic = 0;    // 0 нет, 1 нимб, 2 аура, 3 след
+
+    public static int[] defaultCrosshair() {
+        int[] rows = new int[15];
+        for (int i = 3; i <= 11; i++) {
+            if (i >= 6 && i <= 8) continue;
+            rows[7] |= 1 << i;
+            rows[i] |= 1 << 7;
+        }
+        return rows;
+    }
+
+    private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("aura.json");
+
+    public static Config load() {
+        try {
+            Config config = new Gson().fromJson(Files.readString(FILE), Config.class);
+            if (config == null) return new Config();
+            if (config.crosshairRows == null || config.crosshairRows.length != 15) config.crosshairRows = defaultCrosshair();
+            return config;
+        } catch (IOException | RuntimeException e) {
+            return new Config();
+        }
+    }
+
+    public void save() {
+        try {
+            Files.writeString(FILE, new Gson().toJson(this));
+        } catch (IOException e) {
+            System.err.println("Aura: не удалось сохранить настройки: " + e);
+        }
+    }
+}

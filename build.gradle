@@ -1,13 +1,43 @@
 plugins { id 'fabric-loom' version '1.14-SNAPSHOT' }
 
-version = '1.2.0'
+// Версия игры выбирается так: gradle build -Pmc=1.21.4 (по умолчанию 1.21.11).
+// Для 1.21.11 исходники лежат в src/main/java, для остальных версий в versions/<версия>/java.
+def mc = (project.findProperty('mc') ?: '1.21.11').toString()
+def targets = [
+    '1.21.11': [yarn: '1.21.11+build.4', api: '0.141.0+1.21.11', mixins: 'aura.mixins.json'],
+    '1.21.6' : [yarn: '1.21.6+build.1',  api: '0.128.2+1.21.6',  mixins: 'aura.1.21.6.mixins.json'],
+    '1.21.4' : [yarn: '1.21.4+build.8',  api: '0.119.4+1.21.4',  mixins: 'aura.1.21.4.mixins.json'],
+    '1.21.1' : [yarn: '1.21.1+build.3',  api: '0.116.7+1.21.1',  mixins: 'aura.1.21.1.mixins.json'],
+]
+def t = targets[mc]
+if (t == null) throw new GradleException("Неизвестная версия игры: ${mc}. Доступны: ${targets.keySet()}")
+
+// aura-client-1.2.0.jar это 1.21.11, aura-client-1.2.0+1.21.4.jar это 1.21.4 (так их различает лаунчер)
+version = mc == '1.21.11' ? '1.2.0' : "1.2.0+${mc}"
 base { archivesName = 'aura-client' }
 
+if (mc != '1.21.11' && !file("versions/${mc}/java").isDirectory()) {
+    throw new GradleException("Для ${mc} ещё нет исходников (versions/${mc}/java)")
+}
+if (mc != '1.21.11') {
+    sourceSets.main.java.srcDirs = ["versions/${mc}/java"]
+    sourceSets.main.resources.srcDirs += ["versions/${mc}/resources"]
+}
+
 dependencies {
-    minecraft 'com.mojang:minecraft:1.21.11'
-    mappings 'net.fabricmc:yarn:1.21.11+build.4:v2'
+    minecraft "com.mojang:minecraft:${mc}"
+    mappings "net.fabricmc:yarn:${t.yarn}:v2"
     modImplementation 'net.fabricmc:fabric-loader:0.18.1'
-    modImplementation 'net.fabricmc.fabric-api:fabric-api:0.141.0+1.21.11'
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${t.api}"
+}
+
+processResources {
+    inputs.property 'mc', mc
+    if (mc != '1.21.11') {
+        exclude 'aura_packs/**'      // паки сделаны под 1.21.11
+        exclude 'aura.mixins.json'
+    }
+    filesMatching('fabric.mod.json') { expand mc: mc, mixins: t.mixins }
 }
 
 tasks.withType(JavaCompile).configureEach { options.release = 21; options.encoding = 'UTF-8' }

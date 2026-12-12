@@ -7,6 +7,6 @@
   "description": "HUD, прицел, зум, фрилук, косметика и буст FPS",
   "environment": "client",
   "entrypoints": { "client": ["dev.aura.AuraClient"] },
-  "mixins": ["aura.mixins.json"],
-  "depends": { "fabricloader": ">=0.18.1", "minecraft": "1.21.11", "fabric-api": "*", "java": ">=21" }
+  "mixins": ["${mixins}"],
+  "depends": { "fabricloader": ">=0.18.1", "minecraft": "${mc}", "fabric-api": "*", "java": ">=21" }
 }

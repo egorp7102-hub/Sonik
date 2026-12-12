@@ -1,0 +1,301 @@
+package dev.aura;
+
+import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.widget.ButtonWidget;
+import net.minecraft.client.gui.widget.TextFieldWidget;
+import net.minecraft.client.option.CloudRenderMode;
+import net.minecraft.sound.SoundCategory;
+import net.minecraft.text.Text;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.function.IntConsumer;
+import java.util.function.IntSupplier;
+import java.util.function.Supplier;
+
+/** Меню по правому Shift для 1.21.4: вкладки сверху, карточки модулей, поиск. */
+public class AuraScreen extends Screen {
+    private static final String[] TABS = {"Экран", "HUD", "Прочее"};
+    private static final String[] CROSSHAIRS = {"обычный", "точка", "крест", "квадрат", "свой"};
+    private static final String[] TONES = {"обычный", "тёплый", "холодный", "фиолетовый", "закат", "нуар", "dreamcore", "film"};
+    private static final String[] STRENGTH = {"слабо", "средне", "сильно"};
+    private static final String[] VOLUME = {"0%", "25%", "50%", "75%", "100%"};
+    private static final String[] PARTICLE_LEVELS = {"все", "меньше", "минимум"};
+    public static final String[] THEMES = {"Аура", "Ember", "Rose", "Midnight", "Emerald"};
+    private static final int[][] THEME_COLORS = {
+            {0xF2101020, 0xFF1A1830, 0xFF25224A, 0xFF7A5CFF},
+            {0xF2181008, 0xFF2A1A10, 0xFF3C2616, 0xFFFF8A3C},
+            {0xF2180E16, 0xFF2A1624, 0xFF3C2034, 0xFFFF5C9A},
+            {0xF2080C18, 0xFF101A30, 0xFF182848, 0xFF4C8CFF},
+            {0xF2081410, 0xFF102A20, 0xFF163C2E, 0xFF2EE08A},
+    };
+
+    private static int PANEL = 0xF2101020;
+    private static int CARD = 0xFF1A1830;
+    private static int CARD_HOVER = 0xFF25224A;
+    private static int ACCENT = 0xFF7A5CFF;
+    private static final int TEXT = 0xFFEDEBFF;
+    private static final int MUTED = 0xFF9A96BE;
+    private static final int CARD_H = 38;
+    private static final int GAP = 6;
+
+    private static int tab;
+    private static String query = "";
+
+    private static final class Mod {
+        final String name;
+        final String desc;
+        final Supplier<Boolean> on;
+        final Supplier<String> value;
+        final Runnable action;
+
+        Mod(String name, String desc, Supplier<Boolean> on, Supplier<String> value, Runnable action) {
+            this.name = name;
+            this.desc = desc;
+            this.on = on;
+            this.value = value;
+            this.action = action;
+        }
+    }
+
+    private final List<Mod> shown = new ArrayList<>();
+    private final List<ButtonWidget> cardButtons = new ArrayList<>();
+    private TextFieldWidget search;
+    private int scroll;
+    private int left;
+    private int top;
+    private int panelW;
+    private int panelH;
+    private int cardW;
+    private int visibleRows;
+
+    public AuraScreen() {
+        super(Text.literal("Aura Client"));
+    }
+
+    public static void applyTheme() {
+        int[] t = THEME_COLORS[Math.floorMod(AuraClient.config.menuTheme, THEME_COLORS.length)];
+        PANEL = t[0];
+        CARD = t[1];
+        CARD_HOVER = t[2];
+        ACCENT = t[3];
+    }
+
+    @Override
+    protected void init() {
+        applyTheme();
+        panelW = Math.min(width - 16, 430);
+        panelH = Math.min(height - 16, 270);
+        left = (width - panelW) / 2;
+        top = (height - panelH) / 2;
+        cardW = (panelW - 24 - GAP * 2) / 3;
+        visibleRows = Math.max(1, (panelH - 92) / (CARD_H + GAP));
+
+        int tabX = left + 40;
+        for (int i = 0; i < TABS.length; i++) {
+            int index = i;
+            int w = textRenderer.getWidth(TABS[i]) + 14;
+            ButtonWidget button = ButtonWidget.builder(Text.empty(), pressed -> {
+                tab = index;
+                scroll = 0;
+                rebuildCards();
+            }).dimensions(tabX, top + 8, w, 18).build();
+            button.setAlpha(0f);
+            addDrawableChild(button);
+            tabX += w + 4;
+        }
+        search = new TextFieldWidget(textRenderer, left + panelW - 112, top + 8, 104, 18, Text.literal("Поиск"));
+        search.setPlaceholder(Text.literal("Поиск..."));
+        search.setText(query);
+        search.setChangedListener(text -> {
+            query = text;
+            scroll = 0;
+            rebuildCards();
+        });
+        addDrawableChild(search);
+        rebuildCards();
+    }
+
+    private void rebuildCards() {
+        for (ButtonWidget button : cardButtons) remove(button);
+        cardButtons.clear();
+        shown.clear();
+        String q = query.toLowerCase(Locale.ROOT).trim();
+        if (q.isEmpty()) {
+            fill(shown);
+        } else {
+            int saved = tab;
+            for (int t = 0; t < TABS.length; t++) {
+                tab = t;
+                List<Mod> part = new ArrayList<>();
+                fill(part);
+                for (Mod mod : part) {
+                    if (mod.name.toLowerCase(Locale.ROOT).contains(q) || mod.desc.toLowerCase(Locale.ROOT).contains(q)) shown.add(mod);
+                }
+            }
+            tab = saved;
+        }
+        int rows = (shown.size() + 2) / 3;
+        scroll = Math.max(0, Math.min(scroll, Math.max(0, rows - visibleRows)));
+        for (int i = 0; i < shown.size(); i++) {
+            int row = i / 3 - scroll;
+            if (row < 0 || row >= visibleRows) continue;
+            Mod mod = shown.get(i);
+            int x = left + 12 + (i % 3) * (cardW + GAP);
+            int y = top + 38 + row * (CARD_H + GAP);
+            ButtonWidget button = ButtonWidget.builder(Text.empty(), pressed -> {
+                mod.action.run();
+                AuraClient.config.save();
+            }).dimensions(x, y, cardW, CARD_H).build();
+            button.setAlpha(0f);
+            cardButtons.add(button);
+            addDrawableChild(button);
+        }
+    }
+
+    private void fill(List<Mod> out) {
+        Config c = AuraClient.config;
+        switch (tab) {
+            case 0 -> {
+                list(out, "Цвет экрана", "Цветовой фильтр поверх картинки", TONES, () -> c.screenTone, v -> c.screenTone = v);
+                list(out, "Сила цвета", "Насколько сильный фильтр", STRENGTH, () -> c.toneStrength, v -> c.toneStrength = v);
+                toggle(out, "Тёмные края", "Виньетка по краям", () -> c.vignette, () -> c.vignette = !c.vignette);
+                toggle(out, "Уровень освещения", "Показывает свет блоков и неба", () -> c.lightLevel, () -> c.lightLevel = !c.lightLevel);
+                list(out, "Прицел", "Стиль прицела", CROSSHAIRS, () -> c.crosshair, v -> c.crosshair = v);
+            }
+            case 1 -> {
+                toggle(out, "FPS", "Счётчик кадров", () -> c.fps, () -> c.fps = !c.fps);
+                toggle(out, "Координаты", "XYZ игрока", () -> c.coords, () -> c.coords = !c.coords);
+                toggle(out, "Пинг", "Задержка до сервера", () -> c.ping, () -> c.ping = !c.ping);
+                toggle(out, "Клавиатура и мышь", "Кнопки светятся при нажатии", () -> c.keys, () -> c.keys = !c.keys);
+                toggle(out, "Броня", "Броня и её прочность", () -> c.armor, () -> c.armor = !c.armor);
+                toggle(out, "Тотемы, яблоки, стрелы", "Счётчик нужных предметов", () -> c.items, () -> c.items = !c.items);
+                toggle(out, "Таймеры эффектов", "Сколько осталось у зелий", () -> c.effects, () -> c.effects = !c.effects);
+                toggle(out, "Полоска насыщения", "Насыщение под едой", () -> c.saturation, () -> c.saturation = !c.saturation);
+                toggle(out, "Что даст еда", "Подсказка по еде в руке", () -> c.foodPreview, () -> c.foodPreview = !c.foodPreview);
+                list(out, "Тема меню", "Аура, Ember, Rose, Midnight, Emerald", THEMES, () -> c.menuTheme, v -> {
+                    c.menuTheme = v;
+                    applyTheme();
+                });
+            }
+            default -> {
+                volume(out, "Общая громкость", SoundCategory.MASTER);
+                volume(out, "Музыка", SoundCategory.MUSIC);
+                volume(out, "Блоки", SoundCategory.BLOCKS);
+                volume(out, "Враждебные существа", SoundCategory.HOSTILE);
+                volume(out, "Игроки", SoundCategory.PLAYERS);
+                list(out, "Частицы игры", "Все, меньше или минимум: поднимает FPS", PARTICLE_LEVELS,
+                        () -> client.options.getParticles().getValue().ordinal(),
+                        v -> {
+                            var option = client.options.getParticles();
+                            var levels = option.getValue().getDeclaringClass().getEnumConstants();
+                            option.setValue(levels[Math.floorMod(v, levels.length)]);
+                        });
+                open(out, "Буст FPS", "Дальность прорисовки, облака, тени", this::boost);
+                open(out, "Сбросить всё", "Вернуть все настройки по умолчанию", () -> {
+                    AuraClient.config = new Config();
+                    AuraClient.config.save();
+                    applyTheme();
+                    rebuildCards();
+                });
+            }
+        }
+    }
+
+    private void volume(List<Mod> out, String name, SoundCategory category) {
+        list(out, name, "Громкость: 0, 25, 50, 75 или 100%", VOLUME,
+                () -> (int) Math.round(client.options.getSoundVolume(category) * 4),
+                v -> client.options.getSoundVolumeOption(category).setValue(v / 4.0));
+    }
+
+    private static void toggle(List<Mod> out, String name, String desc, Supplier<Boolean> value, Runnable action) {
+        out.add(new Mod(name, desc, value, null, action));
+    }
+
+    private static void list(List<Mod> out, String name, String desc, String[] options, IntSupplier get, IntConsumer set) {
+        out.add(new Mod(name, desc, null, () -> options[Math.floorMod(get.getAsInt(), options.length)],
+                () -> set.accept((Math.floorMod(get.getAsInt(), options.length) + 1) % options.length)));
+    }
+
+    private static void open(List<Mod> out, String name, String desc, Runnable action) {
+        out.add(new Mod(name, desc, null, null, action));
+    }
+
+    private void boost() {
+        client.options.getViewDistance().setValue(6);
+        client.options.getSimulationDistance().setValue(5);
+        client.options.getCloudRenderMode().setValue(CloudRenderMode.OFF);
+        client.options.getEntityShadows().setValue(false);
+        client.options.write();
+    }
+
+    /** Панель и карточки рисуются вместо фона, а кнопки и поиск Minecraft рисует уже поверх них. */
+    @Override
+    public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
+        super.renderBackground(context, mouseX, mouseY, delta);
+        Hud.pill(context, left, top, panelW, panelH, PANEL);
+        context.fill(left + 8, top + 30, left + panelW - 8, top + 31, 0xFF2A2650);
+        Hud.pill(context, left + 8, top + 7, 24, 20, ACCENT);
+        context.drawCenteredTextWithShadow(textRenderer, "A", left + 20, top + 13, 0xFFFFFFFF);
+
+        int tabX = left + 40;
+        for (int i = 0; i < TABS.length; i++) {
+            int w = textRenderer.getWidth(TABS[i]) + 14;
+            boolean active = query.isEmpty() && tab == i;
+            boolean hover = mouseX >= tabX && mouseX < tabX + w && mouseY >= top + 8 && mouseY < top + 26;
+            if (active) Hud.pill(context, tabX, top + 8, w, 18, ACCENT);
+            else if (hover) Hud.pill(context, tabX, top + 8, w, 18, CARD_HOVER);
+            context.drawTextWithShadow(textRenderer, TABS[i], tabX + 7, top + 13, active ? 0xFFFFFFFF : MUTED);
+            tabX += w + 4;
+        }
+
+        for (int i = 0; i < shown.size(); i++) {
+            int row = i / 3 - scroll;
+            if (row < 0 || row >= visibleRows) continue;
+            Mod mod = shown.get(i);
+            int x = left + 12 + (i % 3) * (cardW + GAP);
+            int y = top + 38 + row * (CARD_H + GAP);
+            boolean hover = mouseX >= x && mouseX < x + cardW && mouseY >= y && mouseY < y + CARD_H;
+            boolean on = mod.on != null && mod.on.get();
+            Hud.pill(context, x, y, cardW, CARD_H, hover ? CARD_HOVER : CARD);
+            if (on) context.fill(x + 1, y + 6, x + 3, y + CARD_H - 6, ACCENT);
+            context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(mod.name, cardW - 46), x + 8, y + 6, TEXT);
+            context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(mod.desc, cardW - 14), x + 8, y + 18, MUTED);
+            if (mod.on != null) {
+                int sx = x + cardW - 26;
+                Hud.pill(context, sx, y + 5, 20, 10, on ? ACCENT : 0xFF3A3658);
+                int knob = on ? sx + 11 : sx + 1;
+                context.fill(knob, y + 6, knob + 8, y + 14, 0xFFFFFFFF);
+            } else if (mod.value != null) {
+                context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(mod.value.get(), cardW - 70), x + 8, y + 28, ACCENT);
+                context.drawTextWithShadow(textRenderer, "›", x + cardW - 12, y + 6, MUTED);
+            } else {
+                context.drawTextWithShadow(textRenderer, "›", x + cardW - 12, y + 6, ACCENT);
+            }
+        }
+        if (shown.isEmpty()) {
+            context.drawCenteredTextWithShadow(textRenderer, "Ничего не найдено", width / 2, top + 80, MUTED);
+        }
+        context.drawCenteredTextWithShadow(textRenderer, "Aura Client 1.21.4: HUD, прицел, цвет экрана, зум (C), фрилук (Alt)",
+                width / 2, top + panelH - 14, MUTED);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
+        int rows = (shown.size() + 2) / 3;
+        int max = Math.max(0, rows - visibleRows);
+        int next = Math.max(0, Math.min(max, scroll - (int) Math.signum(verticalAmount)));
+        if (next != scroll) {
+            scroll = next;
+            rebuildCards();
+        }
+        return true;
+    }
+
+    @Override
+    public boolean shouldPause() {
+        return false;
+    }
+}

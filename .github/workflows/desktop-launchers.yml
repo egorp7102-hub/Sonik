@@ -55,22 +55,21 @@ jobs:
             echo "waiting for the mod build ($i)..."; sleep 20
           done
           ls -R mod || true
-          jar=$(find mod -name "*.jar" ! -name "*-sources*" ! -name "*-dev*" | head -1)
-          if [ -z "$jar" ]; then echo "AuraMod jar not found"; exit 1; fi
-          cp "$jar" launcher/aura-client-1.2.0.jar
+          cp $(find mod -name "aura-client-*.jar" ! -name "*-sources*" ! -name "*-dev*") launcher/ 
+          ls launcher/*.jar || { echo "AuraMod jars not found"; exit 1; }
 
       - name: Build launcher
         shell: bash
         run: |
-          python -m pip install --upgrade pip pyinstaller minecraft-launcher-lib
+          python -m pip install --upgrade pip pyinstaller minecraft-launcher-lib certifi
           cd launcher
+          args=()
+          for f in aura-client-*.jar; do args+=(--add-data "$f:."); done
           if [ "$RUNNER_OS" = "macOS" ]; then
-            pyinstaller --noconfirm --windowed --name AuraClient \
-              --add-data "aura-client-1.2.0.jar:." AuraLauncher.pyw
+            pyinstaller --noconfirm --windowed --name AuraClient "${args[@]}" AuraLauncher.pyw
             ditto -c -k --keepParent dist/AuraClient.app "../${{ matrix.name }}.zip"
           else
-            pyinstaller --noconfirm --onefile --name AuraClient \
-              --add-data "aura-client-1.2.0.jar:." AuraLauncher.pyw
+            pyinstaller --noconfirm --onefile --name AuraClient "${args[@]}" AuraLauncher.pyw
             tar -czf "../${{ matrix.name }}.tar.gz" -C dist AuraClient
           fi
 

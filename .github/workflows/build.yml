@@ -1,11 +1,15 @@
 name: build
 on: [push, workflow_dispatch]
 jobs:
-  build:
-    runs-on: windows-latest
-    defaults:
-      run:
-        shell: bash
+  mod:
+    # Каждая версия игры собирается отдельно: если одна упадёт, остальные и лаунчер всё равно соберутся.
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        # 1.21.6 и 1.21.1 добавим в список, когда для них появятся исходники в versions/
+        mc: ['1.21.11', '1.21.4']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -15,17 +19,44 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.2.1'
-      - run: gradle build
+      - run: gradle build -Pmc=${{ matrix.mc }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jar-${{ matrix.mc }}
+          path: |
+            build/libs/aura-client-*.jar
+            !build/libs/*-sources.jar
+            !build/libs/*-dev.jar
+
+  launcher:
+    needs: mod
+    if: ${{ !cancelled() }}
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: jar-*
+          merge-multiple: true
+          path: launcher/jars
       - uses: actions/upload-artifact@v4
         with:
           name: AuraMod
-          path: build/libs/aura-client-1.2.0.jar
+          path: launcher/jars/*.jar
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
-      - run: python -m pip install pyinstaller minecraft-launcher-lib
-      - run: python -m PyInstaller --onefile --noconsole --icon=aura.ico --collect-data minecraft_launcher_lib --add-data "../build/libs/aura-client-1.2.0.jar:." --name AuraClient AuraLauncher.pyw
+      - run: python -m pip install pyinstaller minecraft-launcher-lib certifi
+      - name: Build AuraClient.exe with every built mod jar inside
         working-directory: launcher
+        run: |
+          ls -la jars
+          args=()
+          for f in jars/*.jar; do args+=(--add-data "$f:."); done
+          python -m PyInstaller --onefile --noconsole --icon=aura.ico --collect-data minecraft_launcher_lib "${args[@]}" --name AuraClient AuraLauncher.pyw
       - uses: actions/upload-artifact@v4
         with:
           name: AuraClient
