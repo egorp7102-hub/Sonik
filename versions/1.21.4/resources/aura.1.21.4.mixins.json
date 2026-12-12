@@ -6,7 +6,8 @@
     "GameRendererMixin",
     "InGameHudMixin",
     "CameraMixin",
-    "EntityMixin"
+    "EntityMixin",
+    "ItemPhysicsMixin"
   ],
   "injectors": {
     "defaultRequire": 0

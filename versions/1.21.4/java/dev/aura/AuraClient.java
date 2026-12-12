@@ -37,6 +37,7 @@ public class AuraClient implements ClientModInitializer {
         });
         ClientTickEvents.END_CLIENT_TICK.register(this::tick);
         ClientTickEvents.END_CLIENT_TICK.register(AutoFps::tick);
+        ClientTickEvents.END_CLIENT_TICK.register(Extras::tick);
     }
 
     private static KeyBinding register(String name, int key) {
