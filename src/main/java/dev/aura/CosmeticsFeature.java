@@ -19,8 +19,6 @@ import net.minecraft.util.math.RotationAxis;
 public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, PlayerEntityModel> {
     private static final Identifier WHITE = Identifier.of("aura", "textures/white.png");
 
-    static final String[] DANCE_NAMES = {"нет", "кружение", "прыжки", "волна"};
-
     private static final int[] MARKER_COLORS = {0xFFFFFFFF, 0xFF9B4DFF, 0xFFFF3040, 0xFFFFC928};
 
     @SuppressWarnings("unchecked")
@@ -97,11 +95,6 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, P
             }
             matrices.pop();
         }
-        if (config.dance != 0 && !AutoFps.lite()) {
-            matrices.push();
-            danceFx(matrices, queue, layer, state.age, config.dance);
-            matrices.pop();
-        }
     }
 
     /** Вращающаяся рамка из уголков вокруг цели. Рисуется с проверкой глубины. */
@@ -127,30 +120,6 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, P
             matrices.pop();
         }
         matrices.pop();
-    }
-
-    /** Танцевальные эффекты вокруг игрока: кубики-ноты двигаются в такт. Тело не анимируется. */
-    private static void danceFx(MatrixStack m, OrderedRenderCommandQueue q, RenderLayer l, float age, int style) {
-        int[] colors = {0xFFFF4FD8, 0xFF4FD8FF, 0xFFFFD84F, 0xFF7CFF4F};
-        int n = 8;
-        for (int i = 0; i < n; i++) {
-            double a = age * 0.12 + i * Math.PI * 2.0 / n;
-            float x, y, z;
-            if (style == 1) {          // кружение: кубики летают по кругу
-                x = (float) (Math.cos(a) * 11.0);
-                z = (float) (Math.sin(a) * 11.0);
-                y = -18f;
-            } else if (style == 2) {   // прыжки: кубики подскакивают у ног
-                x = (float) (Math.cos(a) * 12.0);
-                z = (float) (Math.sin(a) * 12.0);
-                y = -2f - (float) Math.abs(Math.sin(age * 0.25 + i * 0.5)) * 10f;
-            } else {                   // волна: кубики ходят по вертикальной волне
-                x = (float) (Math.cos(a) * 10.0);
-                z = (float) (Math.sin(a) * 10.0);
-                y = -24f + (float) Math.sin(age * 0.2 + i * 0.8) * 8f;
-            }
-            box(m, q, l, 0xF000F0, x - 1f, y - 1f, z - 1f, x + 1f, y + 1f, z + 1f, colors[i % colors.length]);
-        }
     }
 
     private static void follow(MatrixStack matrices, ModelPart part) {
@@ -286,14 +255,14 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, P
             box(m, q, l, 0xF000F0, 0.2f, -22f, -0.9f, 2f, -20.2f, 0.9f, 0xFFFFE070);
         } else if (type == 18) {    // ведьмина шляпа
             int black = 0xFF1A1424;
-            box(m, q, l, light, -7, -9.4f, -7, 7, -8.4f, 7, black);
-            box(m, q, l, light, -4, -12.4f, -4, 4, -9.4f, 4, black);
+            box(m, q, l, light, -7, -8f, -7, 7, -7.8f, 7, black);
+            box(m, q, l, light, -4, -12.4f, -4, 4, -8f, 4, black);
             box(m, q, l, light, -2.6f, -16f, -2.6f, 2.6f, -12.4f, 2.6f, black);
             box(m, q, l, light, -1.2f, -18.6f, -1.2f, 1.2f, -16f, 1.2f, black);
-            box(m, q, l, 0xF000F0, -4.2f, -10.2f, -4.2f, 4.2f, -9.4f, 4.2f, 0xFFE0A030);
+            box(m, q, l, 0xF000F0, -4.2f, -10.2f, -4.2f, 4.2f, -8f, 4.2f, 0xFFE0A030);
         } else if (type == 19) {    // звёздная корона
             int gold = 0xFFFFD700;
-            box(m, q, l, light, -4.4f, -10.5f, -4.4f, 4.4f, -8.6f, 4.4f, gold);
+            box(m, q, l, light, -4.4f, -10.5f, -4.4f, 4.4f, -7.8f, 4.4f, gold);
             for (int x = -1; x <= 1; x++) {
                 float h = x == 0 ? -14.6f : -13f;
                 box(m, q, l, light, x * 3.6f - 0.9f, h, -0.9f, x * 3.6f + 0.9f, -10.5f, 0.9f, gold);
@@ -304,16 +273,16 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, P
                 double a = i * Math.PI / 4.0;
                 float cx = (float) (Math.cos(a) * 5.0), cz = (float) (Math.sin(a) * 5.0);
                 float top = i % 2 == 0 ? -12.5f : -11f;
-                box(m, q, l, 0xF000F0, cx - 1f, top, cz - 1f, cx + 1f, -9.2f, cz + 1f, i % 2 == 0 ? 0xFFFF7A1A : 0xFFFFD040);
+                box(m, q, l, 0xF000F0, cx - 1f, top, cz - 1f, cx + 1f, -8f, cz + 1f, i % 2 == 0 ? 0xFFFF7A1A : 0xFFFFD040);
             }
         } else if (type == 21) {    // ковбойская шляпа
             int brown = 0xFF8A5A2E;
-            box(m, q, l, light, -8, -9.2f, -8, 8, -8.4f, 8, brown);
-            box(m, q, l, light, -4.4f, -13f, -4.4f, 4.4f, -9.2f, 4.4f, brown);
-            box(m, q, l, 0xF000F0, -4.5f, -10f, -4.5f, 4.5f, -9.2f, 4.5f, 0xFF3A2414);
+            box(m, q, l, light, -8, -8f, -8, 8, -7.8f, 8, brown);
+            box(m, q, l, light, -4.4f, -13f, -4.4f, 4.4f, -8f, 4.4f, brown);
+            box(m, q, l, 0xF000F0, -4.5f, -10f, -4.5f, 4.5f, -8f, 4.5f, 0xFF3A2414);
         } else if (type == 22) {    // ушанка
             int fur = 0xFFE8DCC8;
-            box(m, q, l, light, -5.2f, -10.4f, -5.2f, 5.2f, -8.4f, 5.2f, fur);
+            box(m, q, l, light, -5.2f, -10.4f, -5.2f, 5.2f, -7.8f, 5.2f, fur);
             box(m, q, l, light, -6f, -10.4f, -6f, -5.2f, -6f, 6f, fur);
             box(m, q, l, light, 5.2f, -10.4f, -6f, 6f, -6f, 6f, fur);
             box(m, q, l, light, -4.4f, -13.4f, -4.4f, 4.4f, -10.4f, 4.4f, 0xFFB8552C);
@@ -321,29 +290,29 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, P
             for (int i = 0; i < 10; i++) {
                 double a = i * Math.PI / 5.0;
                 float cx = (float) (Math.cos(a) * 4.6), cz = (float) (Math.sin(a) * 4.6);
-                box(m, q, l, light, cx - 1f, -10.6f, cz - 1f, cx + 1f, -8.8f, cz + 1f, i % 2 == 0 ? 0xFFFF6FA8 : 0xFFFFE066);
+                box(m, q, l, light, cx - 1f, -10.6f, cz - 1f, cx + 1f, -7.8f, cz + 1f, i % 2 == 0 ? 0xFFFF6FA8 : 0xFFFFE066);
             }
         } else if (type == 24) {    // викингский шлем
             int steel = 0xFF9AA3B0;
-            box(m, q, l, light, -4.8f, -10.4f, -4.8f, 4.8f, -8.4f, 4.8f, steel);
+            box(m, q, l, light, -4.8f, -10.4f, -4.8f, 4.8f, -7.8f, 4.8f, steel);
             box(m, q, l, light, -4f, -12.8f, -4f, 4f, -10.4f, 4f, steel);
             box(m, q, l, light, -6.8f, -12f, -0.8f, -4.8f, -9.6f, 0.8f, 0xFFE8E2D0);
             box(m, q, l, light, 4.8f, -12f, -0.8f, 6.8f, -9.6f, 0.8f, 0xFFE8E2D0);
         } else if (type == 25) {    // кепка
-            box(m, q, l, light, -4.8f, -9.8f, -4.8f, 4.8f, -8.4f, 4.8f, 0xFF2A4DB0);
+            box(m, q, l, light, -4.8f, -9.8f, -4.8f, 4.8f, -7.8f, 4.8f, 0xFF2A4DB0);
             box(m, q, l, light, -4.2f, -10.4f, -4.2f, 4.2f, -9.6f, 4.2f, 0xFF2A4DB0);
             box(m, q, l, light, -3.2f, -9.6f, 4.8f, 3.2f, -9f, 7.4f, 0xFF1C3380);
         } else if (type == 26) {    // бандана
-            box(m, q, l, light, -4.8f, -10.2f, -4.8f, 4.8f, -8.8f, 4.8f, 0xFFD62A2A);
-            box(m, q, l, light, 3.8f, -10f, 4.6f, 5.4f, -8.4f, 8.6f, 0xFFD62A2A);
+            box(m, q, l, light, -4.8f, -10.2f, -4.8f, 4.8f, -7.8f, 4.8f, 0xFFD62A2A);
+            box(m, q, l, light, 3.8f, -10f, 4.6f, 5.4f, -7.8f, 8.6f, 0xFFD62A2A);
         } else if (type == 27) {    // тыквенная голова
-            box(m, q, l, light, -6.4f, -15.4f, -6.4f, 6.4f, -8.4f, 6.4f, 0xFFF08A1E);
+            box(m, q, l, light, -6.4f, -15.4f, -6.4f, 6.4f, -7.8f, 6.4f, 0xFFF08A1E);
             box(m, q, l, 0xF000F0, -1.2f, -15.8f, -1.2f, 1.2f, -14.6f, 1.2f, 0xFF6B3A10);
             box(m, q, l, 0xF000F0, -4f, -13f, -6.6f, -2.2f, -11.4f, -6.2f, 0xFFFFE066);
             box(m, q, l, 0xF000F0, 2.2f, -13f, -6.6f, 4f, -11.4f, -6.2f, 0xFFFFE066);
         } else if (type == 28) {    // сомбреро
-            box(m, q, l, light, -9f, -9.2f, -9f, 9f, -8.2f, 9f, 0xFFE0B040);
-            box(m, q, l, light, -4f, -12f, -4f, 4f, -9.2f, 4f, 0xFFC8362A);
+            box(m, q, l, light, -9f, -8f, -9f, 9f, -7.8f, 9f, 0xFFE0B040);
+            box(m, q, l, light, -4f, -12f, -4f, 4f, -8f, 4f, 0xFFC8362A);
         } else if (type == 29) {    // кроличьи уши
             for (int side = -1; side <= 1; side += 2) {
                 float c = side * 2.6f;
@@ -514,14 +483,23 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, P
         float[] top = WING_TOP[idx];
         float[] bottom = WING_BOT[idx];
         int light = type == 14 ? 0xF000F0 : 0xF000F0;
+        float spanTop = top[0], spanBottom = bottom[0];
         for (int i = 0; i < top.length; i++) {
             float a = side * i * 2.4f;
             float b = side * (i + 1) * 2.4f;
             float x1 = Math.min(a, b);
             float x2 = Math.max(a, b);
-            box(m, q, l, light, x1, top[i], 0, x2, top[i] + 2, 0.8f, pal[0]);
-            box(m, q, l, light, x1, top[i] + 2, 0.1f, x2, bottom[i], 0.6f, pal[i % pal.length]);
+            float mid = (x1 + x2) / 2f;
+            // каждое перо: объёмный стержень, тело перья в два слоя по глубине и светящийся кончик
+            box(m, q, l, light, x1 + 0.3f, top[i] - 0.4f, -0.6f, x2 - 0.3f, top[i] + 1.2f, 0.2f, pal[0]);
+            box(m, q, l, light, x1, top[i] + 1.2f, -0.2f, x2, bottom[i] - 1.5f, 1.2f, pal[0]);
+            box(m, q, l, light, x1 + 0.4f, top[i] + 1.6f, 1.2f, x2 - 0.4f, bottom[i] - 2.5f, 2.0f, pal[i % pal.length]);
+            box(m, q, l, 0xF000F0, x1, bottom[i] - 1.5f, -0.2f, x2, bottom[i], 1.2f, pal[(i + 1) % pal.length]);
+            if (i == 0) spanTop = top[i];
+            if (i == top.length - 1) spanBottom = bottom[i];
         }
+        // перемычка между перьями, чтобы крыло выглядело цельным
+        box(m, q, l, light, side * 0f - 0.5f, spanTop - 0.4f, -0.6f, 0.5f, spanBottom * 0.5f, 0.2f, pal[0]);
     }
 
     // ===== Новые хвосты (типы 3..8) =====

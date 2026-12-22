@@ -15,7 +15,6 @@ public class Config {
     public boolean armor = true;
     public int crosshair = 0;   // 0 обычный, 1 точка, 2 крест, 3 квадрат
     public int hat = 0;        // 0 нет, 1 цилиндр, 2 корона, 3 колпак мага, 4 кошачьи уши, 5 рога
-    public int dance = 0;     // 0 нет, 1 кружение, 2 прыжки, 3 волна (видно только вам)
     public int wings = 0;      // 0 нет, 1 ангел, 2 демон, 3 аура
     public boolean marker = true;      // рамка вокруг игрока, которого ударил
     public boolean targetHud = true;

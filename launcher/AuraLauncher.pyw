@@ -2689,7 +2689,7 @@ def draw_skin(canvas, image, scale):
 class AuraLauncher:
     def __init__(self, root):
         self.root = root
-        self.root.title(f"Aura Client {APP_VERSION}")
+        self.root.title(f"Aura Launcher Boosted {APP_VERSION}")
         self.root.geometry("1000x720")
         self.root.minsize(900, 680)
         self.root.configure(bg=BG_COLOR)
@@ -3761,7 +3761,7 @@ class AuraLauncher:
         head = tk.Frame(side, bg=SIDE_BG)
         head.pack(fill="x", padx=22, pady=(26, 34))
         tk.Label(head, image=self.logo, bg=SIDE_BG).pack(side="left")
-        tk.Label(head, text="Aura Client", font=("Segoe UI", 13, "bold"), fg=TEXT_COLOR, bg=SIDE_BG).pack(
+        tk.Label(head, text="Aura Launcher Boosted", font=("Segoe UI", 13, "bold"), fg=TEXT_COLOR, bg=SIDE_BG).pack(
             side="left", padx=(10, 0))
         self.nav_items = {}
         for key, text in (("home", "Главная"), ("versions", "Версии"), ("mods", "Скачать моды"), ("gfx", "Графика"), ("journal", "Журнал"), ("settings", "Настройки"),
@@ -4090,7 +4090,7 @@ class AuraLauncher:
         width, height = size
         draw_mountain(canvas, width, height)
         cx = SIDEBAR_W + (width - SIDEBAR_W) // 2
-        canvas.create_text(cx, int(height * 0.135), text="Aura Client", fill="#FFFFFF",
+        canvas.create_text(cx, int(height * 0.135), text="Aura Launcher Boosted", fill="#FFFFFF",
                            font=("Segoe UI", max(24, min(44, int(height * 0.06))), "bold"))
         canvas.create_text(cx, int(height * 0.135) + max(30, int(height * 0.05)),
                            text=" ".join(f"CLIENT AURA | MINECRAFT {self.mc_ver}"), fill="#B79CFF",

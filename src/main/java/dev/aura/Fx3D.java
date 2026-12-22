@@ -225,7 +225,11 @@ public final class Fx3D {
         Config c = AuraClient.config;
         long now = System.currentTimeMillis();
         int rgb = COLORS[Math.floorMod(c.markerColor, COLORS.length)];
-        Graffiti.draw(client);
+        try {
+            Graffiti.draw(client);
+        } catch (Throwable ignored) {
+            // граффити не должны ломать эффекты убийства
+        }
 
         Iterator<Hit> hits = HITS.iterator();
         while (hits.hasNext()) {
@@ -258,6 +262,8 @@ public final class Fx3D {
                 case 4 -> targetGhosts(target, tp, now, shown, spd, flash);
                 case 6 -> targetSkull(client, target, tp, now, spd, flash);
                 case 7 -> targetAtom(target, tp, now, shown, spd);
+                case 8 -> targetFlatCubes(target, tp, now, rgb, spd, flash);
+                case 9 -> targetFlatSkulls(target, tp, now, rgb, spd, flash);
                 default -> targetRing(target, tp, now, shown, spd, flash);
             }
         }
@@ -725,6 +731,62 @@ public final class Fx3D {
             d.cube(-1.6f, 3f, 1.5f, -0.7f, 4.4f, 1.9f, 0xFF101014);
             d.cube(0.7f, 3f, 1.5f, 1.6f, 4.4f, 1.9f, 0xFF101014);
         }
+    }
+
+    /** Точка в животе цели, чуть перед телом со стороны игрока. Поворот лицом к игроку. */
+    private static Draw3D bellyFrame(LivingEntity e, float tp, long now) {
+        Vec3d p = e.getLerpedPos(tp);
+        Vec3d me = MinecraftClient.getInstance().player != null
+                ? MinecraftClient.getInstance().player.getLerpedPos(tp) : p.add(0, 0, 1);
+        double dx = me.x - p.x, dz = me.z - p.z;
+        double len = Math.max(0.001, Math.sqrt(dx * dx + dz * dz));
+        double front = e.getWidth() * 0.5 + 0.08;
+        double x = p.x + dx / len * front;
+        double z = p.z + dz / len * front;
+        double y = p.y + e.getHeight() * 0.55 + Math.sin(now * 0.004) * 0.03;
+        float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+        return new Draw3D(x, y, z, yaw).alpha(0.95f);
+    }
+
+    /** Плоская 2D-модель: квадратик кубика в животе цели. */
+    private static void targetFlatCubes(LivingEntity e, float tp, long now, int rgb, double spd, float flash) {
+        int body = Draw3D.mix(0xFFFFFFFF, 0xFF000000 | rgb, 0.35f + 0.65f * flash);
+        Draw3D d = bellyFrame(e, tp, now);
+        flatSquare(d, -3f, -3f, 3f, 3f, body);
+        flatSquare(d, -3f, 2.2f, 3f, 3f, 0xFFFFFFFF);
+        flatSquare(d, -3.4f, -3.4f, -2.6f, 3.4f, 0xFF101014);
+        flatSquare(d, 2.6f, -3.4f, 3.4f, 3.4f, 0xFF101014);
+        flatSquare(d, -3.4f, -3.4f, 3.4f, -2.6f, 0xFF101014);
+        flatSquare(d, -3.4f, 2.6f, 3.4f, 3.4f, 0xFF101014);
+    }
+
+    /** Плоский пиксельный череп в животе цели. */
+    private static void targetFlatSkulls(LivingEntity e, float tp, long now, int rgb, double spd, float flash) {
+        int bone = Draw3D.mix(0xFFF2F2F2, 0xFF000000 | rgb, 0.25f + 0.5f * flash);
+        String[] rows = {
+                ".#####.",
+                "#######",
+                "#ee#ee#",
+                "#ee#ee#",
+                "###.###",
+                ".#.#.#.",
+                ".#####.",
+        };
+        Draw3D d = bellyFrame(e, tp, now);
+        for (int r = 0; r < rows.length; r++) {
+            for (int c = 0; c < rows[r].length(); c++) {
+                char ch = rows[r].charAt(c);
+                if (ch == '.') continue;
+                float x1 = -7f + c * 2f, y1 = 7f - r * 2f;
+                int col = ch == 'e' ? 0xFF2A0A18 : bone;
+                flatSquare(d, x1, y1 - 2f, x1 + 2f, y1, col);
+            }
+        }
+    }
+
+    /** Квадрат в плоскости локальных x и y (в пикселях модели). */
+    private static void flatSquare(Draw3D d, float x1, float y1, float x2, float y2, int color) {
+        d.face(d.at(x1, y1, 0), d.at(x2, y1, 0), d.at(x2, y2, 0), d.at(x1, y2, 0), color, 1f);
     }
 
     /** Череп над головой цели, повёрнутый к игроку. */

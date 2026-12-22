@@ -37,21 +37,36 @@ public final class Graffiti {
         SPOTS.clear();
     }
 
+    /** Пиксельные буквы 3x5: 1 это пиксель. Надпись «EZ». */
+    private static final int[][] LETTER_E = {{1,1,1},{1,0,0},{1,1,1},{1,0,0},{1,1,1}};
+    private static final int[][] LETTER_Z = {{1,1,1},{0,0,1},{0,1,0},{1,0,0},{1,1,1}};
+
     public static void draw(MinecraftClient client) {
         if (SPOTS.isEmpty() || client.world == null || AutoFps.lite()) return;
         for (Spot s : SPOTS) {
-            Draw3D d = new Draw3D(s.pos().getX(), s.pos().getY(), s.pos().getZ(), 0);
-            for (int i = 0; i < 4; i++) {
-                for (int j = 0; j < 4; j++) {
-                    int color = PALETTE[Math.floorMod(s.seed() + i * 5 + j * 3 + i * j, PALETTE.length)];
-                    float u0 = 1 + i * 3.75f, u1 = u0 + 3.25f;
-                    float v0 = 1 + j * 3.75f, v1 = v0 + 3.25f;
-                    Vec3d a = point(s.side(), u0, v0, d);
-                    Vec3d b = point(s.side(), u1, v0, d);
-                    Vec3d c = point(s.side(), u1, v1, d);
-                    Vec3d e = point(s.side(), u0, v1, d);
-                    d.face(a, b, c, e, color, 1f);
+            try {
+                Draw3D d = new Draw3D(s.pos().getX(), s.pos().getY(), s.pos().getZ(), 0);
+                int bg = PALETTE[Math.floorMod(s.seed(), PALETTE.length)];
+                int fg = 0xFFFFFFFF;
+                // фон плитки
+                d.face(point(s.side(), 0.5f, 0.5f, d), point(s.side(), 15.5f, 0.5f, d),
+                        point(s.side(), 15.5f, 15.5f, d), point(s.side(), 0.5f, 15.5f, d), bg, 1f);
+                // буквы E и Z: 7 пикселей в ширину, 5 в высоту
+                for (int letter = 0; letter < 2; letter++) {
+                    int[][] bits = letter == 0 ? LETTER_E : LETTER_Z;
+                    int offsetU = letter == 0 ? 2 : 9;
+                    for (int row = 0; row < 5; row++) {
+                        for (int col = 0; col < 3; col++) {
+                            if (bits[row][col] == 0) continue;
+                            float u0 = offsetU + col * 2.0f, u1 = u0 + 1.8f;
+                            float v0 = 3.5f + row * 1.9f, v1 = v0 + 1.6f;
+                            d.face(point(s.side(), u0, v0, d), point(s.side(), u1, v0, d),
+                                    point(s.side(), u1, v1, d), point(s.side(), u0, v1, d), fg, 1f);
+                        }
+                    }
                 }
+            } catch (Throwable ignored) {
+                // одна надпись не должна ломать остальные
             }
         }
     }

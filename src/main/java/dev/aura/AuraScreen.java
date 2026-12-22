@@ -34,7 +34,7 @@ public class AuraScreen extends Screen {
     private static final String[] STRENGTH = {"слабо", "средне", "сильно"};
     private static final String[] WEATHER = {"как на сервере", "ясно", "дождь", "гроза"};
     static final String[] CAPES = {"нет", "фиолетовый", "чёрный", "красный", "золотой", "новогодний", "ёлочный"};
-    private static final String[] FX = {"нет", "спираль", "квадрат", "ромбы", "призраки", "кольцо", "череп", "атом"};
+    private static final String[] FX = {"нет", "спираль", "квадрат", "ромбы", "призраки", "кольцо", "череп", "атом", "2D кубики", "2D череп"};
     private static final String[] VOLUME = {"0%", "25%", "50%", "75%", "100%"};
     private static final String[] PARTICLE_LEVELS = {"все", "меньше", "минимум"};
     private static final String[] PET_SIZES = {"50%", "75%", "100%", "130%", "170%"};
@@ -201,7 +201,7 @@ public class AuraScreen extends Screen {
                 list(out, "Анимация меча", "Как выглядит замах предмета в руке от первого лица", new String[]{"обычная", "слэш", "рубящий", "тычок", "вращение", "как в старых версиях"}, () -> c.swingAnim, v -> c.swingAnim = v);
                 list(out, "Сила анимации меча", "Насколько сильно меняется замах", new String[]{"слабая", "обычная", "сильная"}, () -> c.swingPower, v -> c.swingPower = v);
                 list(out, "Анимация удара", "Объёмный эффект при каждом ударе", Fx3D.HIT_NAMES, () -> c.hitAnim, v -> c.hitAnim = v);
-                list(out, "Цель ESP", "Фигура вокруг цели: спираль, квадрат, ромбы, призраки, кольцо", FX, () -> c.targetFx, v -> c.targetFx = v);
+                list(out, "Цель ESP", "Фигура вокруг цели: спираль, квадрат, ромбы, призраки, кольцо, 2D кубики, 2D череп", FX, () -> c.targetFx, v -> c.targetFx = v);
                 list(out, "Скорость цели", "Как быстро вращается фигура, от 1 до 10", new String[]{"1", "2", "3", "4", "5", "6", "7", "8", "9", "10"}, () -> c.targetSpeed - 1, v -> c.targetSpeed = v + 1);
                 toggle(out, "Вспышка удара", "Фигура на цели вспыхивает при ударе", () -> c.targetFlash, () -> c.targetFlash = !c.targetFlash);
                 toggle(out, "Тело при смерти", "Из убитого вылетает его тело и разлетается кубами", () -> c.killSoul, () -> c.killSoul = !c.killSoul);
