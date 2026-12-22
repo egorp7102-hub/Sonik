@@ -219,11 +219,13 @@ public final class Fx3D {
             WAVES.clear();
             TRAIL.clear();
             Pets.reset();
+            Graffiti.reset();
             return;
         }
         Config c = AuraClient.config;
         long now = System.currentTimeMillis();
         int rgb = COLORS[Math.floorMod(c.markerColor, COLORS.length)];
+        Graffiti.draw(client);
 
         Iterator<Hit> hits = HITS.iterator();
         while (hits.hasNext()) {
@@ -516,6 +518,37 @@ public final class Fx3D {
                 Draw3D ice = new Draw3D(d.x, d.y, d.z, d.yaw).alpha(0.45f);
                 float hw = (float) (d.w * 8 + 2), hh = (float) (d.h * 16 + 2);
                 ice.cube(-hw, -1f, -hw, hw, hh, hw, 0xFFCFEFFF);
+            }
+        } else if (d.mode == 5) {
+            // Шахед: дрон подлетает с неба, врезается в место смерти, потом взрыв. Тело падает и гаснет.
+            float fly = Math.min(1f, t / 0.55f);
+            float ease = fly * fly;
+            double sx = d.x + 7.0 * (1 - ease);
+            double sy = d.y + d.h * 0.5 + 14.0 * (1 - ease);
+            double sz = d.z + 7.0 * (1 - ease);
+            if (t < 0.55f) {
+                float yaw = (float) Math.toDegrees(Math.atan2(d.x - sx, d.z - sz));
+                Draw3D drone = new Draw3D(sx, sy, sz, yaw).alpha(0.95f);
+                drone.cube(-2f, -1f, -4f, 2f, 1f, 4f, 0xFF3A3F2E);
+                drone.cube(-6f, 0f, -1f, 6f, 0.5f, 1f, 0xFFB8B8B8);
+                drone.cube(-1f, 0.5f, 3.5f, 1f, 1.5f, 5f, 0xFFFF3030);
+            } else {
+                float b = (t - 0.55f) / 0.45f;
+                float r = 0.3f + 2.2f * b;
+                double tx = d.x;
+                double ty = d.y + d.h * 0.5;
+                double tz = d.z;
+                Draw3D boom = new Draw3D(tx, ty, tz, 0).alpha(0.9f * (1f - b));
+                boom.ring(r * 0.6f, r, 0f, 28, 0xFFFF9A2A);
+                for (int i = 0; i < 20; i++) {
+                    double ang = i * 0.314;
+                    double dist = r * (0.6 + (i % 4) * 0.15);
+                    new Draw3D(tx + Math.cos(ang) * dist, ty + (i % 3) * 0.1, tz + Math.sin(ang) * dist, 0)
+                            .alpha(0.8f * (1f - b))
+                            .cube(-1f, -1f, -1f, 1f, 1f, 1f, i % 2 == 0 ? 0xFFFFD27A : 0xFF555555);
+                }
+                Draw3D body = new Draw3D(d.x, d.y - b * 0.5, d.z, d.yaw).alpha(0.8f * (1f - b));
+                for (Part p : d.parts) body.cube(p.x1, p.y1, p.z1, p.x2, p.y2, p.z2, p.color | 0xFF000000);
             }
         } else {
             for (int i = 0; i < 46; i++) {

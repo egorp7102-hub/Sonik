@@ -26,6 +26,8 @@ public class AuraClient implements ClientModInitializer {
     private static KeyBinding sonarKey;
     private static KeyBinding hitboxKey;
     private static KeyBinding markKey;
+    private static KeyBinding danceKey;
+    private static KeyBinding graffitiKey;
     private static Perspective previousPerspective;
 
     @Override
@@ -41,6 +43,8 @@ public class AuraClient implements ClientModInitializer {
         sonarKey = register("key.aura.sonar", GLFW.GLFW_KEY_V, category);
 
         hitboxKey = register("key.aura.hitboxes", GLFW.GLFW_KEY_H, category);
+        danceKey = register("key.aura.dance", GLFW.GLFW_KEY_B, category);
+        graffitiKey = register("key.aura.graffiti", GLFW.GLFW_KEY_N, category);
         markKey = register("key.aura.mark", GLFW.GLFW_KEY_M, category);
 
         Friends.load();
@@ -89,6 +93,14 @@ public class AuraClient implements ClientModInitializer {
         }
         while (sonarKey.wasPressed()) Extras.sonar(client);
         while (markKey.wasPressed()) Marks.add(client);
+        while (graffitiKey.wasPressed()) Graffiti.add(client);
+        while (danceKey.wasPressed()) {
+            config.dance = (config.dance + 1) % CosmeticsFeature.DANCE_NAMES.length;
+            config.save();
+            if (client.player != null) {
+                client.player.sendMessage(net.minecraft.text.Text.literal("Танец: " + CosmeticsFeature.DANCE_NAMES[config.dance]), true);
+            }
+        }
         Extras.tick(client);
         Effects.tick(client);
         while (hitboxKey.wasPressed()) {
