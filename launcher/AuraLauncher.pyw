@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import sys
 import threading
+import time
 import tkinter as tk
 from tkinter import filedialog, messagebox, simpledialog, ttk
 import urllib.error
@@ -77,6 +78,8 @@ os.makedirs(DATA_DIR, exist_ok=True)
 
 ACCOUNTS_FILE = os.path.join(DATA_DIR, "accounts.json")
 SETTINGS_FILE = os.path.join(DATA_DIR, "settings.json")
+JOURNAL_FILE = os.path.join(DATA_DIR, "journal.json")
+JOURNAL_KEEP = 200
 FRIENDS_FILE = os.path.join(DATA_DIR, "friends.json")
 INJECTOR_PATH = os.path.join(DATA_DIR, "authlib-injector.jar")
 
@@ -3740,12 +3743,15 @@ class AuraLauncher:
             "versions": self._build_versions(),
             "mods": self._build_mods(),
             "gfx": self._build_gfx(),
+            "journal": self._build_journal(),
             "settings": self._build_settings(),
         }
         self.status_label = tk.Label(self.root, text="Статус: Ожидание запуска", font=("Segoe UI", 9),
                                      fg=SUBTEXT_COLOR, bg="#0A0712", padx=10, pady=3)
         self.status_label.place(relx=0.5, x=SIDEBAR_W // 2, rely=1.0, y=-16, anchor="s")
         self.current_page = None
+        self.root.bind("<Control-Return>", self._hotkey_launch)
+        self._journal_refresh()
         self.show_page("home")
 
     def _build_sidebar(self):
@@ -3758,7 +3764,7 @@ class AuraLauncher:
         tk.Label(head, text="Aura Client", font=("Segoe UI", 13, "bold"), fg=TEXT_COLOR, bg=SIDE_BG).pack(
             side="left", padx=(10, 0))
         self.nav_items = {}
-        for key, text in (("home", "Главная"), ("versions", "Версии"), ("mods", "Скачать моды"), ("gfx", "Графика"), ("settings", "Настройки"),
+        for key, text in (("home", "Главная"), ("versions", "Версии"), ("mods", "Скачать моды"), ("gfx", "Графика"), ("journal", "Журнал"), ("settings", "Настройки"),
                           ("profile", "Скин и друзья")):
             row = tk.Frame(side, bg=SIDE_BG, cursor="hand2")
             row.pack(fill="x", padx=(14, 14), pady=2)
@@ -3796,6 +3802,8 @@ class AuraLauncher:
         for name, page in self.pages.items():
             page.place_forget()
         self.current_page = key
+        if key == "journal":
+            self._journal_refresh()
         for name, (row, bar, label) in self.nav_items.items():
             active = name == key
             row.config(bg="#1A1530" if active else SIDE_BG)
@@ -4179,6 +4187,7 @@ class AuraLauncher:
                     command, cwd=self.game_dir, stdout=log, stderr=subprocess.STDOUT,
                     creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) | (0x00008000 if os.name == "nt" else 0),
                 )
+            self._run_info = {"start": time.time(), "version": version, "nick": nick, "account": acc_type}
             self.root.after(0, self.root.iconify)  # прячем лаунчер, пока идёт игра
             threading.Thread(target=self._watch_game, args=(process,), daemon=True).start()
             note = f". Внимание: {', '.join(warnings)}" if warnings else ""
@@ -4186,12 +4195,137 @@ class AuraLauncher:
 
         self._start_task(f"Подготовка к запуску для {nick}...", task)
 
+    @staticmethod
+    def _journal_load():
+        try:
+            with open(JOURNAL_FILE, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            return data if isinstance(data, list) else []
+        except (OSError, ValueError):
+            return []
+
+    def _journal_add(self, code):
+        info = getattr(self, "_run_info", None)
+        if not info:
+            return
+        self._run_info = None
+        minutes = max(0, round((time.time() - info["start"]) / 60, 1))
+        entries = self._journal_load()
+        entries.append({"date": time.strftime("%d.%m.%Y %H:%M", time.localtime(info["start"])),
+                        "version": info.get("version") or "?", "nick": info.get("nick", ""),
+                        "account": info.get("account", ""), "minutes": minutes, "code": code})
+        try:
+            os.makedirs(DATA_DIR, exist_ok=True)
+            with open(JOURNAL_FILE, "w", encoding="utf-8") as f:
+                json.dump(entries[-JOURNAL_KEEP:], f, ensure_ascii=False, indent=1)
+        except OSError:
+            pass
+        if hasattr(self, "journal_label"):
+            self._journal_refresh()
+
+    def _journal_refresh(self):
+        entries = self._journal_load()
+        if not entries:
+            text = "Пока пусто. Запусти игру, и здесь появится запись."
+        else:
+            total = sum(e.get("minutes", 0) for e in entries)
+            lines = [f"Всего в игре: {total / 60:.1f} ч, запусков: {len(entries)}", ""]
+            for e in reversed(entries[-15:]):
+                state = "ок" if e.get("code") == 0 else f"ошибка {e.get('code')}"
+                lines.append(f"{e.get('date')}  |  {e.get('version')}  |  {e.get('nick')}  |  "
+                             f"{e.get('minutes')} мин  |  {state}")
+            text = "\n".join(lines)
+        self.journal_label.config(text=text)
+
+    def _build_journal(self):
+        page = tk.Frame(self.root, bg=PAGE_BG, highlightthickness=1, highlightbackground="#2A2147")
+        card = self._card(page)
+        card.pack(fill="x", padx=22, pady=22)
+        self._caption(card, "ЖУРНАЛ ЗАПУСКОВ").pack(anchor="w", padx=18, pady=(16, 6))
+        self.journal_label = tk.Label(card, text="", font=("Consolas", 9), fg=TEXT_COLOR, bg=CARD_BG,
+                                      justify="left", anchor="w")
+        self.journal_label.pack(fill="x", padx=18)
+        row = tk.Frame(card, bg=CARD_BG)
+        row.pack(fill="x", padx=18, pady=(12, 16), anchor="w")
+        btn = dict(font=("Segoe UI", 10, "bold"), bg=ACCENT_HEX, fg="#FFFFFF", relief="flat", padx=12, pady=6,
+                   cursor="hand2", activebackground="#6B32E8", activeforeground="#FFFFFF")
+        tk.Button(row, text="Экспорт настроек", command=self._export_settings, **btn).pack(side="left")
+        tk.Button(row, text="Импорт настроек", command=self._import_settings, **btn).pack(side="left", padx=(10, 0))
+        tk.Button(row, text="Очистить журнал", command=self._journal_clear, **btn).pack(side="left", padx=(10, 0))
+        return page
+
+    def _journal_clear(self):
+        if messagebox.askyesno("Журнал", "Очистить журнал запусков?"):
+            try:
+                os.remove(JOURNAL_FILE)
+            except OSError:
+                pass
+            self._journal_refresh()
+
+    def _export_settings(self):
+        """Сохраняет настройки лаунчера и options.txt игры одним файлом (без аккаунтов и токенов)."""
+        path = filedialog.asksaveasfilename(defaultextension=".json", initialfile="aura-settings.json",
+                                            filetypes=[("JSON", "*.json")])
+        if not path:
+            return
+        options = ""
+        opt_path = os.path.join(self.game_dir, "options.txt")
+        if os.path.isfile(opt_path):
+            with open(opt_path, "r", encoding="utf-8") as f:
+                options = f.read()
+        data = {"launcher": self._gfx_and_settings_snapshot(), "options_txt": options}
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=1)
+        self._set_status("Настройки сохранены в файл", "#4ADE80")
+
+    def _import_settings(self):
+        path = filedialog.askopenfilename(filetypes=[("JSON", "*.json")])
+        if not path:
+            return
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            launcher = data.get("launcher", {})
+            if not isinstance(launcher, dict):
+                raise ValueError("launcher")
+            os.makedirs(DATA_DIR, exist_ok=True)
+            with open(SETTINGS_FILE, "w", encoding="utf-8") as f:
+                json.dump({**self._load_settings_file(), **launcher}, f, ensure_ascii=False, indent=2)
+            if isinstance(data.get("options_txt"), str) and data["options_txt"]:
+                os.makedirs(self.game_dir, exist_ok=True)
+                with open(os.path.join(self.game_dir, "options.txt"), "w", encoding="utf-8") as f:
+                    f.write(data["options_txt"])
+        except (OSError, ValueError):
+            messagebox.showerror("Импорт", "Файл настроек не читается. Выбери файл, сохранённый этой кнопкой.")
+            return
+        messagebox.showinfo("Импорт", "Настройки загружены. Перезапусти лаунчер, чтобы всё применилось.")
+
+    def _load_settings_file(self):
+        try:
+            with open(SETTINGS_FILE, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            return data if isinstance(data, dict) else {}
+        except (OSError, ValueError):
+            return {}
+
+    def _gfx_and_settings_snapshot(self):
+        snap = self._load_settings_file()
+        snap.update(self._gfx_settings())
+        snap.update({"ram": self.ram_var.get(), "perf_preset": self.perf_preset})
+        return snap
+
+    def _hotkey_launch(self, _event=None):
+        if self.current_page != "home":
+            self.show_page("home")
+        self.launch_game()
+
     def _watch_game(self, process):
         code = process.wait()
         self.root.after(0, lambda: self._return_from_game(code))
 
     def _return_from_game(self, code):
         """Снова показывает лаунчер, когда игра закрылась."""
+        self._journal_add(code)
         self.root.deiconify()
         self._maximize()
         self.root.lift()
