@@ -97,6 +97,11 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, P
             }
             matrices.pop();
         }
+        if (config.dance != 0 && !AutoFps.lite()) {
+            matrices.push();
+            danceFx(matrices, queue, layer, state.age, config.dance);
+            matrices.pop();
+        }
     }
 
     /** Вращающаяся рамка из уголков вокруг цели. Рисуется с проверкой глубины. */
@@ -119,11 +124,6 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, P
                             cx + 0.6f, Math.max(cy, cy - y * 5f), -9.4f, color);
                 }
             }
-            matrices.pop();
-        }
-        if (config.dance != 0 && !AutoFps.lite()) {
-            matrices.push();
-            danceFx(matrices, queue, layer, state.age, config.dance);
             matrices.pop();
         }
         matrices.pop();
