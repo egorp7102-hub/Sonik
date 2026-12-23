@@ -23,6 +23,7 @@ public class AuraTitleScreen extends Screen {
 
     private final List<ButtonWidget> buttons = new ArrayList<>();
     private final List<String> labels = new ArrayList<>();
+    private int logoY;
 
     public AuraTitleScreen() {
         super(Text.literal("Aura"));
@@ -36,6 +37,7 @@ public class AuraTitleScreen extends Screen {
         int h = 22;
         int x = width / 2 - w / 2;
         int y = height / 2 - 10;
+        logoY = y - 28;
         add("Одиночная игра", x, y, w, h, () -> client.setScreen(new SelectWorldScreen(this)));
         add("Сетевая игра", x, y + 28, w, h, () -> client.setScreen(new MultiplayerScreen(this)));
         add("Aura меню", x, y + 56, w, h, () -> client.setScreen(new AuraScreen()));
@@ -91,12 +93,15 @@ public class AuraTitleScreen extends Screen {
         String date = LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE, d MMMM", new Locale("ru")));
         context.drawCenteredTextWithShadow(textRenderer, date, width / 2, cy + 5 * unit + 8, 0xFF9AA6C8);
 
+        // логотип
+        context.drawCenteredTextWithShadow(textRenderer, "Aura", width / 2, logoY, 0xFFEDEBFF);
         // кнопки
         for (int i = 0; i < buttons.size(); i++) {
             ButtonWidget b = buttons.get(i);
             boolean hover = b.isHovered();
-            int fill = hover ? 0xFF1B2744 : 0xFF121A2E;
-            int edge = hover ? 0xFF8FA2FF : 0xFF2A3656;
+            boolean primary = labels.get(i).equals("Aura меню");
+            int fill = primary ? (hover ? 0xFF8C70FF : 0xFF7A5CFF) : (hover ? 0xFF1B2744 : 0xFF121A2E);
+            int edge = primary ? 0xFFB8A6FF : (hover ? 0xFF8FA2FF : 0xFF2A3656);
             Island.pill(context, b.getX(), b.getY(), b.getWidth(), b.getHeight(), edge);
             Island.pill(context, b.getX() + 1, b.getY() + 1, b.getWidth() - 2, b.getHeight() - 2, fill);
             context.drawCenteredTextWithShadow(textRenderer, labels.get(i), b.getX() + b.getWidth() / 2,

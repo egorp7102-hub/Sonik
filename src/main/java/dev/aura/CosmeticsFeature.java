@@ -20,6 +20,9 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, P
     private static final Identifier WHITE = Identifier.of("aura", "textures/white.png");
 
     private static final int[] MARKER_COLORS = {0xFFFFFFFF, 0xFF9B4DFF, 0xFFFF3040, 0xFFFFC928};
+    private static final int[] HAT_TINTS = {0, 0xFFE03030, 0xFF3060E0, 0xFF30B050, 0xFFF2C14E, 0xFF1A1A22, 0xFFF4F4F4, 0xFFFF78C8};
+    /** Цвет, которым перекрашивается китайская шляпа. 0 значит оставить как есть. */
+    private static int hatTint = 0;
 
     @SuppressWarnings("unchecked")
     public CosmeticsFeature(FeatureRendererContext<?, ?> context) {
@@ -45,7 +48,9 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, P
         if (config.hat != 0) {
             matrices.push();
             follow(matrices, model.head);
+            hatTint = HAT_TINTS[Math.floorMod(config.hatColor, HAT_TINTS.length)];
             hat(matrices, queue, layer, light, config.hat);
+            hatTint = 0;
             matrices.pop();
         }
         if (config.cape != 0) {
@@ -218,12 +223,12 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, P
             for (int i = 0; i < 7; i++) {
                 float half = 8.6f - i * 1.15f;
                 float y = -8.6f - i * 1.05f;
-                box(m, q, l, light, -half, y - 1.05f, -half, half, y, half, i % 2 == 0 ? 0xFFD9B26A : 0xFFC79A4E);
+                box(m, q, l, light, -half, y - 1.05f, -half, half, y, half, tint(i % 2 == 0 ? 0xFFD9B26A : 0xFFC79A4E));
             }
             box(m, q, l, light, -1f, -16.6f, -1f, 1f, -15.4f, 1f, 0xFF8A5A2E);
-            box(m, q, l, light, -8.7f, -8.9f, -8.7f, 8.7f, -8.5f, -8.3f, 0xFFB02030);
-            box(m, q, l, light, -8.7f, -8.9f, 8.3f, 8.7f, -8.5f, 8.7f, 0xFFB02030);
-            box(m, q, l, light, -4.3f, -8.5f, -4.4f, 4.3f, -8.1f, -4.0f, 0xFFB02030);
+            box(m, q, l, light, -8.7f, -8.9f, -8.7f, 8.7f, -8.5f, -8.3f, tint(0xFFB02030));
+            box(m, q, l, light, -8.7f, -8.9f, 8.3f, 8.7f, -8.5f, 8.7f, tint(0xFFB02030));
+            box(m, q, l, light, -4.3f, -8.5f, -4.4f, 4.3f, -8.1f, -4.0f, tint(0xFFB02030));
         } else if (type == 15) {    // ёлочка на голове
             for (int i = 0; i < 4; i++) {
                 float half = 5f - i * 1.1f;
@@ -327,6 +332,11 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, P
                 box(m, q, l, light, c + side * 0.9f - 0.4f, -13.8f, -3, c + side * 0.9f + 0.4f, -12.3f, -2.2f, 0xFFFF5A5A);
             }
         }
+    }
+
+    /** Если выбран цвет шляпы, смешивает им исходный цвет. */
+    private static int tint(int color) {
+        return hatTint == 0 ? color : Draw3D.mix(color, hatTint, 0.6f);
     }
 
     private static void wing(MatrixStack m, OrderedRenderCommandQueue q, RenderLayer l, int light, int side, int type) {

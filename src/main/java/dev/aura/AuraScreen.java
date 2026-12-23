@@ -65,6 +65,9 @@ public class AuraScreen extends Screen {
         final Supplier<Boolean> on;      // переключатель
         final Supplier<String> value;    // значение списка
         final Runnable action;
+        String[] options;        // варианты для окна настроек (правый клик)
+        IntSupplier index;       // текущий вариант
+        IntConsumer setIndex;    // выбрать вариант
 
         Mod(String name, String desc, Supplier<Boolean> on, Supplier<String> value, Runnable action) {
             this.name = name;
@@ -85,6 +88,11 @@ public class AuraScreen extends Screen {
     private int panelH;
     private int cardW;
     private int visibleRows;
+    private Mod popup;          // окно настроек, открытое правой кнопкой
+    private int popupX;
+    private int popupY;
+    private static final int POP_W = 170;
+    private static final int ROW_H = 14;
     private static final int CARD_H = 38;
     private static final int GAP = 6;
 
@@ -338,8 +346,12 @@ public class AuraScreen extends Screen {
     }
 
     private static void list(List<Mod> out, String name, String desc, String[] options, IntSupplier get, IntConsumer set) {
-        out.add(new Mod(name, desc, null, () -> options[Math.floorMod(get.getAsInt(), options.length)],
-                () -> set.accept((Math.floorMod(get.getAsInt(), options.length) + 1) % options.length)));
+        Mod mod = new Mod(name, desc, null, () -> options[Math.floorMod(get.getAsInt(), options.length)],
+                () -> set.accept((Math.floorMod(get.getAsInt(), options.length) + 1) % options.length));
+        mod.options = options;
+        mod.index = () -> Math.floorMod(get.getAsInt(), options.length);
+        mod.setIndex = set;
+        out.add(mod);
     }
 
     private static void open(List<Mod> out, String name, String desc, Runnable action) {
@@ -405,7 +417,73 @@ public class AuraScreen extends Screen {
         }
         context.drawCenteredTextWithShadow(textRenderer, "ЛКМ: включить или сменить значение.  Колесо: прокрутка.  Esc: закрыть",
                 width / 2, top + panelH - 14, MUTED);
+        drawPopup(context, mouseX, mouseY);
         super.render(context, mouseX, mouseY, delta);
+    }
+
+    private int popupHeight(Mod mod) {
+        int rows = mod.options != null ? mod.options.length : 1;
+        return 34 + rows * ROW_H + 6;
+    }
+
+    private void drawPopup(DrawContext context, int mouseX, int mouseY) {
+        if (popup == null) return;
+        int rows = popup.options != null ? popup.options.length : 1;
+        Island.pill(context, popupX, popupY, POP_W, popupHeight(popup), PANEL);
+        context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(popup.name, POP_W - 16), popupX + 8, popupY + 6, TEXT);
+        context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(popup.desc, POP_W - 16), popupX + 8, popupY + 18, MUTED);
+        for (int i = 0; i < rows; i++) {
+            int y = popupY + 34 + i * ROW_H;
+            String label;
+            boolean selected;
+            if (popup.options != null) {
+                label = popup.options[i];
+                selected = popup.index.getAsInt() == i;
+            } else {
+                selected = popup.on != null && popup.on.get();
+                label = selected ? "Включено" : "Выключено";
+            }
+            boolean hover = mouseX >= popupX + 4 && mouseX < popupX + POP_W - 4 && mouseY >= y && mouseY < y + ROW_H;
+            if (selected) Island.pill(context, popupX + 4, y, POP_W - 8, ROW_H, ACCENT);
+            else if (hover) Island.pill(context, popupX + 4, y, POP_W - 8, ROW_H, CARD_HOVER);
+            context.drawTextWithShadow(textRenderer, label, popupX + 10, y + 3, selected ? 0xFFFFFFFF : MUTED);
+        }
+    }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        int mx = (int) mouseX;
+        int my = (int) mouseY;
+        if (popup != null) {
+            if (mx >= popupX && mx < popupX + POP_W && my >= popupY && my < popupY + popupHeight(popup)) {
+                int row = (my - popupY - 34) / ROW_H;
+                int rows = popup.options != null ? popup.options.length : 1;
+                if (my >= popupY + 34 && row >= 0 && row < rows) {
+                    if (popup.options != null) popup.setIndex.accept(row);
+                    else popup.action.run();
+                    AuraClient.config.save();
+                }
+                return true;
+            }
+            popup = null;
+        }
+        if (button == 1) {
+            for (int i = 0; i < shown.size(); i++) {
+                int row = i / 3 - scroll;
+                if (row < 0 || row >= visibleRows) continue;
+                Mod mod = shown.get(i);
+                int x = left + 12 + (i % 3) * (cardW + GAP);
+                int y = top + 38 + row * (CARD_H + GAP);
+                boolean inside = mx >= x && mx < x + cardW && my >= y && my < y + CARD_H;
+                if (inside && (mod.options != null || mod.on != null)) {
+                    popup = mod;
+                    popupX = Math.min(mx, width - POP_W - 4);
+                    popupY = Math.min(my, height - popupHeight(mod) - 4);
+                    return true;
+                }
+            }
+        }
+        return super.mouseClicked(mouseX, mouseY, button);
     }
 
     @Override

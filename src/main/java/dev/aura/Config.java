@@ -15,6 +15,7 @@ public class Config {
     public boolean armor = true;
     public int crosshair = 0;   // 0 обычный, 1 точка, 2 крест, 3 квадрат
     public int hat = 0;        // 0 нет, 1 цилиндр, 2 корона, 3 колпак мага, 4 кошачьи уши, 5 рога
+    public int hatColor = 0;   // 0 как задумано, 1 красный, 2 синий, 3 зелёный, 4 золотой, 5 чёрный, 6 белый, 7 розовый
     public int wings = 0;      // 0 нет, 1 ангел, 2 демон, 3 аура
     public boolean marker = true;      // рамка вокруг игрока, которого ударил
     public boolean targetHud = true;
@@ -123,6 +124,23 @@ public class Config {
     public boolean nameHealth = true; // здоровье у ника игроков рядом
     public boolean nearby = true;     // список игроков рядом
     public int nearbyRange = 70;
+
+    // ===== Новые настройки (пока только хранятся, логика не подключена) =====
+    public boolean armorColorOn = false;   // цвет брони
+    public int armorColor = 0;             // 0 обычный, 1 красный, 2 синий, 3 зелёный, 4 золотой, 5 фиолетовый
+    public int armorColor2 = 0;            // второй цвет для градиента
+    public boolean armorGradient = false;  // переход между цветами
+    public boolean armorShimmer = false;   // мерцание
+    public int timeOfDay = -1;             // -1 как на сервере, 0..24000 своё время суток
+    public int hitSound = 0;               // 0 нет, 1 удар, 2 крит, 3 слабый удар
+    public int totemSound = 0;             // 0 как в игре, 1 тихо, 2 колокольчик
+    public int disorientSound = 0;         // 0 нет, 1 звон, 2 гул
+    public int tabAnim = 0;                // 0 нет, 1 плавное появление, 2 выезд
+    public int chatAnim = 0;               // 0 нет, 1 плавное появление, 2 выезд
+    public int hotbarAnim = 0;             // 0 нет, 1 подпрыгивание выбранного слота, 2 плавный переход
+    public int handShader = 0;             // 0 нет, 1 свечение, 2 неон
+    public boolean handOutline = false;    // обводка руки
+    public int handOutlineColor = 0;       // 0 фиолетовый, 1 белый, 2 золотой
 
     public static class Mark {
         public String name = "Метка";
