@@ -114,6 +114,45 @@
   </section>
 
   <section class="card">
+    <h2>Статистика</h2>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:12px">
+      <div><div class="small">Сейчас онлайн</div><div id="stat-online" style="font-size:1.6rem;font-weight:700">—</div></div>
+      <div><div class="small">Игроков в клиенте</div><div id="stat-players" style="font-size:1.6rem;font-weight:700">—</div></div>
+      <div><div class="small">Обновлено</div><div id="stat-updated" style="font-size:1.1rem;font-weight:700">—</div></div>
+    </div>
+    <p class="small">Цифры берутся из файла <code>stats.json</code> и обновляются вручную. Если значения пустые, данных пока нет.</p>
+  </section>
+
+  <section class="card">
+    <h2>Самый частый вопрос</h2>
+    <p style="color:#FFFFFF"><b>Почему Windows пишет «Неизвестное приложение» или показывает SmartScreen?</b></p>
+    <p>Лаунчер не подписан сертификатом, и Windows не знает издателя. Это не значит, что в файле есть вирус. Нажмите «Подробнее», затем «Выполнить в любом случае». Проверить файл можно по контрольной сумме SHA-256 из описания релиза или на VirusTotal.</p>
+  </section>
+
+  <section class="card">
+    <h2>Частые вопросы</h2>
+    <p style="color:#FFFFFF"><b>Работает ли Aura на Mac или Linux?</b></p>
+    <p>Пока только на Windows 10 и 11 (64-бит).</p>
+    <p style="color:#FFFFFF"><b>Нужно ли покупать Minecraft?</b></p>
+    <p>Да. Aura Client не заменяет игру, для запуска нужна лицензионная копия Minecraft Java Edition.</p>
+    <p style="color:#FFFFFF"><b>Где обновления?</b></p>
+    <p>Кнопка «Скачать лаунчер» ведёт на последний релиз. Новые версии публикуются там же.</p>
+  </section>
+
+  <script>
+    fetch('stats.json', { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (!d) return;
+        var set = function (id, v) { if (v !== null && v !== undefined && v !== '') document.getElementById(id).textContent = v; };
+        set('stat-online', d.online);
+        set('stat-players', d.players);
+        set('stat-updated', d.updated);
+      })
+      .catch(function () {});
+  </script>
+
+  <section class="card">
     <h2>Как установить</h2>
     <ul>
       <li>Скачайте <code>AuraLauncher.exe</code> по кнопке выше.</li>
