@@ -1,5 +1,6 @@
 package dev.aura;
 
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.pack.PackScreen;
@@ -451,9 +452,10 @@ public class AuraScreen extends Screen {
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        int mx = (int) mouseX;
-        int my = (int) mouseY;
+    public boolean mouseClicked(Click click, boolean doubled) {
+        int mx = (int) click.x();
+        int my = (int) click.y();
+        int button = click.button();
         if (popup != null) {
             if (mx >= popupX && mx < popupX + POP_W && my >= popupY && my < popupY + popupHeight(popup)) {
                 int row = (my - popupY - 34) / ROW_H;
@@ -483,7 +485,7 @@ public class AuraScreen extends Screen {
                 }
             }
         }
-        return super.mouseClicked(mouseX, mouseY, button);
+        return super.mouseClicked(click, doubled);
     }
 
     @Override
