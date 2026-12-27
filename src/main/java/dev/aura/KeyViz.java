@@ -38,6 +38,11 @@ public final class KeyViz {
         long window = client.getWindow().getHandle();
         boolean live = client.currentScreen == null;
 
+        // Общая подложка объединяет клавиши и мышь в одну аккуратную HUD-панель.
+        Island.pill(context, -4, -4, WIDTH + 8, HEIGHT + 8, 0xA00A0714);
+        context.fill(1, -3, WIDTH - 1, -2, 0x70C8A8FF);
+        context.fill(-3, 1, -2, HEIGHT - 1, 0x409B78FF);
+
         for (int row = 0; row < ROWS.length; row++) {
             int x = 0;
             int y = row * (KEY + GAP);
