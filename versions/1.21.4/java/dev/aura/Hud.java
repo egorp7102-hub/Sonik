@@ -21,7 +21,10 @@ public final class Hud {
     private static final int WHITE = 0xFFFFFFFF;
     private static int panelColor() {
         int[] colors = {0xFF7A5CFF, 0xFF4C8CFF, 0xFFFF5C9A, 0xFF2EE08A, 0xFFFFC04C};
-        return 0x90000000 | (colors[Math.floorMod(AuraClient.config.hudColor, colors.length)] & 0x00FFFFFF);
+        int color = AuraClient.config.customHudColor >= 0
+                ? AuraClient.config.customHudColor
+                : colors[Math.floorMod(AuraClient.config.hudColor, colors.length)];
+        return 0x90000000 | (color & 0x00FFFFFF);
     }
 
     public static final String[] ELEMENTS = {"info", "keys", "armor", "items", "effects"};
