@@ -4473,14 +4473,23 @@ class AuraLauncher:
                              fill="#A99BC8", font=("Segoe UI", 8, "bold"))
         hero.bind("<Configure>", draw_hero)
 
-        version_row = tk.Frame(page, bg=PAGE_BG)
-        version_row.pack(fill="x", padx=24, pady=(0, 8))
-        tk.Label(version_row, text="MINECRAFT  ·  ВЕРСИЯ",
-                 font=("Segoe UI", 9, "bold"), fg="#C7A9FF", bg=PAGE_BG).pack(side="left")
+        version_card = self._rounded_surface(page, fill="#17102A", outline="#65449A",
+                                              base=PAGE_BG, radius=14)
+        version_card.pack(fill="x", padx=24, pady=(0, 9))
+        version_row = tk.Frame(version_card, bg="#17102A")
+        version_row.pack(fill="x", padx=14, pady=10)
+        version_info = tk.Frame(version_row, bg="#17102A")
+        version_info.pack(side="left", fill="x", expand=True)
+        tk.Label(version_info, text="MINECRAFT  ·  ВЕРСИЯ",
+                 font=("Segoe UI", 9, "bold"), fg="#D4BEFF",
+                 bg="#17102A").pack(anchor="w")
+        tk.Label(version_info, text="Профиль запуска  •  Fabric",
+                 font=("Segoe UI", 8), fg="#A99BC8",
+                 bg="#17102A").pack(anchor="w", pady=(2, 0))
         self.home_version_combo = AuraCombo(
             version_row, textvariable=self.mc_ver_var, values=MC_VERSIONS,
             state="readonly", width=13, font=("Segoe UI", 10))
-        self.home_version_combo.pack(side="right", ipady=2)
+        self.home_version_combo.pack(side="right", ipady=3)
         self.home_version_combo.bind("<<ComboboxSelected>>", self._change_mc_version)
 
         perf_section = tk.Frame(page, bg=PAGE_BG)
