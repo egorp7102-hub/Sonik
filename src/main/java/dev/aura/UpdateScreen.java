@@ -16,7 +16,6 @@ import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
 import java.util.List;
 
 /** Проверка публичных релизов Aura Client на GitHub. */
@@ -46,7 +45,7 @@ public final class UpdateScreen extends Screen {
                 .dimensions(center - 156, y, 100, 20).build());
         addDrawableChild(ButtonWidget.builder(Text.literal("Открыть релиз"), b -> openRelease())
                 .dimensions(center - 50, y, 100, 20).build());
-        addDrawableChild(ButtonWidget.builder(Text.literal("Скачать .jar"), b -> openDownload())
+        addDrawableChild(ButtonWidget.builder(Text.literal("Файл релиза"), b -> openDownload())
                 .dimensions(center + 56, y, 100, 20).build());
         addDrawableChild(ButtonWidget.builder(Text.literal("Назад"), b -> close())
                 .dimensions(center - 60, y + 27, 120, 20).build());
