@@ -36,8 +36,13 @@ public final class Island {
             PlayerListEntry entry = client.getNetworkHandler().getPlayerListEntry(client.player.getUuid());
             if (entry != null) ping = entry.getLatency();
         }
-        String time = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"));
-        String text = "Aura Client  /  " + ping + " ms  /  " + client.getCurrentFps() + " FPS  /  " + time;
+        Config cfg = AuraClient.config;
+        java.util.List<String> parts = new java.util.ArrayList<>();
+        if (cfg.topBarName) parts.add("Aura Client");
+        if (cfg.topBarPing && client.getNetworkHandler() != null) parts.add(ping + " ms");
+        if (cfg.topBarFps) parts.add(client.getCurrentFps() + " FPS");
+        if (cfg.topBarTime) parts.add(LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm")));
+        String text = String.join("  /  ", parts);
         int w = client.textRenderer.getWidth(text) + 34;
         int x = (context.getScaledWindowWidth() - w) / 2;
         int y = 4;
