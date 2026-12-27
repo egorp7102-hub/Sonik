@@ -17,7 +17,7 @@ public final class World {
         }
         // Локальное время суток применяется только к клиентскому миру.
         if (c.timeOfDay >= 0) {
-            client.world.setTimeOfDay(c.timeOfDay);
+            client.world.setTime(client.world.getTime(), c.timeOfDay, false);
         }
         boolean onGround = client.player.isOnGround();
         if (c.jumpRing && wasOnGround && !onGround && client.player.getVelocity().y > 0) {
