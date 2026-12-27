@@ -51,8 +51,7 @@ public class AuraClient implements ClientModInitializer {
             var window = client.getWindow();
             double mx = client.mouse.getX() * window.getScaledWidth() / (double) window.getWidth();
             double my = client.mouse.getY() * window.getScaledHeight() / (double) window.getHeight();
-            double center = window.getScaledWidth() / 2.0;
-            if (my >= 0 && my <= 28 && mx >= center - 210 && mx <= center + 210) {
+            if (Hud.isTopBarHit(client, window.getScaledWidth(), mx, my)) {
                 client.setScreen(new TopBarSettingsScreen());
             }
         }
