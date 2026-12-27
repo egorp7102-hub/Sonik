@@ -6,36 +6,58 @@ import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.text.Text;
 import org.lwjgl.glfw.GLFW;
 
-/** Редактор HUD: элементы перетаскиваются мышью, размер меняется кнопками от 10% до 100%. */
+/** Редактор HUD: выбор элемента, перетаскивание, изменение размера и сброс позиции. */
 public class HudEditScreen extends Screen {
+    private static final String[] LABELS = {"Инфо", "Клавиши", "Броня", "Предметы", "Эффекты"};
     private String selected = "info";
     private String dragged;
     private boolean wasDown;
+    private boolean changed;
     private int offsetX;
     private int offsetY;
 
     public HudEditScreen() {
-        super(Text.literal("Редактор HUD"));
+        super(Text.literal("Aura HUD Editor"));
     }
 
     @Override
     protected void init() {
         Hud.editing = true;
-        int y = height / 2 + 20;
-        button("Размер -10%", width / 2 - 155, y, () -> resize(-10));
-        button("Размер +10%", width / 2 + 5, y, () -> resize(10));
-        button("Сбросить всё", width / 2 - 155, y + 24, () -> { AuraClient.config.hud.clear(); AuraClient.config.save(); });
-        button("Готово", width / 2 + 5, y + 24, () -> close());
+        int selectorWidth = Math.min(78, Math.max(54, (width - 24) / Hud.ELEMENTS.length));
+        int total = selectorWidth * Hud.ELEMENTS.length;
+        int startX = (width - total) / 2;
+        for (int i = 0; i < Hud.ELEMENTS.length; i++) {
+            String id = Hud.ELEMENTS[i];
+            String label = LABELS[i];
+            button(label, startX + i * selectorWidth, 20, selectorWidth - 3, 20, () -> selected = id);
+        }
+
+        int y = height / 2 + 42;
+        button("Размер -10%", width / 2 - 155, y, 150, 20, () -> resize(-10));
+        button("Размер +10%", width / 2 + 5, y, 150, 20, () -> resize(10));
+        button("Сбросить элемент", width / 2 - 155, y + 24, 150, 20, this::resetSelected);
+        button("Сбросить всё", width / 2 + 5, y + 24, 150, 20, this::resetAll);
+        button("Готово", width / 2 - 75, y + 50, 150, 20, this::close);
     }
 
-    private void button(String label, int x, int y, Runnable action) {
+    private void button(String label, int x, int y, int w, int h, Runnable action) {
         addDrawableChild(ButtonWidget.builder(Text.literal(label), pressed -> action.run())
-                .dimensions(x, y, 150, 20).build());
+                .dimensions(x, y, w, h).build());
     }
 
     private void resize(int step) {
         Config.Pos pos = Hud.position(selected);
         pos.scale = Math.max(10, Math.min(100, pos.scale + step));
+        AuraClient.config.save();
+    }
+
+    private void resetSelected() {
+        AuraClient.config.hud.remove(selected);
+        AuraClient.config.save();
+    }
+
+    private void resetAll() {
+        AuraClient.config.hud.clear();
         AuraClient.config.save();
     }
 
@@ -52,9 +74,18 @@ public class HudEditScreen extends Screen {
             context.fill(b[0] - 1, b[1], b[0], b[1] + b[3], color);
             context.fill(b[0] + b[2], b[1], b[0] + b[2] + 1, b[1] + b[3], color);
         }
-        context.drawCenteredTextWithShadow(textRenderer, "Перетаскивай элементы мышью", width / 2, height / 2 - 8, 0xFFFFFFFF);
-        context.drawCenteredTextWithShadow(textRenderer, "Выбрано: " + selected + ", размер " + Hud.position(selected).scale + "%",
-                width / 2, height / 2 + 6, 0xFFB48CFF);
+        context.drawCenteredTextWithShadow(textRenderer, "Выбери элемент сверху или перетащи его мышью",
+                width / 2, height / 2 - 15, 0xFFFFFFFF);
+        context.drawCenteredTextWithShadow(textRenderer,
+                "Выбрано: " + labelFor(selected) + "  •  Размер: " + Hud.position(selected).scale + "%",
+                width / 2, height / 2 + 2, 0xFFB48CFF);
+    }
+
+    private String labelFor(String id) {
+        for (int i = 0; i < Hud.ELEMENTS.length; i++) {
+            if (Hud.ELEMENTS[i].equals(id)) return LABELS[i];
+        }
+        return id;
     }
 
     /** Без размытия, иначе элементы HUD плохо видно. */
@@ -67,11 +98,13 @@ public class HudEditScreen extends Screen {
         if (down && !wasDown) {
             for (String id : Hud.ELEMENTS) {
                 int[] b = Hud.BOUNDS.get(id);
-                if (b != null && mouseX >= b[0] && mouseX <= b[0] + b[2] && mouseY >= b[1] && mouseY <= b[1] + b[3]) {
+                if (b != null && mouseX >= b[0] && mouseX <= b[0] + b[2]
+                        && mouseY >= b[1] && mouseY <= b[1] + b[3]) {
                     selected = id;
                     dragged = id;
                     offsetX = mouseX - b[0];
                     offsetY = mouseY - b[1];
+                    break;
                 }
             }
         }
@@ -79,15 +112,22 @@ public class HudEditScreen extends Screen {
             Config.Pos pos = Hud.position(dragged);
             pos.x = Math.max(0f, Math.min(0.98f, (mouseX - offsetX) / (float) width));
             pos.y = Math.max(0f, Math.min(0.98f, (mouseY - offsetY) / (float) height));
-            AuraClient.config.save();
+            changed = true;
         }
-        if (!down) dragged = null;
+        if (!down && wasDown) {
+            dragged = null;
+            if (changed) {
+                AuraClient.config.save();
+                changed = false;
+            }
+        }
         wasDown = down;
     }
 
     @Override
     public void removed() {
         Hud.editing = false;
+        if (changed) AuraClient.config.save();
         AuraClient.config.save();
     }
 
