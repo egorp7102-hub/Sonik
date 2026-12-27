@@ -299,6 +299,9 @@ public class AuraScreen extends Screen {
                 toggle(out, "FPS", "Счётчик кадров", () -> c.fps, () -> c.fps = !c.fps);
                 toggle(out, "Координаты", "XYZ игрока", () -> c.coords, () -> c.coords = !c.coords);
                 toggle(out, "Пинг", "Задержка до сервера", () -> c.ping, () -> c.ping = !c.ping);
+                toggle(out, "Направление", "Показывать сторону света, куда смотришь", () -> c.directionHud, () -> c.directionHud = !c.directionHud);
+                toggle(out, "Биом", "Название текущего биома", () -> c.biomeHud, () -> c.biomeHud = !c.biomeHud);
+                toggle(out, "Здоровье и голод", "Текущие значения здоровья и шкалы еды", () -> c.vitalsHud, () -> c.vitalsHud = !c.vitalsHud);
                 toggle(out, "Клавиатура и мышь", "Кнопки светятся при нажатии", () -> c.keys, () -> c.keys = !c.keys);
                 toggle(out, "Броня", "Броня и её прочность", () -> c.armor, () -> c.armor = !c.armor);
                 toggle(out, "Друзья", "Кто из друзей на сервере", () -> c.friends, () -> c.friends = !c.friends);
