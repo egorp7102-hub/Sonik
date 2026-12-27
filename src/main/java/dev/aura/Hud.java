@@ -20,7 +20,7 @@ import java.util.Map;
 
 public final class Hud {
     private static final int WHITE = 0xFFFFFFFF;
-    private static final int PANEL = 0x90100E22;
+    private static int panelColor() {\n        int[] colors = {0xFF7A5CFF, 0xFF4C8CFF, 0xFFFF5C9A, 0xFF2EE08A, 0xFFFFC04C};\n        return 0x90000000 | (colors[Math.floorMod(AuraClient.config.hudColor, colors.length)] & 0x00FFFFFF);\n    }
     private static final int PRESSED = 0xD0783CFF;
 
     /** Элементы, которые можно двигать, и их место по умолчанию. */
@@ -82,7 +82,7 @@ public final class Hud {
             };
             if (editing && size[1] == 0) {
                 size = new int[]{70, 16};
-                context.fill(0, 0, 70, 16, PANEL);
+                context.fill(0, 0, 70, 16, panelColor());
                 context.drawTextWithShadow(client.textRenderer, id, 4, 4, WHITE);
             }
             context.getMatrices().popMatrix();
