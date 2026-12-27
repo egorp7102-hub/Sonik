@@ -92,8 +92,8 @@ public class AuraScreen extends Screen {
     @Override
     protected void init() {
         applyTheme();
-        panelW = Math.min(width - 16, 720);
-        panelH = Math.min(height - 16, 420);
+        panelW = Math.min(width - 24, 840);
+        panelH = Math.min(height - 24, 500);
         left = (width - panelW) / 2;
         top = (height - panelH) / 2;
         cardW = (panelW - 148 - GAP) / 2;
@@ -270,28 +270,41 @@ public class AuraScreen extends Screen {
     @Override
     public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
         super.renderBackground(context, mouseX, mouseY, delta);
+        Hud.pill(context, left - 3, top - 3, panelW + 6, panelH + 6, 0x887A3CFF);
+        Hud.pill(context, left - 1, top - 1, panelW + 2, panelH + 2, 0xAA39206A);
         Hud.pill(context, left, top, panelW, panelH, PANEL);
-        Hud.pill(context, left + 8, top + 8, 112, panelH - 16, 0xCC0B0918);
-        context.fill(left + 124, top + 42, left + panelW - 10, top + 43, 0xFF2A2650);
-        Hud.pill(context, left + 16, top + 12, 26, 26, ACCENT);
-        context.drawCenteredTextWithShadow(textRenderer, "A", left + 29, top + 21, 0xFFFFFFFF);
-        context.drawTextWithShadow(textRenderer, "AURA", left + 48, top + 17, TEXT);
-        context.drawTextWithShadow(textRenderer, "CLIENT", left + 48, top + 28, MUTED);
-        context.drawTextWithShadow(textRenderer, "Aura Client", left + 132, top + 16, TEXT);
-        int profileX = left + panelW - 112;
-        Hud.pill(context, profileX, top + 11, 96, 24, CARD);
-        context.drawTextWithShadow(textRenderer, "DEFAULT  v", profileX + 12, top + 19, MUTED);
-        context.fill(left + 124, top + 42, left + panelW - 10, top + 43, 0xFF2A2650);
+        Hud.pill(context, left + 8, top + 8, 112, panelH - 16, 0xE6080712);
+        context.fill(left + 124, top + 43, left + panelW - 10, top + 44, 0xFF49316F);
+
+        Hud.pill(context, left + 16, top + 12, 28, 28, ACCENT);
+        context.drawCenteredTextWithShadow(textRenderer, "A", left + 30, top + 22, 0xFFFFFFFF);
+        context.drawTextWithShadow(textRenderer, "AURA", left + 51, top + 16, TEXT);
+        context.drawTextWithShadow(textRenderer, "CLIENT", left + 51, top + 28, MUTED);
+        context.drawTextWithShadow(textRenderer, "Настройки клиента", left + 132, top + 17, TEXT);
+        context.drawTextWithShadow(textRenderer, "Игровые функции и оформление",
+                left + 132, top + 29, MUTED);
+
+        int profileX = left + panelW - 124;
+        Hud.pill(context, profileX, top + 11, 108, 26, CARD);
+        context.drawTextWithShadow(textRenderer, "ПРОФИЛЬ  DEFAULT  v",
+                profileX + 8, top + 20, 0xFFD7C9FF);
+        context.drawTextWithShadow(textRenderer, "x", left + panelW - 20, top + 18, 0xFFE5D9FF);
+        context.fill(left + 124, top + 43, left + panelW - 10, top + 44, 0xFF49316F);
 
         for (int i = 0; i < TABS.length; i++) {
             int tabX = left + 10;
-            int tabY = top + 48 + i * 25;
+            int tabY = top + 50 + i * 25;
             int w = 108;
             boolean active = query.isEmpty() && tab == i;
             boolean hover = mouseX >= tabX && mouseX < tabX + w && mouseY >= tabY && mouseY < tabY + 21;
-            if (active) Hud.pill(context, tabX, tabY, w, 21, ACCENT);
-            else if (hover) Hud.pill(context, tabX, tabY, w, 21, CARD_HOVER);
-            context.drawTextWithShadow(textRenderer, TABS[i], tabX + 8, tabY + 7, active ? 0xFFFFFFFF : MUTED);
+            if (active) {
+                Hud.pill(context, tabX, tabY, w, 21, ACCENT);
+                context.fill(tabX, tabY + 5, tabX + 2, tabY + 16, 0xFFFFFFFF);
+            } else if (hover) {
+                Hud.pill(context, tabX, tabY, w, 21, CARD_HOVER);
+            }
+            context.drawTextWithShadow(textRenderer, TABS[i], tabX + 9, tabY + 7,
+                    active ? 0xFFFFFFFF : MUTED);
         }
 
         for (int i = 0; i < shown.size(); i++) {
@@ -299,30 +312,35 @@ public class AuraScreen extends Screen {
             if (row < 0 || row >= visibleRows) continue;
             Mod mod = shown.get(i);
             int x = left + 132 + (i % 2) * (cardW + GAP);
-            int y = top + 78 + row * (CARD_H + GAP);
+            int y = top + 80 + row * (CARD_H + GAP);
             boolean hover = mouseX >= x && mouseX < x + cardW && mouseY >= y && mouseY < y + CARD_H;
             boolean on = mod.on != null && mod.on.get();
             Hud.pill(context, x, y, cardW, CARD_H, hover ? CARD_HOVER : CARD);
-            if (on) context.fill(x + 1, y + 6, x + 3, y + CARD_H - 6, ACCENT);
-            context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(mod.name, cardW - 46), x + 8, y + 6, TEXT);
-            context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(mod.desc, cardW - 14), x + 8, y + 18, MUTED);
+            if (on) context.fill(x + 1, y + 7, x + 3, y + CARD_H - 7, ACCENT);
+            context.drawTextWithShadow(textRenderer,
+                    textRenderer.trimToWidth(mod.name, cardW - 48), x + 9, y + 7, TEXT);
+            context.drawTextWithShadow(textRenderer,
+                    textRenderer.trimToWidth(mod.desc, cardW - 18), x + 9, y + 20, MUTED);
             if (mod.on != null) {
-                int sx = x + cardW - 26;
-                Hud.pill(context, sx, y + 5, 20, 10, on ? ACCENT : 0xFF3A3658);
-                int knob = on ? sx + 11 : sx + 1;
-                context.fill(knob, y + 6, knob + 8, y + 14, 0xFFFFFFFF);
+                int sx = x + cardW - 27;
+                Hud.pill(context, sx, y + 7, 21, 11, on ? ACCENT : 0xFF39334F);
+                int knob = on ? sx + 12 : sx + 1;
+                Hud.pill(context, knob, y + 8, 9, 9, 0xFFFFFFFF);
             } else if (mod.value != null) {
-                context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(mod.value.get(), cardW - 70), x + 8, y + 28, ACCENT);
-                context.drawTextWithShadow(textRenderer, "›", x + cardW - 12, y + 6, MUTED);
+                context.drawTextWithShadow(textRenderer,
+                        textRenderer.trimToWidth(mod.value.get(), cardW - 72), x + 9, y + 31, ACCENT);
+                context.drawTextWithShadow(textRenderer, "›", x + cardW - 13, y + 7, MUTED);
             } else {
-                context.drawTextWithShadow(textRenderer, "›", x + cardW - 12, y + 6, ACCENT);
+                context.drawTextWithShadow(textRenderer, "›", x + cardW - 13, y + 7, ACCENT);
             }
         }
         if (shown.isEmpty()) {
-            context.drawCenteredTextWithShadow(textRenderer, "Ничего не найдено", width / 2, top + 80, MUTED);
+            context.drawCenteredTextWithShadow(textRenderer, "Ничего не найдено",
+                    width / 2, top + 90, MUTED);
         }
-        context.drawCenteredTextWithShadow(textRenderer, "Aura Client 1.21.4  •  Right Shift: меню  •  C: зум  •  Left Alt: свободная камера",
-                width / 2, top + panelH - 14, MUTED);
+        context.drawCenteredTextWithShadow(textRenderer,
+                "AURA CLIENT  •  RIGHT SHIFT: МЕНЮ  •  ESC: ЗАКРЫТЬ",
+                width / 2, top + panelH - 18, MUTED);
     }
 
     @Override
