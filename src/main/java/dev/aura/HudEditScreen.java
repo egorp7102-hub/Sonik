@@ -35,7 +35,7 @@ public class HudEditScreen extends Screen {
 
     private void resize(int step) {
         Config.Pos pos = Hud.position(selected);
-        pos.scale = Math.max(10, Math.min(150, pos.scale + step));
+        pos.scale = Math.max(10, Math.min(100, pos.scale + step));
         AuraClient.config.save();
     }
 
