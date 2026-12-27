@@ -179,6 +179,25 @@ public final class Hud {
         return new int[]{y == 0 ? 0 : 44, y};
     }
 
+
+    /** Мягкое косметическое кольцо вокруг прицела; не меняет механику игры. */
+    private static void auraPulse(DrawContext context, MinecraftClient client, Config config) {
+        if (!config.auraPulse) return;
+        int cx = context.getScaledWindowWidth() / 2;
+        int cy = context.getScaledWindowHeight() / 2;
+        double phase = (System.currentTimeMillis() % 1800L) / 1800.0 * Math.PI * 2.0;
+        int strength = Math.max(1, Math.min(3, config.auraPulseStrength));
+        int radius = 13 + (int) Math.round((Math.sin(phase) + 1.0) * (2 + strength));
+        int alpha = 45 + strength * 24;
+        int color = (alpha << 24) | (crosshairColor() & 0x00FFFFFF);
+        for (int angle = 0; angle < 360; angle += 3) {
+            double radians = Math.toRadians(angle);
+            int x = cx + (int) Math.round(Math.cos(radians) * radius);
+            int y = cy + (int) Math.round(Math.sin(radians) * radius);
+            context.fill(x, y, x + 2, y + 2, color);
+        }
+    }
+
     private static int[] items(DrawContext context, MinecraftClient client, Config config) {
         int y = 0;
         if (config.items) {
@@ -227,6 +246,7 @@ public final class Hud {
         Island.hotkeys(context, client, 6, panelY);
         Marks.hud(context, client);
         Marks.healthTags(context, client);
+        auraPulse(context, client, config);
         int x = width / 2 + 10;
         int y = height - 52;
         float saturation = client.player.getHungerManager().getSaturationLevel();
