@@ -74,7 +74,7 @@ public final class ScreenshotGalleryScreen extends Screen {
                         client.setScreen(this);
                     }, Text.literal("Удалить скриншот?"),
                             Text.literal(name + " будет удалён без возможности восстановления."),
-                            Text.literal("Удалить"), Text.literal("Отмена")))
+                            Text.literal("Удалить"), Text.literal("Отмена"))))
                     .dimensions(width - 80, y, 68, 20).build());
         }
 
