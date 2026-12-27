@@ -178,6 +178,29 @@ public final class Hud {
             int px = mapX + gx * mapSize / cells, py = mapY + gz * mapSize / cells;
             int rgb = minimapTerrainCache[gx * cells + gz];
             context.fill(px, py, px + cell, py + cell, 0xFF000000 | (rgb & 0xFFFFFF));
+
+            // Подсвечиваем береговую линию, чтобы границы воды были заметнее.
+            boolean water = ((rgb >> 16) & 255) == 35 && ((rgb >> 8) & 255) == 105;
+            if (water) {
+                boolean touchesLand = false;
+                if (gx > 0) {
+                    int neighbor = minimapTerrainCache[(gx - 1) * cells + gz];
+                    touchesLand |= !(((neighbor >> 16) & 255) == 35 && ((neighbor >> 8) & 255) == 105);
+                }
+                if (gx + 1 < cells) {
+                    int neighbor = minimapTerrainCache[(gx + 1) * cells + gz];
+                    touchesLand |= !(((neighbor >> 16) & 255) == 35 && ((neighbor >> 8) & 255) == 105);
+                }
+                if (gz > 0) {
+                    int neighbor = minimapTerrainCache[gx * cells + gz - 1];
+                    touchesLand |= !(((neighbor >> 16) & 255) == 35 && ((neighbor >> 8) & 255) == 105);
+                }
+                if (gz + 1 < cells) {
+                    int neighbor = minimapTerrainCache[gx * cells + gz + 1];
+                    touchesLand |= !(((neighbor >> 16) & 255) == 35 && ((neighbor >> 8) & 255) == 105);
+                }
+                if (touchesLand) context.fill(px, py, px + cell, py + cell, 0xFF75DDF5);
+            }
         }
         context.fill(cx, mapY, cx + 1, mapY + mapSize, 0x554B4270);
         context.fill(mapX, cy, mapX + mapSize, cy + 1, 0x554B4270);
