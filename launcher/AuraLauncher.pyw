@@ -4262,8 +4262,27 @@ class AuraLauncher:
 
     def _build_settings(self):
         page = tk.Frame(self.root, bg=PAGE_BG, highlightthickness=1, highlightbackground="#2A2147")
-        card = self._card(page)
-        card.pack(fill="x", padx=22, pady=22)
+        shell = tk.Frame(page, bg=PAGE_BG)
+        shell.pack(fill="both", expand=True, padx=10, pady=10)
+        canvas = tk.Canvas(shell, bg=PAGE_BG, highlightthickness=0, height=560)
+        scrollbar = ttk.Scrollbar(shell, orient="vertical", command=canvas.yview)
+        canvas.configure(yscrollcommand=scrollbar.set)
+        scrollbar.pack(side="right", fill="y")
+        canvas.pack(side="left", fill="both", expand=True)
+        content = tk.Frame(canvas, bg=PAGE_BG)
+        window_id = canvas.create_window((0, 0), window=content, anchor="nw")
+
+        def update_scroll_region(_event=None):
+            canvas.configure(scrollregion=canvas.bbox("all"))
+
+        def resize_content(event):
+            canvas.itemconfigure(window_id, width=event.width)
+
+        content.bind("<Configure>", update_scroll_region)
+        canvas.bind("<Configure>", resize_content)
+
+        card = self._card(content)
+        card.pack(fill="x", padx=12, pady=12)
         self._caption(card, "НАСТРОЙКИ").pack(anchor="w", padx=18, pady=(16, 0))
         self.ram_scale = tk.Scale(card, from_=1, to=MAX_RAM_GB, orient="horizontal", variable=self.ram_var,
                                   label="ПАМЯТЬ (ГБ)", font=("Segoe UI", 9, "bold"), bg=CARD_BG, fg=SUBTEXT_COLOR,
@@ -4308,11 +4327,21 @@ class AuraLauncher:
         self._small_button(card, "Подобрать под моё железо", self._tune_now, bg="#6B32E8").pack(
             anchor="w", padx=18, pady=(8, 0))
         tk.Checkbutton(card, text="Слабый ПК (без анимации кнопки)", variable=self.is_low_pc_mode,
-                       **style).pack(anchor="w", padx=14, pady=(4, 0))
+                       command=self._save_settings, **style).pack(anchor="w", padx=14, pady=(4, 0))
         self._caption(card, "РЕСУРСПАК").pack(anchor="w", padx=18, pady=(14, 4))
         pack_box = ttk.Combobox(card, textvariable=self.pack_var, values=PACK_CHOICES, state="readonly")
-        pack_box.pack(fill="x", padx=18, pady=(0, 18))
+        pack_box.pack(fill="x", padx=18, pady=(0, 12))
         pack_box.bind("<<ComboboxSelected>>", lambda _event: self._toggle_weapons())
+
+        self._caption(card, "РЕЗЕРВНЫЕ КОПИИ И ПАПКИ").pack(anchor="w", padx=18, pady=(4, 4))
+        actions = tk.Frame(card, bg=CARD_BG)
+        actions.pack(fill="x", padx=18, pady=(0, 10))
+        self._small_button(actions, "Экспорт настроек", self._export_settings).pack(side="left", padx=(0, 6))
+        self._small_button(actions, "Импорт настроек", self._import_settings).pack(side="left")
+        self._small_button(actions, "Папка Aura", lambda: open_folder(DATA_DIR)).pack(
+            anchor="w", padx=18, pady=(0, 6))
+        self._small_button(actions, "Папка Minecraft", lambda: open_folder(self.game_dir)).pack(
+            anchor="w", padx=18, pady=(0, 16))
         return page
 
     def _redraw_background(self, event):
