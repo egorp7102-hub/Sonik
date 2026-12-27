@@ -74,8 +74,20 @@ public final class AccountScreen extends Screen {
 
     private void loadAccounts() {
         try {
-            Path gameDir = FabricLoader.getInstance().getGameDir();
-            Path dataDir = gameDir.getParent();
+            Path gameDir = FabricLoader.getInstance().getGameDir().toAbsolutePath().normalize();
+            Path dataDir = gameDir;
+            // Launcher stores accounts.json beside its executable. Versioned instances may be
+            // nested under clean_minecraft/instances/<version>, so search parent folders too.
+            for (int i = 0; i < 4 && dataDir != null; i++) {
+                Path candidate = dataDir.resolve("accounts.json");
+                if (Files.isRegularFile(candidate)) {
+                    dataDir = dataDir;
+                    break;
+                }
+                Path parentDir = dataDir.getParent();
+                if (parentDir == null) break;
+                dataDir = parentDir;
+            }
             if (dataDir == null) dataDir = FabricLoader.getInstance().getConfigDir();
             accountsFile = dataDir.resolve("accounts.json");
             if (Files.isRegularFile(accountsFile)) {
