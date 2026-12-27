@@ -15,7 +15,8 @@
     "PostEffectInvoker",
     "FireMixin",
     "TotemMixin",
-    "FogMixin"
+    "FogMixin",
+    "ArmorColorMixin"
   ],
   "injectors": {
     "defaultRequire": 1
