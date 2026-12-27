@@ -24,7 +24,7 @@ public class HudEditScreen extends Screen {
         int y = height / 2 + 20;
         button("Размер -10%", width / 2 - 155, y, () -> resize(-10));
         button("Размер +10%", width / 2 + 5, y, () -> resize(10));
-        button("Сбросить всё", width / 2 - 155, y + 24, () -> AuraClient.config.hud.clear());
+        button("Сбросить всё", width / 2 - 155, y + 24, () -> { AuraClient.config.hud.clear(); AuraClient.config.save(); });
         button("Готово", width / 2 + 5, y + 24, () -> close());
     }
 
@@ -35,7 +35,8 @@ public class HudEditScreen extends Screen {
 
     private void resize(int step) {
         Config.Pos pos = Hud.position(selected);
-        pos.scale = Math.max(10, Math.min(100, pos.scale + step));
+        pos.scale = Math.max(10, Math.min(150, pos.scale + step));
+        AuraClient.config.save();
     }
 
     @Override
@@ -78,6 +79,7 @@ public class HudEditScreen extends Screen {
             Config.Pos pos = Hud.position(dragged);
             pos.x = Math.max(0f, Math.min(0.98f, (mouseX - offsetX) / (float) width));
             pos.y = Math.max(0f, Math.min(0.98f, (mouseY - offsetY) / (float) height));
+            AuraClient.config.save();
         }
         if (!down) dragged = null;
         wasDown = down;
