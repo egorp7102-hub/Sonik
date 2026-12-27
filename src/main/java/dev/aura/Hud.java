@@ -170,6 +170,17 @@ public final class Hud {
         context.fill(x, y, x + size, y + size, 0xF0181428);
         context.drawTextWithShadow(client.textRenderer, "AURA MAP", x + 7, y + 5, 0xFFE5D8FF);
         context.drawTextWithShadow(client.textRenderer, Math.round(range) + "m", x + size - 29, y + 5, 0xFFBFADEB);
+        // Компас показывает направление взгляда игрока относительно сторон света.
+        String facing = switch (client.player.getHorizontalFacing()) {
+            case NORTH -> "СЕВЕР";
+            case SOUTH -> "ЮГ";
+            case EAST -> "ВОСТОК";
+            case WEST -> "ЗАПАД";
+            default -> "—";
+        };
+        int compassWidth = client.textRenderer.getWidth(facing);
+        context.drawTextWithShadow(client.textRenderer, facing,
+                cx - compassWidth / 2, mapY - 10, 0xFFFFD98A);
 
         // Поверхность обновляется по таймеру/перемещению, а не на каждом кадре.
         int cells = 25, cell = Math.max(2, mapSize / cells);
