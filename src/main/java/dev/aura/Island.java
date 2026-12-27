@@ -19,10 +19,14 @@ public final class Island {
     private static long last;
 
     /** Плашка с закруглёнными углами. */
+    /** Плашка с мягко закруглёнными углами. */
     public static void pill(DrawContext c, int x, int y, int w, int h, int color) {
-        c.fill(x + 2, y, x + w - 2, y + h, color);
-        c.fill(x, y + 2, x + w, y + h - 2, color);
-        c.fill(x + 1, y + 1, x + w - 1, y + h - 1, color);
+        if (w <= 0 || h <= 0) return;
+        int radius = Math.min(4, Math.min(w / 2, h / 2));
+        for (int row = 0; row < h; row++) {
+            int inset = row < radius ? radius - row : (row >= h - radius ? row - (h - radius) + 1 : 0);
+            c.fill(x + inset, y + row, x + w - inset, y + row + 1, color);
+        }
     }
 
     public static void top(DrawContext context, MinecraftClient client) {
@@ -87,10 +91,10 @@ public final class Island {
         context.drawTextWithShadow(client.textRenderer, hearts, x + w - client.textRenderer.getWidth(hearts) - 6, y + 17, 0xFFFF6A7A);
         int barX = x + 33;
         int barW = w - 40;
-        context.fill(barX, y + 28, barX + barW, y + 31, 0xFF2A2640);
+        pill(context, barX, y + 28, barW, 3, 0xFF2A2640);
         float share = Math.max(0f, Math.min(1f, shownHealth / max));
         int color = share > 0.5f ? 0xFF9B6BFF : share > 0.25f ? 0xFFFFC928 : 0xFFFF4050;
-        context.fill(barX, y + 28, barX + (int) (barW * share), y + 31, color);
+        pill(context, barX, y + 28, (int) (barW * share), 3, color);
     }
 
     /** Кто рядом: игроки в заданной дистанции, ближайшие сверху. */
