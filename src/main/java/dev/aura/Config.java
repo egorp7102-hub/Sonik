@@ -126,6 +126,7 @@ public class Config {
     public boolean topBarTime = true;
     public boolean durability = true; // прочность предмета и брони у прицела
     public boolean keySounds = false; // звуки нажатия клавиш и мыши
+    public boolean uiSounds = true; // звуки интерфейса Aura
     public int keySoundVolume = 3;    // 1..5
     public boolean shulkerTip = true; // содержимое шалкера в подсказке
     public int menuQuery = 0;
