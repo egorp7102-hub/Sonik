@@ -4144,6 +4144,11 @@ class AuraLauncher:
         self.version_var.trace_add("write", lambda *_: self.version_title.set(self.version_var.get() or "не установлена"))
 
         self._build_sidebar()
+        # Создаём строку состояния до построения страниц: некоторые страницы
+        # обновляют статус уже во время своей инициализации.
+        self.status_label = tk.Label(self.root, text="Статус: Ожидание запуска", font=("Segoe UI", 9),
+                                     fg=SUBTEXT_COLOR, bg="#0A0712", padx=10, pady=3)
+        self.status_label.place(relx=0.5, x=SIDEBAR_W // 2, rely=1.0, y=-16, anchor="s")
         self.pages = {
             "home": self._build_home(),
             "profile": self._build_profile(),
@@ -4159,9 +4164,6 @@ class AuraLauncher:
             "settings": self._build_settings(),
             "about": self._build_about(),
         }
-        self.status_label = tk.Label(self.root, text="Статус: Ожидание запуска", font=("Segoe UI", 9),
-                                     fg=SUBTEXT_COLOR, bg="#0A0712", padx=10, pady=3)
-        self.status_label.place(relx=0.5, x=SIDEBAR_W // 2, rely=1.0, y=-16, anchor="s")
         self.current_page = None
         self.root.bind("<Control-Return>", self._hotkey_launch)
         self._journal_refresh()
