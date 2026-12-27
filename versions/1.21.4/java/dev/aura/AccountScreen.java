@@ -74,7 +74,7 @@ public final class AccountScreen extends Screen {
         try {
             Path gameDir = FabricLoader.getInstance().getGameDir();
             Path dataDir = gameDir.getParent();
-            if (dataDir == null) dataDir = FabricLoader.getInstance().getConfigDir().getParent();
+            if (dataDir == null) dataDir = FabricLoader.getInstance().getConfigDir();
             accountsFile = dataDir.resolve("accounts.json");
             if (Files.isRegularFile(accountsFile)) {
                 root = JsonParser.parseString(Files.readString(accountsFile)).getAsJsonObject();
