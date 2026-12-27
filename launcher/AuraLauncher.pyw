@@ -3656,93 +3656,204 @@ class AuraLauncher:
     def _build_mods(self):
         self.mod_loaded = False
         self.mod_info = {}
+        self.mod_offset = 0
+        self.mod_limit = 30
+        self.mod_total = 0
+        self.mod_category = "mod"
+        self.mod_page_busy = False
         page = tk.Frame(self.root, bg=PAGE_BG, highlightthickness=1, highlightbackground="#2A2147")
         card = self._card(page)
-        card.pack(fill="x", padx=22, pady=22)
-        self._caption(card, "СКАЧАТЬ МОД С MODRINTH").pack(anchor="w", padx=18, pady=(16, 6))
+        card.pack(fill="both", expand=True, padx=22, pady=22)
+        self._caption(card, "КАТАЛОГ MODRINTH").pack(anchor="w", padx=18, pady=(16, 6))
+
+        categories = tk.Frame(card, bg=CARD_BG)
+        categories.pack(fill="x", padx=18, pady=(0, 10))
+        self.mod_category_buttons = {}
+        for key, title in (("mod", "Mods"), ("resourcepack", "Resource Packs"),
+                           ("shader", "Shaders"), ("datapack", "Data Packs"),
+                           ("plugin", "Plugins"), ("modpack", "Modpacks")):
+            btn = self._small_button(categories, title, lambda value=key: self._set_mod_category(value))
+            btn.pack(side="left", padx=(0, 5), pady=2)
+            self.mod_category_buttons[key] = btn
+
         bar = tk.Frame(card, bg=CARD_BG)
         bar.pack(fill="x", padx=18)
         self.mod_query = tk.StringVar()
         entry = tk.Entry(bar, textvariable=self.mod_query, bg="#0B0E15", fg=TEXT_COLOR, insertbackground=TEXT_COLOR,
                          relief="flat", font=("Segoe UI", 10))
         entry.pack(side="left", fill="x", expand=True, ipady=6)
-        entry.bind("<Return>", lambda _e: self._search_mods())
-        self._small_button(bar, "Найти", self._search_mods, bg="#6B32E8").pack(side="left", padx=(8, 0))
-        tree = ttk.Treeview(card, columns=("name", "author", "downloads"), show="headings", height=8,
+        entry.bind("<Return>", lambda _e: self._search_mods(reset=True))
+        self._small_button(bar, "Найти", lambda: self._search_mods(reset=True), bg="#6B32E8").pack(side="left", padx=(8, 0))
+
+        tree = ttk.Treeview(card, columns=("name", "author", "downloads"), show="headings", height=10,
                             style="Aura.Treeview", selectmode="browse")
-        for key, title, width in (("name", "Мод", 280), ("author", "Автор", 140), ("downloads", "Скачиваний", 110)):
+        for key, title, width in (("name", "Проект", 280), ("author", "Автор", 140), ("downloads", "Скачиваний", 110)):
             tree.heading(key, text=title)
             tree.column(key, width=width, anchor="w")
-        tree.pack(fill="x", padx=18, pady=(10, 0))
+        tree.pack(fill="both", expand=True, padx=18, pady=(10, 0))
         tree.bind("<<TreeviewSelect>>", self._show_mod_desc)
         self.mod_tree = tree
-        self.mod_desc = tk.Label(card, text="Выбери мод в списке", font=("Segoe UI", 9), fg="#8F86B8", bg=CARD_BG,
-                                 wraplength=540, justify="left", anchor="w")
+        self.mod_desc = tk.Label(card, text="Выбери категорию и нажми «Найти»", font=("Segoe UI", 9),
+                                 fg="#8F86B8", bg=CARD_BG, wraplength=540, justify="left", anchor="w")
         self.mod_desc.pack(fill="x", padx=18, pady=(8, 0))
-        buttons = tk.Frame(card, bg=CARD_BG)
-        buttons.pack(fill="x", padx=18, pady=(10, 16))
-        self._small_button(buttons, "Установить выбранный мод", self._install_selected_mod, bg="#6B32E8").pack(
-            side="left")
-        self._small_button(buttons, "Папка модов", self.open_mods_folder).pack(side="left", padx=(8, 0))
+
+        footer = tk.Frame(card, bg=CARD_BG)
+        footer.pack(fill="x", padx=18, pady=(10, 16))
+        self.mod_page_label = tk.Label(footer, text="Страница 1", font=("Segoe UI", 9), fg="#8F86B8", bg=CARD_BG)
+        self.mod_page_label.pack(side="left")
+        self.mod_prev_btn = self._small_button(footer, "← Назад", lambda: self._search_mods(reset=False, direction=-1))
+        self.mod_prev_btn.pack(side="right", padx=(6, 0))
+        self.mod_next_btn = self._small_button(footer, "Дальше →", lambda: self._search_mods(reset=False, direction=1))
+        self.mod_next_btn.pack(side="right")
+        self._small_button(footer, "Установить выбранный", self._install_selected_mod, bg="#6B32E8").pack(side="left")
+        self._small_button(footer, "Папка", self.open_mods_folder).pack(side="left", padx=(8, 0))
         return page
 
-    def _search_mods(self):
+    def _set_mod_category(self, category):
+        if category == self.mod_category:
+            return
+        self.mod_category = category
+        self.mod_offset = 0
+        self._search_mods(reset=True)
+
+    def _search_mods(self, reset=True, direction=0):
+        if self.mod_page_busy:
+            return
+        if reset:
+            self.mod_offset = 0
+        else:
+            next_offset = self.mod_offset + direction * self.mod_limit
+            if next_offset < 0 or (direction > 0 and next_offset >= self.mod_total):
+                return
+            self.mod_offset = next_offset
         query = self.mod_query.get().strip()
         mc = self.mc_ver
-        self.mod_loaded = True
-        self.mod_desc.config(text="Ищу на Modrinth...")
+        category = self.mod_category
+        offset = self.mod_offset
+        self.mod_page_busy = True
+        self.mod_desc.config(text="Ищу проекты на Modrinth...")
+        self.mod_prev_btn.config(state="disabled")
+        self.mod_next_btn.config(state="disabled")
 
         def work():
+            facets = [[f"versions:{mc}"], [f"project_type:{category}"]]
+            if category == "mod":
+                facets.append(["categories:fabric"])
             params = {
                 "query": query,
-                "facets": json.dumps([[f"versions:{mc}"], ["categories:fabric"], ["project_type:mod"]]),
-                "limit": "30",
+                "facets": json.dumps(facets),
+                "limit": str(self.mod_limit),
+                "offset": str(offset),
                 "index": "relevance" if query else "downloads",
             }
             url = "https://api.modrinth.com/v2/search?" + urllib.parse.urlencode(params)
             try:
                 with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": USER_AGENT}),
-                                            timeout=20) as resp:
-                    hits = json.loads(resp.read().decode("utf-8")).get("hits", [])
+                                            timeout=25) as resp:
+                    payload = json.loads(resp.read().decode("utf-8"))
+                hits = payload.get("hits", [])
+                total = int(payload.get("total", 0))
                 error = None
             except Exception as exc:
-                hits, error = [], exc
-            self.root.after(0, lambda: self._fill_mods(hits, error, mc))
+                hits, total, error = [], 0, exc
+            self.root.after(0, lambda: self._fill_mods(hits, error, mc, category, offset, total))
 
         threading.Thread(target=work, daemon=True).start()
 
-    def _fill_mods(self, hits, error, mc):
+    def _fill_mods(self, hits, error, mc, category, offset, total):
+        self.mod_page_busy = False
         self.mod_tree.delete(*self.mod_tree.get_children())
         self.mod_info = {}
         if error:
-            self.mod_loaded = False
             self.mod_desc.config(text=f"Не удалось получить список: {error}")
+            self.mod_prev_btn.config(state="normal" if offset > 0 else "disabled")
+            self.mod_next_btn.config(state="normal")
             return
+        self.mod_total = total
         for hit in hits:
-            slug = hit.get("slug") or hit.get("project_id")
-            self.mod_info[slug] = hit.get("description", "")
+            project_id = hit.get("project_id")
+            slug = hit.get("slug") or project_id
+            if not slug:
+                continue
+            self.mod_info[slug] = hit
             downloads = f"{int(hit.get('downloads', 0)):,}".replace(",", " ")
-            self.mod_tree.insert("", "end", iid=slug, values=(hit.get("title", slug), hit.get("author", ""), downloads))
-        self.mod_desc.config(text=f"Найдено модов для Fabric {mc}: {len(hits)}" if hits else
-                             f"Для Fabric {mc} ничего не найдено")
+            self.mod_tree.insert("", "end", iid=slug,
+                                 values=(hit.get("title", slug), hit.get("author", ""), downloads))
+        page_number = offset // self.mod_limit + 1
+        self.mod_page_label.config(text=f"Страница {page_number} · {total:,} проектов".replace(",", " "))
+        self.mod_prev_btn.config(state="normal" if offset > 0 else "disabled")
+        self.mod_next_btn.config(state="normal" if offset + self.mod_limit < total else "disabled")
+        names = {"mod": "модов", "resourcepack": "ресурс-паков", "shader": "шейдеров",
+                 "datapack": "датапаков", "plugin": "плагинов", "modpack": "сборок"}
+        self.mod_desc.config(text=f"Найдено {names.get(category, 'проектов')} для Minecraft {mc}: "
+                                  f"{len(hits)} на этой странице. Выбери проект для описания.")
 
     def _show_mod_desc(self, _event=None):
         selected = self.mod_tree.selection()
         if selected:
-            self.mod_desc.config(text=self.mod_info.get(selected[0], ""))
+            hit = self.mod_info.get(selected[0], {})
+            description = hit.get("description", "")
+            self.mod_desc.config(text=description or "У проекта нет описания.")
 
     def _install_selected_mod(self):
         selected = self.mod_tree.selection()
         if not selected:
-            self._set_status("Выбери мод в списке", "#F87171")
+            self._set_status("Выбери проект в списке", "#F87171")
             return
         slug = selected[0]
+        hit = self.mod_info.get(slug, {})
+        category = self.mod_category
+        if category == "plugin":
+            messagebox.showinfo("Плагины Modrinth",
+                                "Плагины устанавливаются в папку plugins на сервере Minecraft. "
+                                "Этот лаунчер управляет клиентской игрой, поэтому здесь их установка недоступна.",
+                                parent=self.root)
+            return
+        if category == "modpack":
+            messagebox.showinfo("Сборки Modrinth",
+                                "Сборки Modrinth нужно импортировать как отдельный профиль. "
+                                "Их нельзя устанавливать как обычный .jar-мод. Импорт сборок добавим отдельно.",
+                                parent=self.root)
+            return
+        if category == "datapack":
+            messagebox.showinfo("Datapacks",
+                                "Датапаки устанавливаются внутрь папки datapacks конкретного мира. "
+                                "Сначала нужно выбрать мир; автоматическую установку добавим после выбора мира.",
+                                parent=self.root)
+            return
 
         def task():
-            mods_dir = os.path.join(self.game_dir, "mods")
-            os.makedirs(mods_dir, exist_ok=True)
-            name = self._download_mod(slug, mods_dir)
-            return f"Мод установлен: {name}"
+            if category == "mod":
+                target_dir = os.path.join(self.game_dir, "mods")
+                os.makedirs(target_dir, exist_ok=True)
+                name = self._download_mod(slug, target_dir)
+                return f"Мод установлен: {name}"
+            folder = "resourcepacks" if category == "resourcepack" else "shaderpacks"
+            target_dir = os.path.join(self.game_dir, folder)
+            os.makedirs(target_dir, exist_ok=True)
+            params = urllib.parse.urlencode({"game_versions": json.dumps([self.mc_ver])})
+            url = MODRINTH_URL.format(hit.get("project_id") or slug) + params
+            headers = {"User-Agent": USER_AGENT}
+            with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=25) as resp:
+                versions = json.loads(resp.read().decode("utf-8"))
+            if not versions:
+                raise RuntimeError(f"Нет совместимой версии для Minecraft {self.mc_ver}")
+            releases = [v for v in versions if v.get("version_type") == "release"]
+            chosen = (releases or versions)[0]
+            files = chosen.get("files", [])
+            if not files:
+                raise RuntimeError("У проекта нет файла для скачивания")
+            info = next((f for f in files if f.get("primary")), files[0])
+            with urllib.request.urlopen(urllib.request.Request(info["url"], headers=headers), timeout=120) as resp:
+                data = resp.read()
+            if info.get("hashes", {}).get("sha512") and hashlib.sha512(data).hexdigest() != info["hashes"]["sha512"]:
+                raise RuntimeError("Файл скачался повреждённым")
+            target = os.path.join(target_dir, os.path.basename(info["filename"]))
+            with open(target + ".part", "wb") as f:
+                f.write(data)
+            os.replace(target + ".part", target)
+            label = "Ресурс-пак" if category == "resourcepack" else "Шейдер"
+            return f"{label} установлен: {os.path.basename(target)}"
 
         self._start_task(f"Скачиваю {slug}...", task)
 
