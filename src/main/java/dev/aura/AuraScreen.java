@@ -97,6 +97,8 @@ public class AuraScreen extends Screen {
     private static final int ROW_H = 14;
     private static final int CARD_H = 46;
     private static final int GAP = 6;
+    private float openingAnimation;
+    private float tabAnimation = 1.0f;
 
     public AuraScreen() {
         super(Text.literal("Aura Client"));
@@ -139,6 +141,7 @@ public class AuraScreen extends Screen {
             int w = 106;
             ButtonWidget button = ButtonWidget.builder(Text.empty(), pressed -> {
                 tab = index;
+                tabAnimation = 0.0f;
                 scroll = 0;
                 rebuild();
             }).dimensions(tabX, tabY, w, 21).build();
@@ -360,6 +363,8 @@ public class AuraScreen extends Screen {
                 toggle(out, "Шалкер в подсказке", "Что лежит внутри шалкера", () -> c.shulkerTip, () -> c.shulkerTip = !c.shulkerTip);
                 open(out, "Профили настроек", "Сохраняй до четырёх наборов и возвращайся к ним позже", () -> client.setScreen(new ProfileScreen(this)));
                 open(out, "Aura Cloud", "Резервные копии и восстановление настроек; облачный сервер подключается отдельно", () -> client.setScreen(new AuraCloudScreen(this)));
+                toggle(out, "Анимации меню", "Плавное появление меню и переходы между вкладками", () -> c.menuAnimations, () -> c.menuAnimations = !c.menuAnimations);
+                list(out, "Скорость анимаций", "Медленно, обычно или быстро", new String[]{"медленно", "обычно", "быстро"}, () -> c.animationSpeed, v -> c.animationSpeed = v);
                 toggle(out, "Уведомления Aura", "Показывать сообщения при изменении настроек и профилей", () -> c.notifications, () -> c.notifications = !c.notifications);
                 list(out, "Цвет меню", "Цвет акцента меню Aura", MENU_ACCENTS, () -> c.menuAccent, v -> { c.menuAccent = v; applyTheme(); });
                 list(out, "Цвет HUD", "Цвет фона панелей HUD", HUD_COLORS, () -> c.hudColor, v -> c.hudColor = v);
