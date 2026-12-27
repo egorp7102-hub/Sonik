@@ -222,6 +222,34 @@ public final class Hud {
             int depthWidth = client.textRenderer.getWidth(depthLabel);
             context.drawTextWithShadow(client.textRenderer, depthLabel,
                     cx - depthWidth / 2, y + size + 12, 0xFFC9A7FF);
+
+            // Ищем естественную пещерную пустоту только в пределах текущего чанка,
+            // чтобы не запрашивать соседние незагруженные чанки.
+            int chunkMinX = (client.player.getBlockX() >> 4) << 4;
+            int chunkMinZ = (client.player.getBlockZ() >> 4) << 4;
+            int minX = Math.max(chunkMinX, client.player.getBlockX() - 4);
+            int maxX = Math.min(chunkMinX + 15, client.player.getBlockX() + 4);
+            int minZ = Math.max(chunkMinZ, client.player.getBlockZ() - 4);
+            int maxZ = Math.min(chunkMinZ + 15, client.player.getBlockZ() + 4);
+            boolean caveNearby = false;
+            for (int bx = minX; bx <= maxX && !caveNearby; bx++) {
+                for (int bz = minZ; bz <= maxZ && !caveNearby; bz++) {
+                    for (int by = Math.max(client.world.getBottomY(), client.player.getBlockY() - 5);
+                            by <= client.player.getBlockY() + 2; by++) {
+                        if (client.world.getBlockState(new net.minecraft.util.math.BlockPos(bx, by, bz))
+                                .isOf(net.minecraft.block.Blocks.CAVE_AIR)) {
+                            caveNearby = true;
+                            break;
+                        }
+                    }
+                }
+            }
+            if (caveNearby) {
+                String caveLabel = "ПЕЩЕРА РЯДОМ";
+                int caveWidth = client.textRenderer.getWidth(caveLabel);
+                context.drawTextWithShadow(client.textRenderer, caveLabel,
+                        cx - caveWidth / 2, y + size + 21, 0xFF9FE7FF);
+            }
         }
 
         // Поверхность обновляется по таймеру/перемещению, а не на каждом кадре.
