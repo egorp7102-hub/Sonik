@@ -3838,6 +3838,21 @@ class AuraLauncher:
             message = f"Не удалось сохранить аккаунты: {exc}"
             self.root.after(0, lambda: messagebox.showerror("Аккаунты", message))
 
+    def _refresh_home_account_card(self):
+        """Обновляет компактную карточку выбранного аккаунта на главной."""
+        if not hasattr(self, "home_account_name") or not self.home_account_name.winfo_exists():
+            return
+        nickname = self.accounts.get("selectedNickname", "")
+        acc_type = self.accounts.get("selectedType", "")
+        if not nickname:
+            self.home_account_name.config(text="Аккаунт не выбран")
+            self.home_account_type.config(text="Добавь аккаунт в разделе «Профиль»")
+            self.home_account_avatar.config(text="A")
+            return
+        self.home_account_name.config(text=nickname)
+        self.home_account_type.config(text=acc_type or "Офлайн")
+        self.home_account_avatar.config(text=(nickname[:1] or "A").upper())
+
     def _refresh_account_dropdown(self):
         profiles = self.accounts.get("profiles", [])
         if hasattr(self, "account_count_label") and self.account_count_label.winfo_exists():
@@ -3851,6 +3866,7 @@ class AuraLauncher:
         self.account_combo["values"] = labels
         if not labels:
             self.account_combo.set("")
+            self._refresh_home_account_card()
             return
         selected_name = self.accounts.get("selectedNickname", "")
         selected_type = self.accounts.get("selectedType", "")
@@ -3884,6 +3900,7 @@ class AuraLauncher:
                 self.accounts["selectedNickname"] = nickname
                 self.accounts["selectedType"] = acc_type
                 self._save_accounts()
+        self._refresh_home_account_card()
 
     def _refresh_account_avatar(self, nickname):
         """Асинхронно загружает голову игрока; интерфейс Tk обновляется только в главном потоке."""
@@ -4504,6 +4521,33 @@ class AuraLauncher:
                  font=("Segoe UI", 8), fg="#A99BC8",
                  bg="#17102A").pack(anchor="w", pady=(2, 0))
         self._small_button(news_row, "Проверить", self.check_updates,
+                           bg="#39245E").pack(side="right")
+
+        # Карточка текущего аккаунта с переходом к существующему менеджеру.
+        account_card = self._rounded_surface(page, fill="#17102A", outline="#65449A",
+                                             base=PAGE_BG, radius=14)
+        account_card.pack(fill="x", padx=24, pady=(0, 9))
+        account_row = tk.Frame(account_card, bg="#17102A")
+        account_row.pack(fill="x", padx=14, pady=10)
+        self.home_account_avatar = tk.Label(
+            account_row, text="A", width=3, height=2,
+            font=("Segoe UI", 12, "bold"), fg="#E4D7FF", bg="#302052")
+        self.home_account_avatar.pack(side="left", padx=(0, 10))
+        account_info = tk.Frame(account_row, bg="#17102A")
+        account_info.pack(side="left", fill="x", expand=True)
+        tk.Label(account_info, text="АКТИВНЫЙ АККАУНТ",
+                 font=("Segoe UI", 8, "bold"), fg="#B99BFF",
+                 bg="#17102A").pack(anchor="w")
+        self.home_account_name = tk.Label(
+            account_info, text="Загрузка аккаунта...",
+            font=("Segoe UI", 10, "bold"), fg="#FFFFFF", bg="#17102A")
+        self.home_account_name.pack(anchor="w", pady=(2, 0))
+        self.home_account_type = tk.Label(
+            account_info, text="", font=("Segoe UI", 8),
+            fg="#A99BC8", bg="#17102A")
+        self.home_account_type.pack(anchor="w")
+        self._small_button(account_row, "Управление",
+                           lambda: self.show_page("profile"),
                            bg="#39245E").pack(side="right")
 
         friends = self._rounded_surface(page, fill="#17102A", outline="#56358C",
