@@ -114,6 +114,24 @@ public final class Hud {
             lines.add(String.format("XYZ: %.0f %.0f %.0f",
                     client.player.getX(), client.player.getY(), client.player.getZ()));
         }
+        if (config.directionHud) {
+            String[] directions = {"Юг", "Запад", "Север", "Восток"};
+            int index = Math.floorMod((int) Math.floor(client.player.getYaw() / 90.0f + 0.5f), 4);
+            lines.add("Направление: " + directions[index]);
+        }
+        if (config.biomeHud && client.world != null) {
+            String biome = client.world.getBiome(client.player.getBlockPos()).getKey()
+                    .map(key -> key.getValue().getPath())
+                    .orElse("неизвестно");
+            lines.add("Биом: " + biome.replace('_', ' '));
+        }
+        if (config.vitalsHud) {
+            float health = client.player.getHealth();
+            float maxHealth = client.player.getMaxHealth();
+            int hunger = client.player.getHungerManager().getFoodLevel();
+            lines.add(String.format("Здоровье: %.1f/%.0f", health, maxHealth));
+            lines.add("Голод: " + hunger + "/20");
+        }
         if (config.ping && client.getNetworkHandler() != null) {
             PlayerListEntry entry = client.getNetworkHandler().getPlayerListEntry(client.player.getUuid());
             if (entry != null) lines.add("Пинг: " + entry.getLatency() + " мс");
