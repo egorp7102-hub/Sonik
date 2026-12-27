@@ -86,6 +86,10 @@ public final class Hud {
     private static int minimapCacheCenterZ = Integer.MIN_VALUE;
     private static long minimapCacheWorldTime = Long.MIN_VALUE;
     private static net.minecraft.world.World minimapCacheWorld;
+    private static final int[] minimapLootX = new int[96];
+    private static final int[] minimapLootY = new int[96];
+    private static final int[] minimapLootZ = new int[96];
+    private static int minimapLootCount = 0;
 
     /** Узнаём низкую растительность по ID блока, не затрагивая обычные блоки травы. */
     private static boolean isMinimapVegetation(net.minecraft.block.BlockState state) {
@@ -107,6 +111,33 @@ public final class Hud {
                 || Math.abs(centerZ - minimapCacheCenterZ) >= 2;
         if (client.world == minimapCacheWorld && !moved
                 && worldTime - minimapCacheWorldTime < 10L) return;
+
+        // Ищем контейнеры в ограниченной области текущего чанка и рядом по высоте.
+        minimapLootCount = 0;
+        int chunkMinX = (centerX >> 4) << 4;
+        int chunkMinZ = (centerZ >> 4) << 4;
+        int lootMinX = Math.max(chunkMinX, centerX - 8);
+        int lootMaxX = Math.min(chunkMinX + 15, centerX + 8);
+        int lootMinZ = Math.max(chunkMinZ, centerZ - 8);
+        int lootMaxZ = Math.min(chunkMinZ + 15, centerZ + 8);
+        for (int lx = lootMinX; lx <= lootMaxX && minimapLootCount < minimapLootX.length; lx++) {
+            for (int lz = lootMinZ; lz <= lootMaxZ && minimapLootCount < minimapLootX.length; lz++) {
+                for (int ly = Math.max(client.world.getBottomY(), client.player.getBlockY() - 12);
+                        ly <= client.player.getBlockY() + 12 && minimapLootCount < minimapLootX.length; ly++) {
+                    net.minecraft.block.BlockState block = client.world.getBlockState(
+                            new net.minecraft.util.math.BlockPos(lx, ly, lz));
+                    if (block.isOf(net.minecraft.block.Blocks.CHEST)
+                            || block.isOf(net.minecraft.block.Blocks.TRAPPED_CHEST)
+                            || block.isOf(net.minecraft.block.Blocks.ENDER_CHEST)
+                            || block.isOf(net.minecraft.block.Blocks.BARREL)) {
+                        minimapLootX[minimapLootCount] = lx;
+                        minimapLootY[minimapLootCount] = ly;
+                        minimapLootZ[minimapLootCount] = lz;
+                        minimapLootCount++;
+                    }
+                }
+            }
+        }
 
         int cells = 25;
         for (int gx = 0; gx < cells; gx++) for (int gz = 0; gz < cells; gz++) {
@@ -344,6 +375,19 @@ public final class Hud {
         context.fill(mapX, cy, mapX + mapSize, cy + 1, 0x554B4270);
 
         double yaw = Math.toRadians(client.player.getYaw()), sin = Math.sin(yaw), cos = Math.cos(yaw);
+
+        // Контейнеры показываем золотыми значками; вертикальная разница не скрывает найденный объект.
+        for (int i = 0; i < minimapLootCount; i++) {
+            double dx = minimapLootX[i] + 0.5 - client.player.getX();
+            double dz = minimapLootZ[i] + 0.5 - client.player.getZ();
+            if (Math.hypot(dx, dz) > range) continue;
+            double forward = -dx * sin + dz * cos;
+            double side = dx * cos + dz * sin;
+            int lootX = cx + (int)Math.round(side / range * (mapSize / 2.0 - 4));
+            int lootY = cy - (int)Math.round(forward / range * (mapSize / 2.0 - 4));
+            context.fill(lootX - 3, lootY - 3, lootX + 4, lootY + 4, 0xFFFFC04C);
+            context.fill(lootX - 1, lootY - 1, lootX + 2, lootY + 2, 0xFF493018);
+        }
 
         // Пользовательские метки: отображаем только те, что попадают в радиус мини-карты.
         if (config.marks && config.markList != null) {
