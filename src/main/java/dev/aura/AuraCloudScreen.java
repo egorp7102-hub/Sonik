@@ -55,10 +55,9 @@ public final class AuraCloudScreen extends Screen {
             clearAndInit();
         }).dimensions(center + 4, y + 30, 150, 22).build());
         addDrawableChild(ButtonWidget.builder(Text.literal("Назад"), b -> client.setScreen(parent))
-                .dimensions(center - 75, height -  thirty(), 150, 20).build());
+                .dimensions(center - 75, height - 30, 150, 20).build());
     }
 
-    private int thirty() { return 30; }
 
     private void createSnapshot() {
         try {
