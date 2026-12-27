@@ -234,7 +234,7 @@ public final class Hud {
                     : String.format("%d:%02d", effect.getDuration() / 1200, effect.getDuration() / 20 % 60);
             String text = name + " " + (effect.getAmplifier() + 1) + "  " + time;
             int w = client.textRenderer.getWidth(text) + 6;
-            pill(context, 0, y - 2, w, 12, PANEL);
+            pill(context, 0, y - 2, w, 12, panelColor());
             context.drawTextWithShadow(client.textRenderer, text, 3, y, WHITE);
             y += 14;
         }
@@ -248,7 +248,7 @@ public final class Hud {
         int y = height - 52;
         float saturation = client.player.getHungerManager().getSaturationLevel();
         if (config.saturation) {
-            pill(context, x, y, 81, 3, PANEL);
+            pill(context, x, y, 81, 3, panelColor());
             pill(context, x, y, (int) (81 * Math.min(saturation, 20f) / 20f), 3, 0xFFFFC928);
             context.drawTextWithShadow(client.textRenderer, String.format("%.1f", saturation), x + 85, y - 3, 0xFFFFD95A);
         }
