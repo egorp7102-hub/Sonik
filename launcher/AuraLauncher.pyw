@@ -3587,7 +3587,32 @@ class AuraLauncher:
         self.root.option_add("*TCombobox*Listbox.selectForeground", "#FFFFFF")
 
     def _card(self, parent):
-        return tk.Frame(parent, bg=CARD_BG, highlightthickness=1, highlightbackground="#2A2147")
+        # Рисуем фон карточки на Canvas: скругление остаётся видимым по краям,
+        # а обычные Tk-виджеты внутри продолжают работать без изменения логики.
+        card = tk.Frame(parent, bg=PAGE_BG, bd=0, highlightthickness=0)
+
+        def redraw(event=None):
+            width = max(2, card.winfo_width())
+            height = max(2, card.winfo_height())
+            canvas.delete("rounded-card")
+            radius = min(18, width // 5, height // 5)
+            points = [
+                radius, 1, width-radius, 1, width-1, radius,
+                width-1, height-radius, width-radius, height-1,
+                radius, height-1, 1, height-radius, 1, radius
+            ]
+            canvas.create_polygon(
+                points, smooth=True, splinesteps=24,
+                fill=CARD_BG, outline="#35265A", width=1,
+                tags="rounded-card"
+            )
+            canvas.tag_lower("rounded-card")
+
+        canvas = tk.Canvas(card, bg=PAGE_BG, bd=0, highlightthickness=0)
+        canvas.place(x=0, y=0, relwidth=1, relheight=1)
+        card.bind("<Configure>", redraw)
+        card._aura_background = canvas
+        return card
 
     @staticmethod
     def _small_button(parent, text, command, bg="#262B45", fg=TEXT_COLOR, **extra):
