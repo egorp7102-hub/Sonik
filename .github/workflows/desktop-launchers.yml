@@ -67,6 +67,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.name }}
-          path: |
-            ${{ matrix.name }}.zip
-            ${{ matrix.name }}.tar.gz
+          path: ${{ matrix.name }}.tar.gz
