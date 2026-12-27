@@ -101,7 +101,21 @@ public final class Hud {
             int topY = client.world.getTopY(net.minecraft.world.Heightmap.Type.WORLD_SURFACE, bx, bz);
             net.minecraft.util.math.BlockPos pos = new net.minecraft.util.math.BlockPos(
                     bx, Math.max(client.world.getBottomY(), topY - 1), bz);
-            int rgb = client.world.getBlockState(pos).getMapColor(client.world, pos).color;
+            net.minecraft.block.BlockState surface = client.world.getBlockState(pos);
+            int rgb = surface.getMapColor(client.world, pos).color;
+            // Оттеняем поверхность по высоте: возвышенности светлее, низины темнее.
+            int heightShade = Math.max(135, Math.min(255,
+                    205 + (int)Math.round((topY - client.player.getY()) * 4.0)));
+            if (!surface.getFluidState().isEmpty()) {
+                // Вода и другие жидкости получают отдельный синий оттенок.
+                int blueShade = Math.max(145, Math.min(255, heightShade + 15));
+                rgb = (35 << 16) | (105 << 8) | blueShade;
+            } else if (rgb != 0) {
+                int red = ((rgb >> 16) & 255) * heightShade / 255;
+                int green = ((rgb >> 8) & 255) * heightShade / 255;
+                int blue = (rgb & 255) * heightShade / 255;
+                rgb = (red << 16) | (green << 8) | blue;
+            }
             minimapTerrainCache[gx * cells + gz] = rgb == 0 ? 0x403B50 : rgb;
         }
         minimapCacheWorld = client.world;
