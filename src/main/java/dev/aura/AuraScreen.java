@@ -255,7 +255,8 @@ public class AuraScreen extends Screen {
                 toggle(out, "Границы чанка", "Объёмная рамка текущего чанка", () -> c.chunkBorders, () -> c.chunkBorders = !c.chunkBorders);
                 toggle(out, "Физика предметов", "Предметы лежат плоско и вращаются", () -> c.itemPhysics, () -> c.itemPhysics = !c.itemPhysics);
                 list(out, "Погода", "Своя погода только у тебя", WEATHER, () -> c.weather, v -> c.weather = v);
-                toggle(out, "Кольцо при прыжке", "Кольцо под ногами при прыжке", () -> c.jumpRing, () -> c.jumpRing = !c.jumpRing);
+                toggle(out, "Кольцо при прыжке", "Анимированное кольцо частиц при отрыве от земли", () -> c.jumpRing, () -> c.jumpRing = !c.jumpRing);
+                list(out, "Цвет кольца прыжка", "Фиолетовый, белый или золотой", new String[]{"фиолетовый", "белый", "золотой"}, () -> Math.floorMod(c.jumpRingColor, 3), v -> c.jumpRingColor = v);
                 toggle(out, "Метки", "Метки в мире с именем и расстоянием", () -> c.marks, () -> c.marks = !c.marks);
                 open(out, "Поставить метку (M)", "Метка на блоке под прицелом или под ногами", () -> Marks.add(client));
                 open(out, "Убрать метки", "Удалить все метки", Marks::clear);
