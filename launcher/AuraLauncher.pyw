@@ -4498,6 +4498,8 @@ class AuraLauncher:
                  font=("Segoe UI", 9, "bold"), fg="#C7A9FF", bg=PAGE_BG).pack(anchor="w", pady=(0, 5))
         self.home_perf_buttons = tk.Frame(perf_section, bg=PAGE_BG)
         self.home_perf_buttons.pack(fill="x")
+        self.home_perf_buttons.grid_columnconfigure(0, weight=1, uniform="perf")
+        self.home_perf_buttons.grid_columnconfigure(1, weight=1, uniform="perf")
         self.home_perf_controls = []
         perf_choices = (
             ("🚀  Максимальная", "Максимальная производительность"),
@@ -4505,13 +4507,14 @@ class AuraLauncher:
             ("♧  Экономия ресурсов", "Экономия ресурсов"),
             ("⚙  Своя настройка", "Пользовательский"),
         )
-        for title, mode in perf_choices:
+        for index, (title, mode) in enumerate(perf_choices):
             control = self._small_button(
                 self.home_perf_buttons, title,
                 lambda value=mode: self._choose_home_performance(value),
-                bg="#211638"
+                bg="#211638", pady=8
             )
-            control.pack(side="left", fill="x", expand=True, padx=3)
+            control.grid(row=index // 2, column=index % 2, sticky="ew",
+                         padx=3, pady=3)
             self.home_perf_controls.append((control, mode))
         self._refresh_home_perf_buttons()
 
