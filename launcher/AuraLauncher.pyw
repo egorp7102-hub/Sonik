@@ -3419,14 +3419,59 @@ class AuraLauncher:
         self._refresh_friends_page()
 
     def _import_legacy_files(self):
-        """Один раз копирует версии и ресурсы из .minecraft (в фоне, чтобы окно не зависало)."""
+        """Переносит игровые файлы из .minecraft в папку Aura без перезаписи файлов профиля."""
         marker = os.path.join(self.mc_dir, ".imported")
         if not os.path.exists(marker) and os.path.isdir(LEGACY_MC_DIR):
             for name in ("versions", "libraries", "assets", "runtime"):
                 src = os.path.join(LEGACY_MC_DIR, name)
                 if os.path.isdir(src):
-                    shutil.copytree(src, os.path.join(self.mc_dir, name), dirs_exist_ok=True)
+                    shutil.copytree(src, os.path.join(self.mc_dir, name), dirs_exist_ok=True,
+                                    ignore=shutil.ignore_patterns(".git", "__pycache__"))
             open(marker, "w").close()
+
+        # Отдельный маркер для контента: старый маркер .imported мог быть создан
+        # до того, как Aura начала переносить моды и визуальные пакеты.
+        content_marker = os.path.join(self.mc_dir, ".aura_content_imported_v1")
+        if not os.path.exists(content_marker) and os.path.isdir(LEGACY_MC_DIR) and self.mc_ver == MC_VERSION:
+            legacy_versions = os.path.join(LEGACY_MC_DIR, "versions")
+            has_matching_fabric = False
+            if os.path.isdir(legacy_versions):
+                try:
+                    has_matching_fabric = any(
+                        self._is_fabric_for(name, self.mc_ver) for name in os.listdir(legacy_versions)
+                    )
+                except OSError:
+                    has_matching_fabric = False
+
+            folders = ["resourcepacks", "shaderpacks"]
+            # Моды переносятся только при наличии Fabric-профиля той же версии,
+            # чтобы не подмешивать несовместимые моды в другой игровой профиль.
+            if has_matching_fabric:
+                folders.insert(0, "mods")
+
+            imported = 0
+            for name in folders:
+                src = os.path.join(LEGACY_MC_DIR, name)
+                if not os.path.isdir(src):
+                    continue
+                destination = os.path.join(self.game_dir, name)
+                os.makedirs(destination, exist_ok=True)
+                try:
+                    destination_has_files = next(os.scandir(destination), None) is not None
+                except OSError:
+                    destination_has_files = True
+                # Если в профиле Aura уже есть файлы, оставляем его без изменений.
+                if destination_has_files:
+                    continue
+                shutil.copytree(src, destination, dirs_exist_ok=True,
+                                ignore=shutil.ignore_patterns(".git", "__pycache__"))
+                for _root, _dirs, files in os.walk(destination):
+                    imported += len(files)
+
+            with open(content_marker, "w", encoding="utf-8") as marker_file:
+                marker_file.write("done\\n")
+            self.root.after(0, self._refresh_modpack_lists)
+
         self.root.after(0, self._refresh_versions)
         return "Готов к запуску"
 
