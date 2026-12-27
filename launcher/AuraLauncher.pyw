@@ -3223,73 +3223,167 @@ class AuraLauncher:
         threading.Thread(target=worker, daemon=True).start()
 
     def open_profile(self):
-        if self.profile_window is not None and self.profile_window.winfo_exists():
-            self.profile_window.destroy()
-        window = tk.Toplevel(self.root)
-        self.profile_window = window
-        window.title("Скин и друзья")
-        window.geometry("540x470")
-        window.resizable(False, False)
-        window.configure(bg=PANEL_COLOR)
-        window.transient(self.root)
-        button = dict(font=("Segoe UI", 9, "bold"), bg="#262B45", fg=TEXT_COLOR, relief="flat", padx=8, pady=3)
-        label = dict(font=("Segoe UI", 9, "bold"), bg=PANEL_COLOR, fg=TEXT_COLOR)
+        self.show_page("profile")
 
-        left = tk.Frame(window, bg=PANEL_COLOR)
-        left.pack(side="left", fill="y", padx=18, pady=14)
-        caption = tk.Label(left, wraplength=200, **label)
-        caption.pack()
-        canvas = tk.Canvas(left, width=116, height=212, bg=BG_COLOR, highlightthickness=0)
-        canvas.pack(pady=8)
-        my_nick = self.nick_entry.get().strip() or "Player"
-        Button(left, text="Мой скин", command=lambda: self._show_skin(my_nick, canvas, caption), **button).pack(fill="x")
-        Button(left, text="Загрузить свой скин", command=lambda: self._choose_skin(canvas, caption), **button).pack(fill="x", pady=(6, 0))
-        Button(left, text="Убрать свой скин", command=lambda: self._remove_skin(canvas, caption), **button).pack(fill="x", pady=(6, 0))
-        Button(left, text="Изменить скин на Ely.by", command=lambda: webbrowser.open(SKIN_SITE), **button).pack(fill="x", pady=6)
+    def _build_profile(self):
+        page = tk.Frame(self.root, bg=PAGE_BG, highlightthickness=0)
+        card = self._card(page)
+        card.pack(fill="x", padx=22, pady=22)
+        self._caption(card, "ПРОФИЛЬ  /  АККАУНТЫ").pack(anchor="w", padx=18, pady=(16, 8))
+        tk.Label(card, text="Выбери аккаунт, с которого будешь заходить в Minecraft.",
+                 font=("Segoe UI", 9), fg="#A99BC8", bg=CARD_BG).pack(anchor="w", padx=18, pady=(0, 14))
+
+        # Скрытое внутреннее поле хранит выбранный ник для команды запуска Minecraft.
+        self.nick_entry = tk.Entry(self.root)
+        self.nick_entry.insert(0, "Player")
+        self.account_combo = AuraCombo(card, state="readonly", font=("Segoe UI", 10), width=36)
+        self.account_combo.pack(fill="x", padx=18, pady=(0, 10), ipady=3)
+        self.account_combo.bind("<<ComboboxSelected>>", self._on_account_selected)
+
+        actions = tk.Frame(card, bg=CARD_BG)
+        actions.pack(fill="x", padx=18, pady=(0, 8))
+        self.account_type_menu = AuraCombo(
+            actions, textvariable=self.account_type_var,
+            values=("Офлайн", "Ely.by"), state="readonly",
+            width=12, font=("Segoe UI", 9, "bold"))
+        self.account_type_menu.pack(side="left")
+        self._small_button(actions, "＋  Добавить аккаунт",
+                           self.add_or_login_account, bg="#6B32E8").pack(side="left", padx=8)
+        self._small_button(actions, "Удалить",
+                           self.delete_selected_account, bg="#2A1B24",
+                           fg="#FCA5A5").pack(side="right")
+        self.profile_account_note = tk.Label(
+            card, text="Аккаунты сохраняются на этом компьютере.",
+            font=("Segoe UI", 8), fg="#8F86B8", bg=CARD_BG)
+        self.profile_account_note.pack(anchor="w", padx=18, pady=(2, 16))
+        return page
+
+    def _build_skins(self):
+        page = tk.Frame(self.root, bg=PAGE_BG, highlightthickness=0)
+        card = self._card(page)
+        card.pack(fill="x", padx=22, pady=22)
+        self._caption(card, "СКИНЫ").pack(anchor="w", padx=18, pady=(16, 8))
+        body = tk.Frame(card, bg=CARD_BG)
+        body.pack(fill="x", padx=18, pady=(0, 16))
+        preview = tk.Frame(body, bg=CARD_BG)
+        preview.pack(side="left", padx=(0, 24))
+        self.skin_caption = tk.Label(preview, text="Твой скин",
+                                     font=("Segoe UI", 9, "bold"), fg=TEXT_COLOR, bg=CARD_BG)
+        self.skin_caption.pack(pady=(0, 6))
+        self.skin_canvas = tk.Canvas(preview, width=150, height=250,
+                                     bg="#0B0E17", highlightthickness=0)
+        self.skin_canvas.pack()
+        controls = tk.Frame(body, bg=CARD_BG)
+        controls.pack(side="left", fill="x", expand=True, pady=12)
+        self._small_button(
+            controls, "Показать скин аккаунта",
+            lambda: self._show_skin(self.nick_entry.get().strip() or "Player",
+                                    self.skin_canvas, self.skin_caption),
+            bg="#302052").pack(anchor="w", pady=4)
+        self._small_button(
+            controls, "Загрузить PNG-скин",
+            lambda: self._choose_skin(self.skin_canvas, self.skin_caption),
+            bg="#6B32E8").pack(anchor="w", pady=4)
+        self._small_button(
+            controls, "Убрать свой скин",
+            lambda: self._remove_skin(self.skin_canvas, self.skin_caption),
+            bg="#2A1B24", fg="#FCA5A5").pack(anchor="w", pady=4)
+        self._small_button(
+            controls, "Открыть Ely.by",
+            lambda: webbrowser.open(SKIN_SITE)).pack(anchor="w", pady=4)
+        tk.Label(controls, text="Поддерживается PNG 64×64. Локальный скин Aura применяется в игре.",
+                 font=("Segoe UI", 8), fg="#8F86B8", bg=CARD_BG,
+                 wraplength=360, justify="left").pack(anchor="w", pady=(12, 0))
+        return page
+
+    def _refresh_skin_page(self):
+        if not hasattr(self, "skin_canvas") or not self.skin_canvas.winfo_exists():
+            return
+        if not self._show_own_skin(self.skin_canvas, self.skin_caption):
+            self._show_skin(self.nick_entry.get().strip() or "Player",
+                            self.skin_canvas, self.skin_caption)
+
+    def _build_friends(self):
+        page = tk.Frame(self.root, bg=PAGE_BG, highlightthickness=0)
+        card = self._card(page)
+        card.pack(fill="both", expand=True, padx=22, pady=22)
+        self._caption(card, "ДРУЗЬЯ").pack(anchor="w", padx=18, pady=(16, 4))
         tk.Label(
-            left, text="Свой скин из файла видишь\nтолько ты (вид F5)", font=("Segoe UI", 8),
-            bg=PANEL_COLOR, fg=SUBTEXT_COLOR,
-        ).pack()
+            card,
+            text="Добавляй игроков по никнейму. Сейчас список хранится локально; "
+                 "онлайн, время в игре и сервер станут доступны только после подключения общего сервиса друзей.",
+            font=("Segoe UI", 8), fg="#A99BC8", bg=CARD_BG,
+            wraplength=680, justify="left"
+        ).pack(anchor="w", padx=18, pady=(0, 12))
+        add_row = tk.Frame(card, bg=CARD_BG)
+        add_row.pack(fill="x", padx=18, pady=(0, 10))
+        self.friend_entry = AuraEntry(add_row, bg="#0B0E15", fg=TEXT_COLOR,
+                                      insertbackground=TEXT_COLOR, font=("Segoe UI", 10), width=30)
+        self.friend_entry.pack(side="left", fill="x", expand=True, ipady=2)
+        self.friend_entry.bind("<Return>", lambda _e: self._add_friend_from_entry())
+        self._small_button(add_row, "＋  Добавить друга",
+                           self._add_friend_from_entry, bg="#6B32E8").pack(side="left", padx=(8, 0))
+        columns = ("status", "played", "server")
+        tree = ttk.Treeview(card, columns=columns, show="tree headings",
+                            style="Aura.Treeview", height=12, selectmode="browse")
+        tree.heading("#0", text="Игрок", anchor="w")
+        tree.column("#0", width=220, minwidth=140, stretch=True, anchor="w")
+        for key, title, width in (
+            ("status", "Статус", 150), ("played", "Время в игре", 125), ("server", "Сервер", 170)
+        ):
+            tree.heading(key, text=title, anchor="w")
+            tree.column(key, width=width, minwidth=85, stretch=True, anchor="w")
+        tree.pack(fill="both", expand=True, padx=18, pady=(0, 8))
+        self.friends_tree = tree
+        footer = tk.Frame(card, bg=CARD_BG)
+        footer.pack(fill="x", padx=18, pady=(0, 14))
+        self.friends_count_label = tk.Label(footer, text="0 друзей",
+                                            font=("Segoe UI", 8), fg="#8F86B8", bg=CARD_BG)
+        self.friends_count_label.pack(side="left")
+        self._small_button(footer, "Удалить выбранного",
+                           self._remove_selected_friend, bg="#2A1B24",
+                           fg="#FCA5A5").pack(side="right")
+        self._refresh_friends_page()
+        return page
 
-        right = tk.Frame(window, bg=PANEL_COLOR)
-        right.pack(side="left", fill="both", expand=True, padx=(0, 18), pady=14)
-        tk.Label(right, text="ДРУЗЬЯ (список на этом компьютере)", **label).pack(anchor="w")
-        friends_surface = self._rounded_surface(right, fill=BG_COLOR, outline="#39285E",
-                                                base=PANEL_COLOR, radius=12)
-        friends_surface.pack(fill="both", expand=True, pady=6)
-        box = tk.Listbox(friends_surface, bg=BG_COLOR, fg=TEXT_COLOR, relief="flat",
-                         bd=0, highlightthickness=0, font=("Segoe UI", 11), height=11)
-        box.pack(fill="both", expand=True, padx=4, pady=4)
+    def _refresh_friends_page(self):
+        if not hasattr(self, "friends_tree") or not self.friends_tree.winfo_exists():
+            return
+        self.friends_tree.delete(*self.friends_tree.get_children())
         friends = self._load_friends()
-        for name in friends:
-            box.insert(tk.END, name)
+        for index, name in enumerate(friends):
+            self.friends_tree.insert(
+                "", "end", iid=f"friend-{index}",
+                text=name, values=("Неизвестно", "—", "—")
+            )
+        if hasattr(self, "friends_count_label") and self.friends_count_label.winfo_exists():
+            self.friends_count_label.config(text=f"{len(friends)} друзей")
 
-        def add():
-            name = (simpledialog.askstring("Друзья", "Ник друга:", parent=window) or "").strip()
-            if not re.fullmatch(r"[A-Za-z0-9_]{3,16}", name):
-                if name:
-                    messagebox.showwarning("Друзья", "Ник: 3-16 символов, латиница, цифры и _", parent=window)
-                return
-            if name.lower() not in (f.lower() for f in friends):
-                friends.append(name)
-                box.insert(tk.END, name)
-                self._save_friends(friends)
+    def _add_friend_from_entry(self):
+        name = self.friend_entry.get().strip()
+        if not re.fullmatch(r"[A-Za-z0-9_]{3,16}", name):
+            if name:
+                messagebox.showwarning("Друзья", "Ник: 3–16 символов, латиница, цифры и _", parent=self.root)
+            return
+        friends = self._load_friends()
+        if name.lower() in (friend.lower() for friend in friends):
+            self._set_status(f"{name} уже есть в списке друзей", SUBTEXT_COLOR)
+            return
+        friends.append(name)
+        self._save_friends(friends)
+        self.friend_entry.delete(0, tk.END)
+        self._refresh_friends_page()
+        self._set_status(f"Добавлен друг: {name}", "#4ADE80")
 
-        def remove():
-            for index in reversed(box.curselection()):
-                box.delete(index)
-                del friends[index]
-            self._save_friends(friends)
-
-        def selected(_event):
-            if box.curselection():
-                self._show_skin(box.get(box.curselection()[0]), canvas, caption)
-
-        box.bind("<<ListboxSelect>>", selected)
-        Button(right, text="+ Добавить", command=add, **button).pack(side="left")
-        Button(right, text="Удалить", command=remove, **button).pack(side="right")
-        if not self._show_own_skin(canvas, caption):
-            self._show_skin(my_nick, canvas, caption)
+    def _remove_selected_friend(self):
+        selection = self.friends_tree.selection()
+        if not selection:
+            return
+        item = self.friends_tree.item(selection[0])
+        name = item.get("text", "")
+        friends = [friend for friend in self._load_friends() if friend != name]
+        self._save_friends(friends)
+        self._refresh_friends_page()
 
     def _import_legacy_files(self):
         """Один раз копирует версии и ресурсы из .minecraft (в фоне, чтобы окно не зависало)."""
@@ -3438,7 +3532,7 @@ class AuraLauncher:
 
     def _choose_skin(self, canvas, caption):
         path = filedialog.askopenfilename(
-            parent=self.profile_window, title="Выбери скин", filetypes=[("Скин PNG", "*.png")]
+            parent=self.root, title="Выбери скин", filetypes=[("Скин PNG", "*.png")]
         )
         if not path:
             return
@@ -3454,7 +3548,7 @@ class AuraLauncher:
             self._show_own_skin(canvas, caption)
             self._set_status("Скин сохранён, перезапусти игру", "#4ADE80")
         except (OSError, ValueError, tk.TclError) as exc:
-            messagebox.showwarning("Скин", f"Не удалось: {exc}", parent=self.profile_window)
+            messagebox.showwarning("Скин", f"Не удалось: {exc}", parent=self.root)
 
     def _show_own_skin(self, canvas, caption):
         path = os.path.join(self.game_dir, "config", "aura_skin.png")
