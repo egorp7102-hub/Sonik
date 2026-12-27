@@ -2842,6 +2842,7 @@ class AuraLauncher:
             self.is_low_pc_mode.set(False)
         self._save_settings()
         self._show_hw()
+        self._refresh_home_perf_buttons()
         if self.performance_mode == "custom":
             self._set_status("Пользовательский режим: игровые настройки не менялись.", "#B79CFF")
             return
@@ -3354,7 +3355,7 @@ class AuraLauncher:
         for index, name in enumerate(friends):
             self.friends_tree.insert(
                 "", "end", iid=f"friend-{index}",
-                text=name, values=("Неизвестно", "—", "—")
+                text=name, values=("Не подключено", "—", "—")
             )
         if hasattr(self, "friends_count_label") and self.friends_count_label.winfo_exists():
             self.friends_count_label.config(text=f"{len(friends)} друзей")
@@ -3714,7 +3715,7 @@ class AuraLauncher:
     def _refresh_account_dropdown(self):
         profiles = self.accounts.get("profiles", [])
         labels = [
-            f"[{p.get('type', 'Офлайн')}] {p.get('nickname', 'Player')}"
+            f"{p.get('nickname', 'Player')}  ·  {p.get('type', 'Офлайн')}"
             for p in profiles
         ]
         self.account_combo["values"] = labels
@@ -4164,11 +4165,28 @@ class AuraLauncher:
                     webbrowser.open(url)
 
     def _choose_home_performance(self, label):
-        """Выбирает один из четырёх профилей на главной и применяет настройки игры."""
+        """Выбирает режим производительности с главного экрана."""
         if not hasattr(self, "performance_mode_var"):
             return
         self.performance_mode_var.set(label)
         self._set_performance_mode()
+        self._refresh_home_perf_buttons()
+
+    def _refresh_home_perf_buttons(self):
+        controls = getattr(self, "home_perf_controls", [])
+        current = getattr(self, "performance_mode", "balanced")
+        selected = {
+            "maximum": "Максимальная производительность",
+            "balanced": "Сбалансированный",
+            "battery": "Экономия ресурсов",
+            "custom": "Пользовательский",
+            "strong": "Производительная",
+        }.get(current, "Сбалансированный")
+        for button, mode in controls:
+            button.configure(
+                bg="#56358C" if mode == selected else "#211638",
+                highlightbackground="#A78BFA" if mode == selected else "#39265F"
+            )
 
     def _build_home(self):
         page = tk.Frame(self.root, bg=PAGE_BG, highlightthickness=0)
