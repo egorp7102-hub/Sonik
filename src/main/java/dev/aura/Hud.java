@@ -20,7 +20,10 @@ import java.util.Map;
 
 public final class Hud {
     private static final int WHITE = 0xFFFFFFFF;
-    private static int panelColor() {\n        int[] colors = {0xFF7A5CFF, 0xFF4C8CFF, 0xFFFF5C9A, 0xFF2EE08A, 0xFFFFC04C};\n        return 0x90000000 | (colors[Math.floorMod(AuraClient.config.hudColor, colors.length)] & 0x00FFFFFF);\n    }
+    private static int panelColor() {
+        int[] colors = {0xFF7A5CFF, 0xFF4C8CFF, 0xFFFF5C9A, 0xFF2EE08A, 0xFFFFC04C};
+        return 0x90000000 | (colors[Math.floorMod(AuraClient.config.hudColor, colors.length)] & 0x00FFFFFF);
+    }
     private static final int PRESSED = 0xD0783CFF;
 
     /** Элементы, которые можно двигать, и их место по умолчанию. */
