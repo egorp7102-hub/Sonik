@@ -188,6 +188,7 @@ public class AuraScreen extends Screen {
                     c.menuTheme = v;
                     applyTheme();
                 });
+                open(out, "Двигать HUD", "Перетаскивай элементы и меняй размер от 10 до 100%", () -> client.setScreen(new HudEditScreen()));
             }
             default -> {
                 volume(out, "Общая громкость", SoundCategory.MASTER);
