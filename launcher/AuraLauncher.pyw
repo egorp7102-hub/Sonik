@@ -4150,6 +4150,7 @@ class AuraLauncher:
             "skins": self._build_skins(),
             "friends": self._build_friends(),
             "favorites": self._build_favorites_page(),
+            "modpacks": self._build_modpacks(),
             "versions": self._build_versions(),
             "mods": self._build_mods(),
             "gfx": self._build_gfx(),
@@ -4183,6 +4184,7 @@ class AuraLauncher:
             ("skins", "▣", "Скины"),
             ("friends", "♧", "Друзья"),
             ("favorites", "★", "Избранное"),
+            ("modpacks", "▣", "Сборки"),
             ("mods", "✣", "Моды"),
             ("resourcepacks", "▧", "Ресурспаки"),
             ("shaders", "☼", "Шейдеры"),
@@ -4556,6 +4558,175 @@ class AuraLauncher:
             self._set_status(f"Папка скриншотов: {folder}", "#4ADE80")
         except Exception as exc:
             messagebox.showerror("Галерея Aura", f"Не удалось открыть папку: {exc}", parent=self.root)
+
+    def _modpack_files(self, folder):
+        """Возвращает файлы выбранной категории из текущего профиля Minecraft."""
+        base = os.path.join(self.game_dir, folder)
+        os.makedirs(base, exist_ok=True)
+        result = []
+        for root, dirs, files in os.walk(base):
+            dirs[:] = [d for d in dirs if d not in (".git", "__pycache__")]
+            for filename in sorted(files):
+                full = os.path.join(root, filename)
+                if os.path.isfile(full) and not os.path.islink(full):
+                    result.append(os.path.relpath(full, self.game_dir).replace(os.sep, "/"))
+        return result
+
+    def _build_modpacks(self):
+        page = tk.Frame(self.root, bg=PAGE_BG, highlightthickness=0)
+        header = self._card(page)
+        header.pack(fill="x", padx=22, pady=(22, 12))
+        tk.Label(header, text="AURA MODPACK BUILDER", font=("Segoe UI", 17, "bold"),
+                 fg="#D9C5FF", bg=CARD_BG).pack(anchor="w", padx=18, pady=(14, 4))
+        tk.Label(header, text="Собирай свои наборы модов, ресурспаков и шейдеров в один ZIP-архив.",
+                 font=("Segoe UI", 9), fg=SUBTEXT_COLOR, bg=CARD_BG).pack(anchor="w", padx=18, pady=(0, 12))
+        controls = self._card(page)
+        controls.pack(fill="x", padx=22, pady=(0, 12))
+        tk.Label(controls, text="Название сборки", font=("Segoe UI", 9, "bold"),
+                 fg=TEXT_COLOR, bg=CARD_BG).pack(anchor="w", padx=14, pady=(10, 3))
+        self.modpack_name_var = tk.StringVar(value="Моя сборка Aura")
+        tk.Entry(controls, textvariable=self.modpack_name_var, bg="#0D0B18", fg=TEXT_COLOR,
+                 insertbackground=TEXT_COLOR, relief="flat").pack(fill="x", padx=14, ipady=7)
+        columns = tk.Frame(page, bg=PAGE_BG)
+        columns.pack(fill="both", expand=True, padx=22, pady=(0, 10))
+        self.modpack_lists = {}
+        for key, title, folder in (("mods", "Моды", "mods"),
+                                   ("resourcepacks", "Ресурспаки", "resourcepacks"),
+                                   ("shaderpacks", "Шейдеры", "shaderpacks")):
+            card = self._card(columns)
+            card.pack(side="left", fill="both", expand=True, padx=(0, 8))
+            tk.Label(card, text=title, font=("Segoe UI", 10, "bold"),
+                     fg="#C7AEFF", bg=CARD_BG).pack(anchor="w", padx=10, pady=(9, 5))
+            listing = tk.Listbox(card, selectmode="extended", bg="#0D0B18", fg=TEXT_COLOR,
+                                 selectbackground="#6540A8", relief="flat", highlightthickness=0,
+                                 font=("Segoe UI", 8), exportselection=False)
+            listing.pack(fill="both", expand=True, padx=8, pady=(0, 9))
+            self.modpack_lists[key] = listing
+        actions = self._card(page)
+        actions.pack(fill="x", padx=22, pady=(0, 22))
+        self._small_button(actions, "Обновить список", self._refresh_modpack_lists).pack(side="left", padx=8, pady=10)
+        self._small_button(actions, "Создать ZIP-сборку", self._export_modpack, bg="#6336B5").pack(side="left", padx=8, pady=10)
+        self._small_button(actions, "Импортировать ZIP", self._import_modpack).pack(side="left", padx=8, pady=10)
+        self._small_button(actions, "Выбрать всё", self._select_all_modpack_files).pack(side="left", padx=8, pady=10)
+        self._refresh_modpack_lists()
+        return page
+
+    def _refresh_modpack_lists(self):
+        if not hasattr(self, "modpack_lists"):
+            return
+        for category, listing in self.modpack_lists.items():
+            listing.delete(0, "end")
+            folder = {"mods": "mods", "resourcepacks": "resourcepacks", "shaderpacks": "shaderpacks"}[category]
+            files = self._modpack_files(folder)
+            for relative in files:
+                listing.insert("end", relative)
+            if not files:
+                listing.insert("end", "— папка пуста —")
+        self._set_status("Список файлов сборки обновлён")
+
+    def _select_all_modpack_files(self):
+        for listing in self.modpack_lists.values():
+            if listing.size() and listing.get(0) != "— папка пуста —":
+                listing.selection_set(0, "end")
+
+    def _selected_modpack_files(self):
+        selected = []
+        for listing in self.modpack_lists.values():
+            for index in listing.curselection():
+                value = listing.get(index)
+                if value and not value.startswith("—"):
+                    selected.append(value)
+        return selected
+
+    def _export_modpack(self):
+        name = self.modpack_name_var.get().strip() or "Aura Modpack"
+        selected = self._selected_modpack_files()
+        if not selected:
+            messagebox.showwarning("Aura Modpack Builder", "Выбери хотя бы один файл в списке.", parent=self.root)
+            return
+        safe_name = re.sub(r"[^A-Za-zА-Яа-яЁё0-9._ -]+", "", name).strip() or "Aura-Modpack"
+        target = filedialog.asksaveasfilename(parent=self.root, defaultextension=".zip",
+            initialfile=safe_name.replace(" ", "-") + ".zip", filetypes=[("Aura Modpack ZIP", "*.zip")])
+        if not target:
+            return
+        manifest = {"format": "aura-modpack", "format_version": 1, "name": name,
+                    "minecraft_version": self.mc_ver, "loader": "Fabric",
+                    "files": selected, "created": time.strftime("%Y-%m-%d %H:%M:%S")}
+        try:
+            with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as archive:
+                archive.writestr("aura-modpack.json", json.dumps(manifest, ensure_ascii=False, indent=2))
+                for relative in selected:
+                    source = os.path.join(self.game_dir, *relative.split("/"))
+                    if os.path.isfile(source) and not os.path.islink(source):
+                        archive.write(source, relative)
+            self._set_status("Aura-сборка успешно создана", "#4ADE80")
+            messagebox.showinfo("Aura Modpack Builder", f"Сборка «{name}» сохранена. Файлов: {len(selected)}", parent=self.root)
+        except (OSError, zipfile.BadZipFile) as exc:
+            messagebox.showerror("Aura Modpack Builder", f"Не удалось создать сборку: {exc}", parent=self.root)
+
+    @staticmethod
+    def _safe_modpack_path(name):
+        normalized = os.path.normpath(name.replace("\\\\", "/").replace("\\", "/"))
+        if normalized in ("", ".", "..") or normalized.startswith(".." + os.sep) or os.path.isabs(normalized):
+            return False
+        parts = normalized.replace("\\\\", "/").split("/")
+        if len(parts) < 2 or parts[0].lower() not in {"mods", "resourcepacks", "shaderpacks", "config"}:
+            return False
+        return all(part not in ("", ".", "..") for part in parts)
+
+    def _import_modpack(self):
+        source = filedialog.askopenfilename(parent=self.root, filetypes=[("Aura Modpack ZIP", "*.zip"), ("Все файлы", "*.*")])
+        if not source:
+            return
+        try:
+            with zipfile.ZipFile(source, "r") as archive:
+                try:
+                    manifest = json.loads(archive.read("aura-modpack.json").decode("utf-8"))
+                except (KeyError, ValueError, UnicodeDecodeError):
+                    raise ValueError("В архиве нет корректного aura-modpack.json")
+                if manifest.get("format") != "aura-modpack" or manifest.get("format_version") != 1:
+                    raise ValueError("Неизвестный формат Aura-сборки")
+                files = manifest.get("files")
+                if not isinstance(files, list) or len(files) > 10000:
+                    raise ValueError("Некорректный список файлов")
+                total_size = 0
+                allowed = set(files)
+                for info in archive.infolist():
+                    if info.filename == "aura-modpack.json" or info.is_dir():
+                        continue
+                    if info.filename not in allowed or not self._safe_modpack_path(info.filename):
+                        raise ValueError("В архиве обнаружен файл вне списка сборки")
+                    mode = (info.external_attr >> 16) & 0o170000
+                    if mode == 0o120000:
+                        raise ValueError("Сборка содержит символическую ссылку")
+                    total_size += info.file_size
+                    if total_size > 1024 * 1024 * 1024:
+                        raise ValueError("Размер сборки превышает 1 ГБ")
+                if len([x for x in archive.infolist() if not x.is_dir() and x.filename != "aura-modpack.json"]) != len(files):
+                    raise ValueError("Список файлов в архиве не совпадает с манифестом")
+                pack_name = str(manifest.get("name") or "Aura Modpack")
+                if not messagebox.askyesno("Импорт Aura-сборки",
+                    f"Установить «{pack_name}» в профиль Minecraft {self.mc_ver}?\nСуществующие файлы с такими именами будут заменены.",
+                    parent=self.root):
+                    return
+                os.makedirs(self.game_dir, exist_ok=True)
+                extracted = 0
+                for info in archive.infolist():
+                    if info.is_dir() or info.filename == "aura-modpack.json":
+                        continue
+                    destination = os.path.realpath(os.path.join(self.game_dir, *info.filename.split("/")))
+                    base = os.path.realpath(self.game_dir)
+                    if os.path.commonpath((base, destination)) != base:
+                        raise ValueError("Небезопасный путь в архиве")
+                    os.makedirs(os.path.dirname(destination), exist_ok=True)
+                    with archive.open(info, "r") as src, open(destination, "wb") as dst:
+                        shutil.copyfileobj(src, dst)
+                    extracted += 1
+            self._refresh_modpack_lists()
+            self._set_status(f"Aura-сборка импортирована: {extracted} файлов", "#4ADE80")
+            messagebox.showinfo("Aura Modpack Builder", f"Импорт завершён. Файлов: {extracted}", parent=self.root)
+        except (OSError, zipfile.BadZipFile, ValueError) as exc:
+            messagebox.showerror("Aura Modpack Builder", f"Не удалось импортировать сборку: {exc}", parent=self.root)
 
     def _archive_game_paths(self):
         allowed = ("mods", "resourcepacks", "shaderpacks", "config", "saves")
