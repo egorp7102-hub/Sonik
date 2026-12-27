@@ -355,6 +355,7 @@ public class AuraScreen extends Screen {
                 open(out, "Буст FPS", "Дальность прорисовки, облака, тени", this::boost);
                 toggle(out, "Шалкер в подсказке", "Что лежит внутри шалкера", () -> c.shulkerTip, () -> c.shulkerTip = !c.shulkerTip);
                 open(out, "Профили настроек", "Сохраняй до четырёх наборов и возвращайся к ним позже", () -> client.setScreen(new ProfileScreen(this)));
+                open(out, "Aura Cloud", "Резервные копии и восстановление настроек; облачный сервер подключается отдельно", () -> client.setScreen(new AuraCloudScreen(this)));
                 toggle(out, "Уведомления Aura", "Показывать сообщения при изменении настроек и профилей", () -> c.notifications, () -> c.notifications = !c.notifications);
                 list(out, "Цвет меню", "Цвет акцента меню Aura", MENU_ACCENTS, () -> c.menuAccent, v -> { c.menuAccent = v; applyTheme(); });
                 list(out, "Цвет HUD", "Цвет фона панелей HUD", HUD_COLORS, () -> c.hudColor, v -> c.hudColor = v);
