@@ -160,7 +160,8 @@ public class Config {
     public int nearbyRange = 70;
 
     // ===== Новые настройки (пока только хранятся, логика не подключена) =====
-    public boolean armorColorOn = false;   // цвет брони
+    public boolean armorColorOn = false;   // цвет полосы брони в HUD
+    public boolean armorModelColorOn = false; // цвет окрашиваемых слоёв 3D-брони
     public int armorColor = 0;             // 0 обычный, 1 красный, 2 синий, 3 зелёный, 4 золотой, 5 фиолетовый
     public int armorColor2 = 0;            // второй цвет для градиента
     public boolean armorGradient = false;  // переход между цветами
