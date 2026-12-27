@@ -4427,24 +4427,44 @@ class AuraLauncher:
             tree.heading(key,text=title)
             tree.column(key,width=width,minwidth=90 if key=="name" else 70,
                         stretch=(key=="name"),anchor="w")
-        tree.pack(fill="both", expand=True, padx=18, pady=(10, 0))
-        tree.bind("<<TreeviewSelect>>", self._show_mod_desc)
+        tree_shell = tk.Frame(card, bg=CARD_BG)
+        tree_shell.pack(fill="both", expand=True, padx=18, pady=(10, 0))
+        tree_scroll = ttk.Scrollbar(tree_shell, orient="vertical", command=tree.yview)
+        tree.configure(yscrollcommand=self._on_mod_tree_scroll)
+        tree.pack(side="left", fill="both", expand=True)
+        tree_scroll.pack(side="right", fill="y")
+        self.mod_tree_scrollbar = tree_scroll
         self.mod_tree = tree
+        self.mod_autoload_after = None
         self.mod_desc = tk.Label(card, text="Выбери категорию и нажми «Найти»", font=("Segoe UI", 9),
                                  fg="#8F86B8", bg=CARD_BG, wraplength=540, justify="left", anchor="w")
         self.mod_desc.pack(fill="x", padx=18, pady=(8, 0))
 
         footer = tk.Frame(card, bg=CARD_BG)
         footer.pack(fill="x", padx=18, pady=(10, 16))
-        self.mod_page_label = tk.Label(footer, text="Страница 1", font=("Segoe UI", 9), fg="#8F86B8", bg=CARD_BG)
+        self.mod_page_label = tk.Label(footer, text="Прокрути вниз для продолжения", font=("Segoe UI", 9), fg="#8F86B8", bg=CARD_BG)
         self.mod_page_label.pack(side="left")
-        self.mod_prev_btn = self._small_button(footer, "← Назад", lambda: self._change_mod_page(-1))
-        self.mod_prev_btn.pack(side="right", padx=(6, 0))
-        self.mod_next_btn = self._small_button(footer, "Дальше →", lambda: self._change_mod_page(1))
-        self.mod_next_btn.pack(side="right")
         self._small_button(footer, "Установить выбранный", self._install_selected_mod, bg="#6B32E8").pack(side="left")
         self._small_button(footer, "Папка", self.open_mods_folder).pack(side="left", padx=(8, 0))
         return page
+
+    def _on_mod_tree_scroll(self, first, last):
+        self.mod_tree_scrollbar.set(first, last)
+        try:
+            near_bottom = float(last) >= 0.88
+        except (TypeError, ValueError):
+            near_bottom = False
+        if (near_bottom and getattr(self, "mod_loaded", False)
+                and self.mod_has_next and not self.mod_page_busy
+                and getattr(self, "mod_autoload_after", None) is None):
+            self.mod_page_label.config(text="Следующая страница загрузится через 2,5 сек…")
+            self.mod_autoload_after = self.root.after(2500, self._load_next_mod_page)
+
+    def _load_next_mod_page(self):
+        self.mod_autoload_after = None
+        if self.current_page not in ("mods", "resourcepacks", "shaders") or self.mod_page_busy or not self.mod_has_next:
+            return
+        self._search_mods(reset=False, direction=1, append=True)
 
     def _set_mod_category(self, category):
         if category == self.mod_category:
@@ -4464,7 +4484,7 @@ class AuraLauncher:
             return
         self._search_mods(reset=False, direction=direction)
 
-    def _search_mods(self, reset=True, direction=0):
+    def _search_mods(self, reset=True, direction=0, append=False):
         # Сначала вычисляем новую страницу, затем запускаем запрос.
         # При переключении нельзя менять offset, пока предыдущая страница загружается.
         if not reset and self.mod_page_busy:
@@ -4491,12 +4511,14 @@ class AuraLauncher:
         mod_limit = self.mod_limit
         self.mod_page_busy = True
         self.mod_loaded = False
+        self.mod_append_request = bool(append and not reset)
         self.mod_desc.config(text=f"Загружаю { {'mod':'моды','resourcepack':'ресурспаки','shader':'шейдеры'}.get(category, 'проекты') } с Modrinth...")
-        self.mod_tree.delete(*self.mod_tree.get_children())
-        self.mod_tree.insert("", "end", iid="__loading__", values=("Загрузка списка…", "Modrinth", ""))
-        self.mod_info = {}
-        self.mod_prev_btn.config(state="disabled")
-        self.mod_next_btn.config(state="disabled")
+        if not self.mod_append_request:
+            self.mod_tree.delete(*self.mod_tree.get_children())
+            self.mod_tree.insert("", "end", iid="__loading__", values=("Загрузка списка…", "Modrinth", ""))
+            self.mod_info = {}
+        else:
+            self.mod_page_label.config(text="Загружаю продолжение каталога…")
 
         def work():
             base_facets = [[f"project_type:{category}"]]
@@ -4529,27 +4551,30 @@ class AuraLauncher:
             if not response_succeeded and last_error:
                 error = last_error
             try:
-                self.root.after(0, lambda rid=request_id: self._fill_mods(
-                    hits, error, mc, category, offset, total, rid))
+                self.root.after(0, lambda rid=request_id, add=self.mod_append_request: self._fill_mods(
+                    hits, error, mc, category, offset, total, rid, add))
             except Exception:
                 pass
 
         threading.Thread(target=work, daemon=True).start()
 
-    def _fill_mods(self, hits, error, mc, category, offset, total, request_id=None):
+    def _fill_mods(self, hits, error, mc, category, offset, total, request_id=None, append=False):
         if request_id is not None and request_id != self.mod_request_id:
             return
         self.mod_page_busy = False
         self.mod_loaded = not bool(error)
-        self.mod_tree.delete(*self.mod_tree.get_children())
-        self.mod_info = {}
+        if not append:
+            self.mod_tree.delete(*self.mod_tree.get_children())
+            self.mod_info = {}
+        else:
+            for marker in ("__loading__", "__error__", "__empty__"):
+                if self.mod_tree.exists(marker):
+                    self.mod_tree.delete(marker)
         if error:
             message = f"Не удалось загрузить каталог: {error}"
             self.mod_tree.insert("", "end", iid="__error__",values=("Ошибка загрузки",str(error),""))
-            self.mod_page_label.config(text="Каталог недоступен")
-            self.mod_desc.config(text=message+" Проверь подключение к интернету и повтори поиск.")
-            self.mod_prev_btn.config(state="normal" if offset > 0 else "disabled")
-            self.mod_next_btn.config(state="normal" if self.mod_has_next else "disabled")
+            self.mod_page_label.config(text="Ошибка загрузки продолжения" if append else "Каталог недоступен")
+            self.mod_desc.config(text=message+" Проверь подключение к интернету и прокрути вниз, чтобы повторить.")
             return
         self.mod_total = max(0, int(total or 0))
         self.mod_has_next = offset + self.mod_limit < self.mod_total
@@ -4572,17 +4597,13 @@ class AuraLauncher:
             icon_url=hit.get("icon_url")
             if icon_url:
                 self._queue_mod_icon(slug, icon_url)
-        page_number = offset // self.mod_limit + 1
-        self.mod_page_label.config(text=f"Страница {page_number} · {total:,} проектов".replace(",", " "))
+        loaded_count = len([item for item in self.mod_tree.get_children() if not item.startswith("__")])
+        self.mod_page_label.config(text=f"Показано {loaded_count:,} из {total:,} · прокрути дальше".replace(",", " "))
         if not hits:
             message = f"В этой категории пока нет результатов для Minecraft {mc}. Попробуй изменить запрос."
             self.mod_tree.insert("", "end", iid="__empty__", values=("Ничего не найдено", "", ""))
             self.mod_desc.config(text=message)
-            self.mod_prev_btn.config(state="normal" if offset > 0 else "disabled")
-            self.mod_next_btn.config(state="normal" if self.mod_has_next else "disabled")
             return
-        self.mod_prev_btn.config(state="normal" if offset > 0 else "disabled")
-        self.mod_next_btn.config(state="normal" if offset + self.mod_limit < total else "disabled")
         names = {"mod": "модов", "resourcepack": "ресурс-паков", "shader": "шейдеров",
                  "datapack": "датапаков", "plugin": "плагинов", "modpack": "сборок"}
         self.mod_desc.config(text=f"Найдено {names.get(category, 'проектов')} для Minecraft {mc}: "
