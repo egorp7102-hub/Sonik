@@ -3429,27 +3429,69 @@ class AuraLauncher:
         self.root.after(0, self._refresh_versions)
         return "Готов к запуску"
 
-    def _start_task(self, text, func):
+    def _start_task(self, text, func, on_complete=None, on_error=None):
         """Выполняет долгую задачу в фоне и блокирует кнопки на это время."""
         self.perf_mods = self.perf_mods_var.get()
         self.hw_tune = self.hw_tune_var.get()
         self.gfx = self._gfx_settings()
         self.auto_ram = self.auto_ram_var.get()
         self.pack_name = self.pack_var.get()
+        self.task_busy = True
         self._set_busy(True)
         self._set_status(text, "#38BDF8")
 
         def worker():
             try:
                 result = func()
-                self.root.after(0, lambda: self._finish_task(result, "#4ADE80"))
+                def success():
+                    self._finish_task(result, "#4ADE80")
+                    if on_complete:
+                        on_complete(result)
+                self.root.after(0, success)
             except Exception as exc:
                 message = f"Ошибка: {exc}"
-                self.root.after(0, lambda: self._finish_task(message, "#F87171"))
+                def failure():
+                    self._finish_task(message, "#F87171")
+                    if on_error:
+                        on_error(exc)
+                self.root.after(0, failure)
 
         threading.Thread(target=worker, daemon=True).start()
 
+    def _set_mod_card_status(self, slug, text, color="#C4A5FF"):
+        widgets = getattr(self, "mod_card_widgets", {}).get(slug, {})
+        status = widgets.get("status")
+        install = widgets.get("install")
+        if status is not None and status.winfo_exists():
+            status.config(text=text, fg=color)
+        if install is not None and install.winfo_exists():
+            install.config(state="disabled" if text in ("Скачивание…", "Проверка…") else "normal")
+
+    def _download_project_file(self, url, label, timeout=120):
+        """Скачивает файл с обновлением общего статуса; запись выполняется атомарно."""
+        request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            total = int(response.headers.get("Content-Length") or 0)
+            chunks = []
+            received = 0
+            while True:
+                chunk = response.read(256 * 1024)
+                if not chunk:
+                    break
+                chunks.append(chunk)
+                received += len(chunk)
+                if total:
+                    percent = min(100, int(received * 100 / total))
+                    self.root.after(0, lambda p=percent, name=label:
+                                    self._set_status(f"{name}: {p}%", "#38BDF8"))
+                else:
+                    mb = received / (1024 * 1024)
+                    self.root.after(0, lambda amount=mb, name=label:
+                                    self._set_status(f"{name}: {amount:.1f} МБ", "#38BDF8"))
+        return b"".join(chunks)
+
     def _finish_task(self, text, color):
+        self.task_busy = False
         self._set_busy(False)
         self._set_status(text, color)
 
@@ -3656,6 +3698,8 @@ class AuraLauncher:
         if hashlib.sha512(data).hexdigest() != info["hashes"]["sha512"]:
             raise RuntimeError("файл скачался повреждённым")
         target = os.path.join(mods_dir, os.path.basename(info["filename"]))
+        if os.path.isfile(target):
+            return os.path.basename(target)
         with open(target + ".part", "wb") as f:
             f.write(data)
         os.replace(target + ".part", target)
@@ -4843,11 +4887,9 @@ class AuraLauncher:
                              highlightthickness=2 if key == slug else 1)
 
     def _install_mod_card(self, slug):
+        if getattr(self, "task_busy", False):
+            return
         self._select_mod_card(slug)
-        widgets = self.mod_card_widgets.get(slug, {})
-        status = widgets.get("status")
-        if status is not None:
-            status.config(text="Подготовка установки…", fg="#C4A5FF")
         self._install_selected_mod()
 
     def _render_mod_cards(self):
@@ -5356,6 +5398,10 @@ class AuraLauncher:
         slug = selected[0]
         hit = self.mod_info.get(slug, {})
         category = self.mod_category
+        if getattr(self, "task_busy", False):
+            self._set_mod_card_status(slug, "Другая задача…", "#FBBF24")
+            return
+        self._set_mod_card_status(slug, "Скачивание…", "#38BDF8")
         if category == "plugin":
             messagebox.showinfo("Плагины Modrinth",
                                 "Плагины устанавливаются в папку plugins на сервере Minecraft. "
@@ -5409,7 +5455,10 @@ class AuraLauncher:
                 os.replace(target + ".part", target)
                 return f"Датапак установлен в мир «{os.path.basename(world_dir)}»: {filename}"
 
-            self._start_task(f"Скачиваю датапак {slug}...", install_datapack)
+            self._start_task(
+                f"Скачиваю датапак {slug}...", install_datapack,
+                on_complete=lambda _result, project=slug: self._set_mod_card_status(project, "Установлено", "#4ADE80"),
+                on_error=lambda _error, project=slug: self._set_mod_card_status(project, "Ошибка установки", "#F87171"))
             return
 
         def task():
@@ -5417,6 +5466,8 @@ class AuraLauncher:
                 target_dir = os.path.join(self.game_dir, "mods")
                 os.makedirs(target_dir, exist_ok=True)
                 name = self._download_mod(slug, target_dir)
+                if not name:
+                    return "Мод уже был обработан или установлен"
                 return f"Мод установлен: {name}"
             folder = "resourcepacks" if category == "resourcepack" else "shaderpacks"
             target_dir = os.path.join(self.game_dir, folder)
@@ -5434,18 +5485,24 @@ class AuraLauncher:
             if not files:
                 raise RuntimeError("У проекта нет файла для скачивания")
             info = next((f for f in files if f.get("primary")), files[0])
-            with urllib.request.urlopen(urllib.request.Request(info["url"], headers=headers), timeout=120) as resp:
-                data = resp.read()
+            target_name = os.path.basename(info.get("filename") or slug + ".zip")
+            target = os.path.join(target_dir, target_name)
+            if os.path.isfile(target):
+                return f"Уже установлено: {target_name}"
+            data = self._download_project_file(info["url"], f"Скачивание {slug}")
             if info.get("hashes", {}).get("sha512") and hashlib.sha512(data).hexdigest() != info["hashes"]["sha512"]:
                 raise RuntimeError("Файл скачался повреждённым")
-            target = os.path.join(target_dir, os.path.basename(info["filename"]))
+            target = os.path.join(target_dir, target_name)
             with open(target + ".part", "wb") as f:
                 f.write(data)
             os.replace(target + ".part", target)
             label = "Ресурс-пак" if category == "resourcepack" else "Шейдер"
             return f"{label} установлен: {os.path.basename(target)}"
 
-        self._start_task(f"Скачиваю {slug}...", task)
+        self._start_task(
+            f"Скачиваю {slug}...", task,
+            on_complete=lambda _result, project=slug: self._set_mod_card_status(project, "Установлено", "#4ADE80"),
+            on_error=lambda _error, project=slug: self._set_mod_card_status(project, "Ошибка установки", "#F87171"))
 
     def _build_gfx(self):
         page = tk.Frame(self.root, bg=PAGE_BG, highlightthickness=0)
