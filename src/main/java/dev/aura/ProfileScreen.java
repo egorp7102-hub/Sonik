@@ -3,6 +3,7 @@ package dev.aura;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
+import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.text.Text;
 
 import java.io.IOException;
@@ -24,14 +25,24 @@ public class ProfileScreen extends Screen {
         for (int slot = 1; slot <= 4; slot++) {
             final int current = slot;
             int y = top + (slot - 1) * 25;
-            addDrawableChild(ButtonWidget.builder(Text.literal((ConfigProfiles.hasProfile(slot) ? "Перезаписать профиль " : "Сохранить профиль ") + slot), b -> run(() -> {
+            TextFieldWidget name = new TextFieldWidget(textRenderer, center - 160, y, 112, 20,
+                    Text.literal("Название профиля " + slot));
+            name.setMaxLength(24);
+            try {
+                name.setText(ConfigProfiles.getProfileName(slot));
+            } catch (IOException e) {
+                name.setText("Профиль " + slot);
+            }
+            addDrawableChild(name);
+            addDrawableChild(ButtonWidget.builder(Text.literal("Сохранить"), b -> run(() -> {
+                ConfigProfiles.setProfileName(current, name.getText());
                 ConfigProfiles.saveProfile(current);
-                status = "Профиль " + current + " сохранён";
-            })).dimensions(center - 155, y, 150, 20).build());
-            addDrawableChild(ButtonWidget.builder(Text.literal((ConfigProfiles.hasProfile(slot) ? "Загрузить профиль " : "Пустой слот ") + slot), b -> run(() -> {
-                if (ConfigProfiles.loadProfile(current)) status = "Профиль " + current + " загружен";
-                else status = "Профиль " + current + " ещё не сохранён";
-            })).dimensions(center + 5, y, 150, 20).build());
+                status = "Сохранён: " + ConfigProfiles.getProfileName(current);
+            })).dimensions(center - 43, y, 94, 20).build());
+            addDrawableChild(ButtonWidget.builder(Text.literal(ConfigProfiles.hasProfile(slot) ? "Загрузить" : "Пусто"), b -> run(() -> {
+                if (ConfigProfiles.loadProfile(current)) status = "Загружен: " + ConfigProfiles.getProfileName(current);
+                else status = "Слот " + current + " ещё не сохранён";
+            })).dimensions(center + 56, y, 104, 20).build());
         }
         addDrawableChild(ButtonWidget.builder(Text.literal("Создать резервную копию"), b -> run(() -> {
             ConfigProfiles.createBackup();
