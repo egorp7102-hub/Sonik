@@ -360,7 +360,7 @@ public class AuraScreen extends Screen {
                 list(out, "Цвет меню", "Цвет акцента меню Aura", MENU_ACCENTS, () -> c.menuAccent, v -> { c.menuAccent = v; applyTheme(); });
                 list(out, "Цвет HUD", "Цвет фона панелей HUD", HUD_COLORS, () -> c.hudColor, v -> c.hudColor = v);
                 open(out, "Клавиши Aura", "Посмотреть стандартные клавиши и открыть их переназначение", () -> client.setScreen(new AuraKeybindScreen(this)));
-                open(out, "Пользовательские цвета", "Введи собственные HEX-цвета меню и HUD", () -> client.setScreen(new ColorEditorScreen(this)));
+                open(out, "Редактор тем Aura", "Выбирай готовые палитры, настраивай цвета и сохраняй свои темы", () -> client.setScreen(new ThemeEditorScreen(this)));
                 open(out, "Обновления Aura", "Проверить версию, прочитать изменения и открыть скачивание", () -> client.setScreen(new UpdateScreen(this)));
                 open(out, "Галерея скриншотов", "Просмотр, открытие папки и удаление снимков Minecraft", () -> client.setScreen(new ScreenshotGalleryScreen(this)));
                 open(out, "Сбросить всё", "Вернуть все настройки по умолчанию", () -> {
