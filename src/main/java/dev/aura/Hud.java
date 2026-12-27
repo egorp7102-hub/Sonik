@@ -165,9 +165,10 @@ public final class Hud {
         double range = zoomRanges[Math.floorMod(config.minimapZoom, zoomRanges.length)];
         int mapSize = size - 26, mapX = cx - mapSize / 2, mapY = y + 18;
         int cy = mapY + mapSize / 2;
-        Hud.pill(context, x - 3, y - 3, size + 6, size + 6, 0xE0180D2B);
-        Hud.pill(context, x - 1, y - 1, size + 2, size + 2, 0xFF7650D8);
-        context.fill(x, y, x + size, y + size, 0xF0181428);
+        // Нижняя полоса оставляет место для точных координат игрока.
+        Hud.pill(context, x - 3, y - 3, size + 6, size + 19, 0xE0180D2B);
+        Hud.pill(context, x - 1, y - 1, size + 2, size + 15, 0xFF7650D8);
+        context.fill(x, y, x + size, y + size + 13, 0xF0181428);
         context.drawTextWithShadow(client.textRenderer, "AURA MAP", x + 7, y + 5, 0xFFE5D8FF);
         context.drawTextWithShadow(client.textRenderer, Math.round(range) + "m", x + size - 29, y + 5, 0xFFBFADEB);
         // Компас показывает направление взгляда игрока относительно сторон света.
@@ -181,6 +182,12 @@ public final class Hud {
         int compassWidth = client.textRenderer.getWidth(facing);
         context.drawTextWithShadow(client.textRenderer, facing,
                 cx - compassWidth / 2, mapY - 10, 0xFFFFD98A);
+        String coordinates = "X " + client.player.getBlockX()
+                + "  Y " + client.player.getBlockY()
+                + "  Z " + client.player.getBlockZ();
+        int coordinatesWidth = client.textRenderer.getWidth(coordinates);
+        context.drawTextWithShadow(client.textRenderer, coordinates,
+                cx - coordinatesWidth / 2, y + size + 3, 0xFFE5D8FF);
 
         // Поверхность обновляется по таймеру/перемещению, а не на каждом кадре.
         int cells = 25, cell = Math.max(2, mapSize / cells);
