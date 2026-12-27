@@ -3979,16 +3979,6 @@ class AuraLauncher:
         for widget in (bar,icon,label): widget.config(bg=color)
 
     def _nav(self, key):
-        if key == "profile":
-            self.open_profile()
-            for name, (row, bar, icon, label) in self.nav_items.items():
-                active = name == key
-                bg = "#1A1530" if active else SIDE_BG
-                self._rounded_nav_surface(row,bg)
-                bar.config(bg=ACCENT_HEX if active else SIDE_BG)
-                icon.config(bg=bg, fg="#E4D3FF" if active else "#B995FF")
-                label.config(bg=bg, fg=TEXT_COLOR if active else SUBTEXT_COLOR)
-            return
         if key in ("mods", "resourcepacks", "shaders"):
             category = {"mods": "mod", "resourcepacks": "resourcepack", "shaders": "shader"}[key]
             self.mod_category = category
@@ -4010,10 +4000,14 @@ class AuraLauncher:
         self.current_page = key
         if page_key == "journal":
             self._journal_refresh()
+        if page_key == "friends":
+            self._refresh_friends_page()
+        if page_key == "skins":
+            self._refresh_skin_page()
         for name, (row, bar, icon, label) in self.nav_items.items():
             active = name == key
             bg = "#241442" if active else SIDE_BG
-            self._rounded_nav_surface(row,bg)
+            self._rounded_nav_surface(row, bg)
             bar.config(bg="#A56BFF" if active else SIDE_BG)
             icon.config(bg=bg, fg="#F0E5FF" if active else "#B995FF")
             label.config(bg=bg, fg=TEXT_COLOR if active else SUBTEXT_COLOR)
