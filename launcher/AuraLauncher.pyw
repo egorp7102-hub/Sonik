@@ -3411,7 +3411,9 @@ class AuraLauncher:
         self.accounts["profiles"] = updated
         self._save_accounts()
         self._refresh_account_dropdown()
-        self.account_combo.set(f"[{new_profile['type']}] {new_profile['nickname']}")
+        if self.accounts.get("profiles"):
+            self.account_combo.current(0)
+            self._on_account_selected()
 
     def delete_selected_account(self):
         idx = self.account_combo.current()
@@ -3924,6 +3926,8 @@ class AuraLauncher:
 
             import io
             with zipfile.ZipFile(io.BytesIO(archive_data)) as pack:
+                if pack.testzip() is not None:
+                    raise RuntimeError("Архив сборки повреждён")
                 try:
                     manifest = json.loads(pack.read("modrinth.index.json").decode("utf-8"))
                 except (KeyError, ValueError) as exc:
@@ -3945,6 +3949,8 @@ class AuraLauncher:
                     if not rel or rel.startswith("/") or any(p in ("", ".", "..") for p in parts):
                         raise RuntimeError("В манифесте сборки найден небезопасный путь")
                     urls = entry.get("downloads") or []
+                    if urls and urllib.parse.urlparse(urls[0]).scheme != "https":
+                        raise RuntimeError(f"Небезопасная ссылка для файла сборки: {rel}")
                     if not urls:
                         if entry.get("required", True):
                             raise RuntimeError(f"Нет ссылки для обязательного файла: {rel}")
@@ -3974,10 +3980,14 @@ class AuraLauncher:
                         if required:
                             raise
                 # Клиентские overrides содержат конфиги и ресурсы. Серверные файлы не извлекаем.
+                extracted_total = 0
                 for prefix in ("overrides/", "client-overrides/"):
                     for member in pack.infolist():
                         if not member.filename.startswith(prefix) or member.is_dir():
                             continue
+                        extracted_total += member.file_size
+                        if member.file_size > 100 * 1024 * 1024 or extracted_total > 500 * 1024 * 1024:
+                            raise RuntimeError("Папка настроек сборки превышает безопасный лимит распаковки")
                         rel = member.filename[len(prefix):].replace("\\", "/")
                         parts = rel.split("/")
                         if not rel or rel.startswith("/") or any(p in ("", ".", "..") for p in parts):
@@ -4042,6 +4052,13 @@ class AuraLauncher:
                 filename = os.path.basename(info.get("filename") or slug + ".zip")
                 if not filename.lower().endswith(".zip"):
                     raise RuntimeError("Файл датапака должен быть ZIP-архивом")
+                import io
+                try:
+                    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+                        if archive.testzip() is not None or "pack.mcmeta" not in archive.namelist():
+                            raise RuntimeError("ZIP не похож на корректный датапак Minecraft")
+                except zipfile.BadZipFile as exc:
+                    raise RuntimeError("Скачанный файл не является корректным ZIP-архивом") from exc
                 target = os.path.join(target_dir, filename)
                 with open(target + ".part", "wb") as f:
                     f.write(data)
