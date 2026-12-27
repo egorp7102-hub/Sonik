@@ -126,6 +126,8 @@ public class Config {
     public int menuTheme = 0;         // см. AuraScreen.THEMES
     public int menuAccent = 0;        // цвет акцента меню
     public int hudColor = 0;          // цвет панелей HUD
+    public int customMenuColor = -1;  // пользовательский RGB цвет меню, -1 = цвет темы
+    public int customHudColor = -1;   // пользовательский RGB цвет HUD, -1 = цвет темы
     public boolean notifications = true; // уведомления Aura при изменении настроек
     public boolean nameHealth = true; // здоровье у ника игроков рядом
     public boolean nearby = true;     // список игроков рядом
