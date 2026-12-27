@@ -520,10 +520,16 @@ public final class Hud {
                 int px = cx + (int)Math.round(side / range * (mapSize / 2.0 - 4));
                 int py = cy - (int)Math.round(forward / range * (mapSize / 2.0 - 4));
                 ItemStack head = minimapHead(entity);
-                // Друзья отмечаются голубой рамкой, остальные игроки и мобы — фиолетовой.
+                // Разные цвета сразу показывают тип сущности; друзья выделены ярче.
+                boolean playerEntity = entity instanceof PlayerEntity;
                 boolean friend = entity instanceof PlayerEntity player
                         && Friends.isFriend(player.getGameProfile().name());
-                int markerColor = friend ? 0xFF55DFFF : 0xFF9B70FF;
+                boolean hostile = entity instanceof net.minecraft.entity.mob.HostileEntity;
+                int markerColor = friend ? 0xFF55DFFF
+                        : playerEntity ? 0xFF65BFFF
+                        : hostile ? 0xFFFF6868 : 0xFF70D99A;
+                context.fill(px - 10, py - 10, px + 10, py + 10,
+                        friend ? 0x5055DFFF : 0x30303030);
                 context.fill(px - 9, py - 9, px + 9, py + 9, markerColor);
                 context.fill(px - 8, py - 8, px + 8, py + 8, 0xF0181028);
                 context.drawItem(head, px - 8, py - 8);
