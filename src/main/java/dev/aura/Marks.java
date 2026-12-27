@@ -26,6 +26,22 @@ public final class Marks {
         if (mark != null) mark.colorIndex = Math.floorMod(mark.colorIndex + 1, COLORS.length);
     }
 
+    public static String iconName(Config.Mark mark) {
+        String[] names = {"Обычная", "Дом", "Шахта", "Деревня", "Портал"};
+        int index = mark == null ? 0 : Math.floorMod(mark.iconIndex, names.length);
+        return names[index];
+    }
+
+    public static String iconSymbol(Config.Mark mark) {
+        String[] symbols = {"•", "Д", "Ш", "В", "П"};
+        int index = mark == null ? 0 : Math.floorMod(mark.iconIndex, symbols.length);
+        return symbols[index];
+    }
+
+    public static void nextIcon(Config.Mark mark) {
+        if (mark != null) mark.iconIndex = Math.floorMod(mark.iconIndex + 1, 5);
+    }
+
     public static void add(MinecraftClient client) {
         if (client.player == null) return;
         Config c = AuraClient.config;
