@@ -185,11 +185,32 @@ public final class AccountScreen extends Screen {
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        // Screen.render already draws the background; calling it here as well
-        // triggers Minecraft 1.21.11's 'Can only blur once per frame' exception.
-        context.drawCenteredTextWithShadow(textRenderer, "Аккаунты Aura", width / 2, 16, 0xFFFFFFFF);
-        context.drawCenteredTextWithShadow(textRenderer, "Выбор действует при следующем запуске игры", width / 2, 27, 0xFFB48CFF);
-        context.drawCenteredTextWithShadow(textRenderer, status, width / 2, height - 14, 0xFFFFFFFF);
+        // Screen.render already draws the background; do not draw it twice.
+        int panelW = Math.min(width - 20, 470);
+        int panelH = Math.min(height - 20, 370);
+        int panelX = (width - panelW) / 2;
+        int panelY = (height - panelH) / 2;
+        context.fill(panelX, panelY, panelX + panelW, panelY + panelH, 0xF2101020);
+        context.fill(panelX, panelY, panelX + panelW, panelY + 2, 0xFF7A5CFF);
+        context.fill(panelX, panelY + 2, panelX + 1, panelY + panelH - 1, 0xFF5140A8);
+        context.fill(panelX + panelW - 1, panelY + 2, panelX + panelW, panelY + panelH - 1, 0xFF5140A8);
+        context.fill(panelX, panelY + panelH - 1, panelX + panelW, panelY + panelH, 0xFF5140A8);
+
+        context.drawCenteredTextWithShadow(textRenderer, "✦ A U R A   /   АККАУНТЫ", width / 2, panelY + 10, 0xFFFFFFFF);
+        context.drawCenteredTextWithShadow(textRenderer, "Выбери профиль для следующего запуска", width / 2, panelY + 23, 0xFFB9A5FF);
+
+        int cardTop = panelY + 43;
+        for (int i = 0; i < 7; i++) {
+            int y = cardTop + i * 22;
+            if (y + 20 > panelY + panelH - 105) break;
+            context.fill(width / 2 - 126, y, width / 2 + 126, y + 21, 0xFF1A1830);
+            context.fill(width / 2 - 126, y, width / 2 - 124, y + 21, 0xFF6550C8);
+        }
+        int addPanelY = panelY + panelH - 96;
+        context.fill(width / 2 - 130, addPanelY, width / 2 + 130, panelY + panelH - 32, 0xFF19162B);
+        context.fill(width / 2 - 130, addPanelY, width / 2 + 130, addPanelY + 1, 0xFF5140A8);
+        context.drawCenteredTextWithShadow(textRenderer, "НОВЫЙ ОФЛАЙН-ПРОФИЛЬ", width / 2, addPanelY + 5, 0xFFB9A5FF);
+        context.drawCenteredTextWithShadow(textRenderer, status, width / 2, panelY + panelH - 19, 0xFFEDEBFF);
         super.render(context, mouseX, mouseY, delta);
     }
 
