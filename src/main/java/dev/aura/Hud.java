@@ -78,6 +78,38 @@ public final class Hud {
     }
 
 
+    // Кэш поверхности: не запрашиваем сотни блоков каждый кадр HUD.
+    private static int[] minimapTerrainCache = new int[25 * 25];
+    private static int minimapCacheCenterX = Integer.MIN_VALUE;
+    private static int minimapCacheCenterZ = Integer.MIN_VALUE;
+    private static long minimapCacheWorldTime = Long.MIN_VALUE;
+    private static net.minecraft.world.World minimapCacheWorld;
+
+    private static void refreshMinimapTerrain(MinecraftClient client, double range) {
+        int centerX = client.player.getBlockX();
+        int centerZ = client.player.getBlockZ();
+        long worldTime = client.world.getTime();
+        boolean moved = Math.abs(centerX - minimapCacheCenterX) >= 2
+                || Math.abs(centerZ - minimapCacheCenterZ) >= 2;
+        if (client.world == minimapCacheWorld && !moved
+                && worldTime - minimapCacheWorldTime < 10L) return;
+
+        int cells = 25;
+        for (int gx = 0; gx < cells; gx++) for (int gz = 0; gz < cells; gz++) {
+            int bx = (int)Math.floor(client.player.getX() + (gx - cells / 2.0) * (range * 2 / cells));
+            int bz = (int)Math.floor(client.player.getZ() + (gz - cells / 2.0) * (range * 2 / cells));
+            int topY = client.world.getTopY(net.minecraft.world.Heightmap.Type.WORLD_SURFACE, bx, bz);
+            net.minecraft.util.math.BlockPos pos = new net.minecraft.util.math.BlockPos(
+                    bx, Math.max(client.world.getBottomY(), topY - 1), bz);
+            int rgb = client.world.getBlockState(pos).getMapColor(client.world, pos).color;
+            minimapTerrainCache[gx * cells + gz] = rgb == 0 ? 0x403B50 : rgb;
+        }
+        minimapCacheWorld = client.world;
+        minimapCacheCenterX = centerX;
+        minimapCacheCenterZ = centerZ;
+        minimapCacheWorldTime = worldTime;
+    }
+
     /** Мини-карта местности с понятными значками игроков, мобов и меток. */
     private static void minimap(DrawContext context, MinecraftClient client, Config config) {
         if (!config.minimap || client.world == null || client.player == null || client.currentScreen != null) return;
@@ -92,16 +124,12 @@ public final class Hud {
         context.drawTextWithShadow(client.textRenderer, "AURA MAP", x + 7, y + 5, 0xFFE5D8FF);
         context.drawTextWithShadow(client.textRenderer, Math.round(range) + "m", x + size - 29, y + 5, 0xFFBFADEB);
 
-        // Вид поверхности вокруг игрока, окрашенный по цветам карты Minecraft.
+        // Поверхность обновляется по таймеру/перемещению, а не на каждом кадре.
         int cells = 25, cell = Math.max(2, mapSize / cells);
+        refreshMinimapTerrain(client, range);
         for (int gx = 0; gx < cells; gx++) for (int gz = 0; gz < cells; gz++) {
-            int bx = (int)Math.floor(client.player.getX() + (gx - cells / 2.0) * (range * 2 / cells));
-            int bz = (int)Math.floor(client.player.getZ() + (gz - cells / 2.0) * (range * 2 / cells));
-            int topY = client.world.getTopY(net.minecraft.world.Heightmap.Type.WORLD_SURFACE, bx, bz);
-            net.minecraft.util.math.BlockPos pos = new net.minecraft.util.math.BlockPos(bx, Math.max(client.world.getBottomY(), topY - 1), bz);
-            int rgb = client.world.getBlockState(pos).getMapColor(client.world, pos).color;
-            if (rgb == 0) rgb = 0x403B50;
             int px = mapX + gx * mapSize / cells, py = mapY + gz * mapSize / cells;
+            int rgb = minimapTerrainCache[gx * cells + gz];
             context.fill(px, py, px + cell, py + cell, 0xFF000000 | (rgb & 0xFFFFFF));
         }
         context.fill(cx, mapY, cx + 1, mapY + mapSize, 0x554B4270);
