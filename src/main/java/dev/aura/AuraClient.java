@@ -56,6 +56,7 @@ public class AuraClient implements ClientModInitializer {
             }
         });
         HudElementRegistry.addFirst(Identifier.of("aura", "tone"), (context, tickCounter) -> Hud.tone(context));
+        HudElementRegistry.addLast(Identifier.of("aura", "notifications"), (context, tickCounter) -> Notifications.render(context));
         HudElementRegistry.addLast(Identifier.of("aura", "hud"), (context, tickCounter) -> {
             Effects.overlay(context);
             Hud.render(context);
@@ -96,6 +97,7 @@ public class AuraClient implements ClientModInitializer {
             client.options.setPerspective(previousPerspective);
             freelook = false;
         }
+        Notifications.tick(client);
         AutoFps.tick(client);
         Target.tick(client);
         World.tick(client);
@@ -103,6 +105,7 @@ public class AuraClient implements ClientModInitializer {
         while (brightKey.wasPressed()) {
             config.fullBright = !config.fullBright;
             config.save();
+            Notifications.show(client, config.fullBright ? "Полная яркость включена" : "Полная яркость выключена");
         }
         while (sonarKey.wasPressed()) Extras.sonar(client);
         while (markKey.wasPressed()) Marks.add(client);
@@ -112,6 +115,7 @@ public class AuraClient implements ClientModInitializer {
         while (hitboxKey.wasPressed()) {
             config.hitboxes = (config.hitboxes + 1) % 4;
             config.save();
+            Notifications.show(client, "Режим hitboxes: " + config.hitboxes);
         }
     }
 }
