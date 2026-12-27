@@ -4076,6 +4076,132 @@ class AuraLauncher:
         self.performance_mode_var.set(label)
         self._set_performance_mode()
 
+    def _build_home(self):
+        page = tk.Frame(self.root, bg=PAGE_BG, highlightthickness=0)
+
+        topbar = tk.Frame(page, bg=PAGE_BG)
+        topbar.pack(fill="x", padx=24, pady=(14, 8))
+        brand = tk.Frame(topbar, bg=PAGE_BG)
+        brand.pack(side="left", fill="x", expand=True)
+        tk.Label(brand, text="A U R A", font=("Segoe UI", 9, "bold"),
+                 fg="#B99BFF", bg=PAGE_BG).pack(anchor="w")
+        tk.Label(brand, text="AURA CLIENT", font=("Segoe UI", 19, "bold"),
+                 fg="#FFFFFF", bg=PAGE_BG).pack(anchor="w", pady=(1, 0))
+        tk.Label(brand, text="ТВОЙ МИР. ТВОИ ПРАВИЛА.",
+                 font=("Segoe UI", 9, "bold"), fg="#C7A9FF", bg=PAGE_BG).pack(anchor="w")
+        self._small_button(topbar, "♧  ДРУЗЬЯ", lambda: self._nav("friends"),
+                           bg="#21183A").pack(side="right", anchor="n", pady=8)
+
+        hero_shell = self._rounded_surface(page, fill="#100A20", outline="#56358C",
+                                           base=PAGE_BG, radius=18)
+        hero_shell.pack(fill="x", padx=24, pady=(2, 10))
+        hero = tk.Canvas(hero_shell, height=164, bg="#100A20", bd=0, highlightthickness=0)
+        hero.pack(fill="x", padx=3, pady=3)
+
+        def draw_hero(_event=None):
+            hero.delete("all")
+            w = max(hero.winfo_width(), 520)
+            h = 164
+            hero.create_rectangle(0, 0, w, h, fill="#100A20", outline="")
+            for k, color in enumerate(("#1A1030", "#21133B", "#2B1850")):
+                hero.create_oval(w * .48 + k * 13, -100 - k * 9,
+                                 w * .98 + k * 18, 220 + k * 9,
+                                 fill=color, outline="")
+            hero.create_rectangle(0, 0, w, 4, fill="#6D3BC5", outline="")
+            hero.create_text(26, 25, anchor="w", text="AURA CLIENT",
+                             fill="#B99BFF", font=("Segoe UI", 9, "bold"))
+            hero.create_text(26, 59, anchor="w", text="ТВОЙ МИР.",
+                             fill="#FFFFFF", font=("Segoe UI", 23, "bold"))
+            hero.create_text(26, 88, anchor="w", text="ТВОИ ПРАВИЛА.",
+                             fill="#D8C8FF", font=("Segoe UI", 19, "bold"))
+            hero.create_text(28, 120, anchor="w",
+                             text="Fabric  •  Настройки  •  Aura Client",
+                             fill="#B9A9D8", font=("Segoe UI", 9))
+            cx, cy = int(w * .76), 80
+            for radius, color in ((43, "#392064"), (34, "#57318D"),
+                                  (25, "#8A5BE0"), (17, "#C3A4FF")):
+                hero.create_oval(cx-radius, cy-radius, cx+radius, cy+radius,
+                                 fill=color, outline="")
+            hero.create_oval(cx-8, cy-8, cx+8, cy+8, fill="#F0E6FF", outline="")
+            ex, ey = int(w * .90), 91
+            hero.create_rectangle(ex-17, ey-43, ex+17, ey-9,
+                                  fill="#080710", outline="#5A3B8C", width=2)
+            hero.create_rectangle(ex-13, ey-31, ex-4, ey-28, fill="#D8B7FF", outline="")
+            hero.create_rectangle(ex+4, ey-31, ex+13, ey-28, fill="#D8B7FF", outline="")
+            hero.create_rectangle(ex-11, ey-7, ex+11, ey+39,
+                                  fill="#090812", outline="#4C3278", width=2)
+            hero.create_rectangle(ex-24, ey-5, ex-12, ey+30, fill="#090812", outline="#4C3278")
+            hero.create_rectangle(ex+12, ey-5, ex+24, ey+30, fill="#090812", outline="#4C3278")
+            hero.create_rectangle(ex-10, ey+37, ex-2, ey+58, fill="#090812", outline="#4C3278")
+            hero.create_rectangle(ex+2, ey+37, ex+10, ey+58, fill="#090812", outline="#4C3278")
+            hero.create_text(w-22, 20, anchor="e", text="MINECRAFT  •  FABRIC",
+                             fill="#A99BC8", font=("Segoe UI", 8, "bold"))
+        hero.bind("<Configure>", draw_hero)
+
+        version_row = tk.Frame(page, bg=PAGE_BG)
+        version_row.pack(fill="x", padx=24, pady=(0, 8))
+        tk.Label(version_row, text="MINECRAFT  ·  ВЕРСИЯ",
+                 font=("Segoe UI", 9, "bold"), fg="#C7A9FF", bg=PAGE_BG).pack(side="left")
+        self.home_version_combo = AuraCombo(
+            version_row, textvariable=self.mc_ver_var, values=MC_VERSIONS,
+            state="readonly", width=13, font=("Segoe UI", 10))
+        self.home_version_combo.pack(side="right", ipady=2)
+        self.home_version_combo.bind("<<ComboboxSelected>>", self._change_mc_version)
+
+        perf_section = tk.Frame(page, bg=PAGE_BG)
+        perf_section.pack(fill="x", padx=24, pady=(0, 8))
+        tk.Label(perf_section, text="РЕЖИМ ПРОИЗВОДИТЕЛЬНОСТИ",
+                 font=("Segoe UI", 9, "bold"), fg="#C7A9FF", bg=PAGE_BG).pack(anchor="w", pady=(0, 5))
+        self.home_perf_buttons = tk.Frame(perf_section, bg=PAGE_BG)
+        self.home_perf_buttons.pack(fill="x")
+        self.home_perf_controls = []
+        perf_choices = (
+            ("🚀  Максимальная", "Максимальная производительность"),
+            ("◆  Стабильная", "Сбалансированный"),
+            ("♧  Экономия ресурсов", "Экономия ресурсов"),
+            ("⚙  Своя настройка", "Пользовательский"),
+        )
+        for title, mode in perf_choices:
+            control = self._small_button(
+                self.home_perf_buttons, title,
+                lambda value=mode: self._choose_home_performance(value),
+                bg="#211638"
+            )
+            control.pack(side="left", fill="x", expand=True, padx=3)
+            self.home_perf_controls.append((control, mode))
+        self._refresh_home_perf_buttons()
+
+        friends = self._rounded_surface(page, fill="#17102A", outline="#56358C",
+                                        base=PAGE_BG, radius=14)
+        friends.pack(fill="x", padx=24, pady=(0, 9))
+        friends_row = tk.Frame(friends, bg="#17102A")
+        friends_row.pack(fill="x", padx=14, pady=10)
+        friends_text = tk.Frame(friends_row, bg="#17102A")
+        friends_text.pack(side="left", fill="x", expand=True)
+        tk.Label(friends_text, text="♧  ДРУЗЬЯ",
+                 font=("Segoe UI", 9, "bold"), fg="#C7A9FF", bg="#17102A").pack(anchor="w")
+        tk.Label(friends_text, text="Добавляй игроков по никнейму и храни свой список друзей.",
+                 font=("Segoe UI", 8), fg="#A99BC8", bg="#17102A").pack(anchor="w", pady=(2, 0))
+        self._small_button(friends_row, "＋  Добавить друга",
+                           lambda: self._nav("friends"), bg="#302052").pack(side="right")
+
+        launch_area = tk.Frame(page, bg=PAGE_BG)
+        launch_area.pack(fill="x", padx=24, pady=(2, 3))
+        self.btn_glow = self._rounded_surface(launch_area, fill="#8B5CF6",
+                                               outline="#B99BFF", base=PAGE_BG, radius=16)
+        self.btn_glow.pack(fill="x")
+        self.play_btn = Button(
+            self.btn_glow, text="▶   ЗАПУСТИТЬ MINECRAFT",
+            font=("Segoe UI", 13, "bold"), bg="#8B5CF6", fg="#FFFFFF",
+            activebackground="#A78BFA", activeforeground="#FFFFFF",
+            relief="flat", padx=18, pady=9, cursor="hand2",
+            command=self.launch_game)
+        self.play_btn.pack(fill="x", padx=3, pady=3)
+        tk.Label(page, text="AURA CLIENT   •   FABRIC   •   MINECRAFT",
+                 font=("Segoe UI", 8, "bold"), fg="#625A7D",
+                 bg=PAGE_BG).pack(pady=(5, 2))
+        return page
+
     def _build_about(self):
         page = tk.Frame(self.root, bg=PAGE_BG, highlightthickness=0)
         card = self._card(page)
