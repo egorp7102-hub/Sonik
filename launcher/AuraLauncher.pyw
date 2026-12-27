@@ -134,7 +134,7 @@ def open_folder(path):
         subprocess.Popen(["xdg-open", path])
 
 MC_VERSION = "1.21.11"
-MC_VERSIONS = ["1.21.11", "1.21.6", "1.21.4", "1.21.1"]  # версии, которые можно поставить
+MC_VERSIONS = ["26.3", "1.21.11", "1.21.6", "1.21.4", "1.21.1", "1.16.5"]  # версии, которые можно поставить
 ELY_URL = "https://authserver.ely.by/auth/"
 INJECTOR_META_URL = "https://authlib-injector.yushi.moe/artifact/latest.json"
 USER_AGENT = "AuraLauncher/5.0"
@@ -168,7 +168,7 @@ def ely_error_text(err):
         return str(err.code)
 
 
-APP_VERSION = "5.3"
+APP_VERSION = "5.4"
 OLD_PACKS = ("AuraWeapons.zip",)
 NEW_JAR_NAME = "aura-client-1.2.0.jar"  # кладётся рядом с лаунчером после сборки на GitHub
 WEAPONS_NAME = "AuraPack.zip"
