@@ -180,10 +180,12 @@ public final class Hud {
                 double side = dx * cos + dz * sin;
                 int markX = cx + (int)Math.round(side / range * (mapSize / 2.0 - 4));
                 int markY = cy - (int)Math.round(forward / range * (mapSize / 2.0 - 4));
-                // Цветной ромб помогает различать сохранённые точки.
+                // Цвет и короткий символ показывают тип сохранённой точки.
                 int markColor = Marks.color(mark);
-                context.fill(markX - 4, markY - 4, markX + 5, markY + 5, markColor);
-                context.fill(markX - 2, markY - 2, markX + 3, markY + 3, 0xFF3A2448);
+                context.fill(markX - 5, markY - 5, markX + 6, markY + 6, markColor);
+                context.fill(markX - 3, markY - 3, markX + 4, markY + 4, 0xFF3A2448);
+                String symbol = Marks.iconSymbol(mark);
+                context.drawCenteredTextWithShadow(client.textRenderer, symbol, markX, markY - 3, 0xFFFFFFFF);
                 String markName = mark.name == null || mark.name.isBlank() ? "Метка" : mark.name;
                 if (markName.length() > 12) markName = markName.substring(0, 12);
                 int labelWidth = client.textRenderer.getWidth(markName);
