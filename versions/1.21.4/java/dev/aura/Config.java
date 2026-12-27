@@ -4,8 +4,10 @@ import com.google.gson.Gson;
 import net.fabricmc.loader.api.FabricLoader;
 
 import java.io.IOException;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 
 public class Config {
     public boolean fps = true;
@@ -157,9 +159,21 @@ public class Config {
     }
 
     public void save() {
+        Path temporary = FILE.resolveSibling(FILE.getFileName() + ".tmp");
         try {
-            Files.writeString(FILE, new Gson().toJson(this));
+            Files.createDirectories(FILE.getParent());
+            Files.writeString(temporary, new Gson().toJson(this));
+            try {
+                Files.move(temporary, FILE, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } catch (AtomicMoveNotSupportedException ignored) {
+                Files.move(temporary, FILE, StandardCopyOption.REPLACE_EXISTING);
+            }
         } catch (IOException e) {
+            try {
+                Files.deleteIfExists(temporary);
+            } catch (IOException cleanupError) {
+                e.addSuppressed(cleanupError);
+            }
             System.err.println("Aura: не удалось сохранить настройки: " + e);
         }
     }
