@@ -29,10 +29,11 @@ public final class Island {
         }
     }
 
-    public static void top(DrawContext context, MinecraftClient client) {
-        if (!AuraClient.config.topBar || client.player == null) return;
+    /** Точные границы верхней плашки — используются при отрисовке и обработке клика. */
+    public static int[] topBarBounds(MinecraftClient client, int screenWidth) {
+        if (!AuraClient.config.topBar || client.player == null) return new int[]{0, 0, 0, 0};
         int ping = 0;
-        if (client.getNetworkHandler() != null) {
+        if (AuraClient.config.topBarPing && client.getNetworkHandler() != null) {
             PlayerListEntry entry = client.getNetworkHandler().getPlayerListEntry(client.player.getUuid());
             if (entry != null) ping = entry.getLatency();
         }
@@ -42,10 +43,34 @@ public final class Island {
         if (cfg.topBarPing && client.getNetworkHandler() != null) parts.add(ping + " ms");
         if (cfg.topBarFps) parts.add(client.getCurrentFps() + " FPS");
         if (cfg.topBarTime) parts.add(LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm")));
+        int w = client.textRenderer.getWidth(String.join("  /  ", parts)) + 34;
+        return new int[]{(screenWidth - w) / 2, 4, w, 20};
+    }
+
+    public static boolean isTopBarHit(MinecraftClient client, int screenWidth, double mouseX, double mouseY) {
+        int[] b = topBarBounds(client, screenWidth);
+        return b[2] > 0 && mouseX >= b[0] && mouseX <= b[0] + b[2]
+                && mouseY >= b[1] && mouseY <= b[1] + b[3];
+    }
+
+    public static void top(DrawContext context, MinecraftClient client) {
+        if (!AuraClient.config.topBar || client.player == null) return;
+        int[] bounds = topBarBounds(client, context.getScaledWindowWidth());
+        int x = bounds[0];
+        int y = bounds[1];
+        int w = bounds[2];
+        Config cfg = AuraClient.config;
+        int ping = 0;
+        if (cfg.topBarPing && client.getNetworkHandler() != null) {
+            PlayerListEntry entry = client.getNetworkHandler().getPlayerListEntry(client.player.getUuid());
+            if (entry != null) ping = entry.getLatency();
+        }
+        java.util.List<String> parts = new java.util.ArrayList<>();
+        if (cfg.topBarName) parts.add("Aura Client");
+        if (cfg.topBarPing && client.getNetworkHandler() != null) parts.add(ping + " ms");
+        if (cfg.topBarFps) parts.add(client.getCurrentFps() + " FPS");
+        if (cfg.topBarTime) parts.add(LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm")));
         String text = String.join("  /  ", parts);
-        int w = client.textRenderer.getWidth(text) + 34;
-        int x = (context.getScaledWindowWidth() - w) / 2;
-        int y = 4;
         pill(context, x, y, w, 20, PANEL);
         pill(context, x + 4, y + 3, 14, 14, ACCENT);
         context.drawTextWithShadow(client.textRenderer, "A", x + 9, y + 6, 0xFFFFFFFF);
