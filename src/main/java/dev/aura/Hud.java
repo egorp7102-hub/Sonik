@@ -13,6 +13,7 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.Items;
 import net.minecraft.world.LightType;
+import net.minecraft.registry.tag.BlockTags;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -110,6 +111,10 @@ public final class Hud {
                 // Вода и другие жидкости получают отдельный синий оттенок.
                 int blueShade = Math.max(145, Math.min(255, heightShade + 15));
                 rgb = (35 << 16) | (105 << 8) | blueShade;
+            } else if (surface.isIn(BlockTags.LEAVES)) {
+                // Кроны деревьев выделяем насыщенным зелёным, чтобы лес был заметен на карте.
+                int greenShade = Math.max(105, Math.min(190, heightShade * 3 / 4));
+                rgb = (35 << 16) | (greenShade << 8) | 55;
             } else if (rgb != 0) {
                 int red = ((rgb >> 16) & 255) * heightShade / 255;
                 int green = ((rgb >> 8) & 255) * heightShade / 255;
