@@ -4684,10 +4684,12 @@ class AuraLauncher:
                     manifest = json.loads(archive.read("aura-modpack.json").decode("utf-8"))
                 except (KeyError, ValueError, UnicodeDecodeError):
                     raise ValueError("В архиве нет корректного aura-modpack.json")
-                if manifest.get("format") != "aura-modpack" or manifest.get("format_version") != 1:
+                if not isinstance(manifest, dict) or manifest.get("format") != "aura-modpack" or manifest.get("format_version") != 1:
                     raise ValueError("Неизвестный формат Aura-сборки")
                 files = manifest.get("files")
-                if not isinstance(files, list) or len(files) > 10000:
+                if (not isinstance(files, list) or len(files) > 10000
+                        or any(not isinstance(item, str) or not self._safe_modpack_path(item) for item in files)
+                        or len(set(files)) != len(files)):
                     raise ValueError("Некорректный список файлов")
                 total_size = 0
                 allowed = set(files)
