@@ -4752,10 +4752,40 @@ class AuraLauncher:
         tree_scroll.pack(side="right", fill="y")
         self.mod_tree_scrollbar = tree_scroll
         self.mod_tree = tree
+        tree.bind("<<TreeviewSelect>>", self._show_mod_desc)
         self.mod_autoload_after = None
-        self.mod_desc = tk.Label(card, text="Выбери категорию и нажми «Найти»", font=("Segoe UI", 9),
-                                 fg="#8F86B8", bg=CARD_BG, wraplength=540, justify="left", anchor="w")
-        self.mod_desc.pack(fill="x", padx=18, pady=(8, 0))
+        # Карточка выбранного проекта: подробности и отдельное действие установки.
+        self.mod_detail = tk.Frame(card, bg="#171329", highlightthickness=1, highlightbackground="#38285D")
+        self.mod_detail.pack(fill="x", padx=18, pady=(10, 0))
+        detail_top = tk.Frame(self.mod_detail, bg="#171329")
+        detail_top.pack(fill="x", padx=12, pady=(10, 4))
+        self.mod_detail_icon = tk.Label(detail_top, text="A", font=("Segoe UI", 18, "bold"),
+                                        fg="#D8C7FF", bg="#30204D", width=3, height=2)
+        self.mod_detail_icon.pack(side="left", padx=(0, 10))
+        detail_head = tk.Frame(detail_top, bg="#171329")
+        detail_head.pack(side="left", fill="x", expand=True)
+        self.mod_detail_title = tk.Label(detail_head, text="Выбери проект в списке",
+                                         font=("Segoe UI", 11, "bold"), fg=TEXT_COLOR,
+                                         bg="#171329", anchor="w")
+        self.mod_detail_title.pack(fill="x")
+        self.mod_detail_meta = tk.Label(detail_head, text="Информация о проекте появится здесь",
+                                        font=("Segoe UI", 8), fg="#A99BCB",
+                                        bg="#171329", anchor="w")
+        self.mod_detail_meta.pack(fill="x", pady=(3, 0))
+        self.mod_detail_compat = tk.Label(self.mod_detail, text="Совместимость: выбери проект",
+                                          font=("Segoe UI", 8, "bold"), fg="#BFA7FF",
+                                          bg="#171329", anchor="w")
+        self.mod_detail_compat.pack(fill="x", padx=12, pady=(2, 4))
+        self.mod_desc = tk.Label(self.mod_detail, text="Выбери категорию и нажми «Найти».",
+                                 font=("Segoe UI", 9), fg="#C2B8D8", bg="#171329",
+                                 wraplength=540, justify="left", anchor="w")
+        self.mod_desc.pack(fill="x", padx=12, pady=(0, 10))
+        detail_actions = tk.Frame(self.mod_detail, bg="#171329")
+        detail_actions.pack(fill="x", padx=12, pady=(0, 10))
+        self.mod_detail_install = self._small_button(
+            detail_actions, "Установить выбранный", self._install_selected_mod, bg="#6B32E8")
+        self.mod_detail_install.pack(side="left")
+        self.mod_detail_install.config(state="disabled")
 
         footer = tk.Frame(card, bg=CARD_BG)
         footer.pack(fill="x", padx=18, pady=(10, 16))
@@ -4994,19 +5024,54 @@ class AuraLauncher:
                 if not os.path.isfile(cache_path):
                     with open(cache_path,"wb") as icon_file: icon_file.write(raw)
             self.mod_icon_refs[slug]=photo
-            if self.mod_tree.exists(slug): self.mod_tree.item(slug,image=photo)
+            if self.mod_tree.exists(slug):
+                self.mod_tree.item(slug,image=photo)
+                if self.mod_tree.selection() and self.mod_tree.selection()[0] == slug:
+                    self.mod_detail_icon.config(image=photo, text="")
+                    self.mod_detail_icon.image = photo
         except Exception:
             # Заглушка остаётся на месте, если конкретная миниатюра не прочиталась.
             return
 
     def _show_mod_desc(self,_event=None):
-        selected=self.mod_tree.selection()
-        if selected:
-            hit=self.mod_info.get(selected[0],{})
-            title=hit.get("title") or hit.get("slug") or "Проект"
-            author=hit.get("author") or "Автор неизвестен"
-            description=hit.get("description","")
-            self.mod_desc.config(text=f"{title} · {author}\n{description or 'У проекта нет описания.'}")
+        selected = self.mod_tree.selection()
+        if not selected:
+            return
+        hit = self.mod_info.get(selected[0], {})
+        if not hit:
+            return
+        title = str(hit.get("title") or hit.get("slug") or "Проект")
+        author = str(hit.get("author") or "Автор неизвестен")
+        description = str(hit.get("description") or "У проекта нет описания.")
+        downloads = f"{int(hit.get('downloads', 0)):,}".replace(",", " ")
+        categories = hit.get("categories") or []
+        versions = hit.get("versions") or []
+        category_names = {
+            "mod": "Мод", "resourcepack": "Ресурспак", "shader": "Шейдер",
+            "datapack": "Датапак", "modpack": "Сборка", "plugin": "Плагин",
+        }
+        category_label = category_names.get(self.mod_category, "Проект")
+        self.mod_detail_title.config(text=title)
+        self.mod_detail_meta.config(text=f"{category_label} · {author} · {downloads} скачиваний")
+        if versions:
+            compatible = self.mc_ver in versions
+            compatibility = f"Совместимость: {'подтверждена' if compatible else 'версия не указана'} · Minecraft {self.mc_ver}"
+        else:
+            compatibility = f"Версия Minecraft: {self.mc_ver} · проверь совместимость на странице проекта"
+        if self.mod_category == "mod":
+            compatibility += " · Fabric"
+        if categories:
+            compatibility += " · " + ", ".join(str(item) for item in categories[:4])
+        self.mod_detail_compat.config(text=compatibility)
+        self.mod_desc.config(text=description)
+        icon = self.mod_icon_refs.get(selected[0]) or self.mod_icon_placeholders.get(selected[0])
+        if icon is not None:
+            self.mod_detail_icon.config(image=icon, text="")
+            self.mod_detail_icon.image = icon
+        else:
+            self.mod_detail_icon.config(image="", text="A")
+            self.mod_detail_icon.image = None
+        self.mod_detail_install.config(state="normal")
 
     def _choose_datapack_world(self):
         """Выбирает существующий мир, не позволяя установить датапак в случайную папку."""
