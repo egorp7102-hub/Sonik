@@ -185,7 +185,8 @@ public final class AccountScreen extends Screen {
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        renderBackground(context, mouseX, mouseY, delta);
+        // Screen.render already draws the background; calling it here as well
+        // triggers Minecraft 1.21.11's 'Can only blur once per frame' exception.
         context.drawCenteredTextWithShadow(textRenderer, "Аккаунты Aura", width / 2, 16, 0xFFFFFFFF);
         context.drawCenteredTextWithShadow(textRenderer, "Выбор действует при следующем запуске игры", width / 2, 27, 0xFFB48CFF);
         context.drawCenteredTextWithShadow(textRenderer, status, width / 2, height - 14, 0xFFFFFFFF);
