@@ -626,7 +626,7 @@ public class AuraScreen extends Screen {
 
     private void playUiSound(float pitch) {
         if (AuraClient.config != null && AuraClient.config.uiSounds && client != null && client.player != null) {
-            client.player.playSound(SoundEvents.UI_BUTTON_CLICK, 0.4f, pitch);
+            client.player.playSound(SoundEvents.UI_BUTTON_CLICK.value(), 0.4f, pitch);
         }
     }
 
