@@ -3583,6 +3583,53 @@ class AuraLauncher:
     def open_settings(self):
         self.show_page("settings")
 
+    def check_updates(self):
+        """Проверяет последний опубликованный релиз Aura на GitHub без блокировки окна."""
+        self._set_status("Проверяю обновления Aura...")
+
+        def worker():
+            message = ""
+            try:
+                request = urllib.request.Request(
+                    "https://api.github.com/repos/egorp7102-hub/Sonik/releases/latest",
+                    headers={"Accept": "application/vnd.github+json", "User-Agent": USER_AGENT},
+                )
+                with urllib.request.urlopen(request, timeout=12) as response:
+                    release = json.loads(response.read().decode("utf-8"))
+                tag = str(release.get("tag_name") or "без номера")
+                url = str(release.get("html_url") or "https://github.com/egorp7102-hub/Sonik/releases")
+                if tag.lower().startswith("launcher-v"):
+                    latest = tuple(int(x) for x in re.findall(r"\d+", tag)[:3])
+                    current = tuple(int(x) for x in re.findall(r"\d+", APP_VERSION)[:3])
+                    if latest > current:
+                        message = f"Доступна новая версия лаунчера: {tag}\n\nОткрыть страницу релиза?"
+                    else:
+                        message = f"У тебя актуальная версия лаунчера {APP_VERSION}. Последний релиз: {tag}."
+                else:
+                    message = f"Последний опубликованный релиз проекта: {tag}.\nПроверь описание релиза, чтобы узнать, есть ли обновление лаунчера."
+                self.root.after(0, lambda: self._show_update_result(message, url))
+            except urllib.error.HTTPError as exc:
+                if exc.code == 404:
+                    message = "Пока нет опубликованного релиза. Готовые сборки можно найти во вкладке Actions на GitHub."
+                else:
+                    message = f"GitHub вернул ошибку HTTP {exc.code}."
+                self.root.after(0, lambda: messagebox.showinfo("Обновления Aura", message, parent=self.root))
+            except Exception as exc:
+                message = f"Не удалось проверить обновления: {exc}"
+                self.root.after(0, lambda: messagebox.showinfo("Обновления Aura", message, parent=self.root))
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _show_update_result(self, message, url):
+        if message.startswith("Доступна новая версия"):
+            if messagebox.askyesno("Обновления Aura", message, parent=self.root):
+                webbrowser.open(url)
+        else:
+            messagebox.showinfo("Обновления Aura", message, parent=self.root)
+            if "Последний опубликованный релиз" in message:
+                if messagebox.askyesno("Обновления Aura", "Открыть страницу релиза?", parent=self.root):
+                    webbrowser.open(url)
+
     def _build_home(self):
         page = tk.Frame(self.root, bg=PAGE_BG, highlightthickness=1, highlightbackground="#2A2147")
         row = tk.Frame(page, bg=PAGE_BG)
@@ -3601,6 +3648,8 @@ class AuraLauncher:
                  padx=8, pady=2).pack(side="left", padx=(8, 0))
         self._small_button(version_card, "Сменить", lambda: self.show_page("versions")).pack(
             anchor="w", padx=18, pady=(14, 18))
+        self._small_button(version_card, "Проверить обновления", self.check_updates).pack(
+            anchor="w", padx=18, pady=(0, 16))
 
         nick_card = self._card(row)
         nick_card.grid(row=0, column=1, sticky="nsew", padx=(8, 0))
