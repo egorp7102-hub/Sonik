@@ -4816,7 +4816,7 @@ class AuraLauncher:
                      command=lambda _v: self._gfx_changed())
         AuraCheckbutton(card, text="Применять при каждом запуске игры", variable=self.gfx_on_var,
                        command=self._gfx_changed, **style).pack(anchor="w", padx=14, pady=(6, 0))
-        tk.Checkbutton(card, text="Авто: лаунчер сам выберет дальность по моему железу", variable=self.gfx_auto_var,
+        AuraCheckbutton(card, text="Авто: лаунчер сам выберет дальность по моему железу", variable=self.gfx_auto_var,
                        command=self._gfx_changed, **style).pack(anchor="w", padx=14)
         self.gfx_auto_label = tk.Label(card, text="", font=("Segoe UI", 9), fg="#8F86B8", bg=CARD_BG, anchor="w")
         self.gfx_auto_label.pack(anchor="w", padx=18)
@@ -4827,11 +4827,11 @@ class AuraLauncher:
                                       label="ДАЛЬНОСТЬ СИМУЛЯЦИИ (чанков)", **scale)
         self.gfx_sim_scale.pack(fill="x", padx=18)
         self._caption(card, "УБРАТЬ ЛИШНЕЕ").pack(anchor="w", padx=18, pady=(10, 2))
-        tk.Checkbutton(card, text="Без травы (трава, папоротники, высокая трава)", variable=self.gfx_nograss_var,
+        AuraCheckbutton(card, text="Без травы (трава, папоротники, высокая трава)", variable=self.gfx_nograss_var,
                        command=self._gfx_changed, **style).pack(anchor="w", padx=14)
-        tk.Checkbutton(card, text="Без анимации воды, лавы, огня и портала (нужен Sodium Extra)",
+        AuraCheckbutton(card, text="Без анимации воды, лавы, огня и портала (нужен Sodium Extra)",
                        variable=self.gfx_noanim_var, command=self._gfx_changed, **style).pack(anchor="w", padx=14)
-        tk.Checkbutton(card, text="Без дряни: частицы минимум, тени мобов, сглаживание, VSync, мягкое освещение",
+        AuraCheckbutton(card, text="Без дряни: частицы минимум, тени мобов, сглаживание, VSync, мягкое освещение",
                        variable=self.gfx_misc_var, command=self._gfx_changed, **style).pack(anchor="w", padx=14,
                                                                                             pady=(0, 16))
         self._gfx_changed(save=False)
@@ -4910,13 +4910,13 @@ class AuraLauncher:
             self._apply_auto_ram()
             self._save_settings()
 
-        self.auto_ram_chk = tk.Checkbutton(card, text=f"Автоматически ({self.hw_plan[1]} ГБ)",
+        self.auto_ram_chk = AuraCheckbutton(card, text=f"Автоматически ({self.hw_plan[1]} ГБ)",
                                            variable=self.auto_ram_var, command=toggle_auto, **style)
         self.auto_ram_chk.pack(anchor="w", padx=14)
-        tk.Checkbutton(card, text="Буст FPS: Sodium, Lithium, FerriteCore, Entity Culling, ImmediatelyFast, ModernFix",
+        AuraCheckbutton(card, text="Буст FPS: Sodium, Lithium, FerriteCore, Entity Culling, ImmediatelyFast, ModernFix",
                        variable=self.perf_mods_var, command=self._toggle_perf_mods, **style).pack(
             anchor="w", padx=14, pady=(8, 0))
-        tk.Checkbutton(card, text="Подбирать настройки игры под моё железо при запуске", variable=self.hw_tune_var,
+        AuraCheckbutton(card, text="Подбирать настройки игры под моё железо при запуске", variable=self.hw_tune_var,
                        command=self._save_settings, **style).pack(anchor="w", padx=14, pady=(4, 0))
         self.hw_label = tk.Label(card, text="Определяю железо...", font=("Segoe UI", 9), fg="#8F86B8", bg=CARD_BG,
                                  justify="left", anchor="w", wraplength=560)
@@ -4941,7 +4941,7 @@ class AuraLauncher:
         preset_box.bind("<<ComboboxSelected>>", self._set_preset)
         self._small_button(card, "Подобрать под моё железо", self._tune_now, bg="#6B32E8").pack(
             anchor="w", padx=18, pady=(8, 0))
-        tk.Checkbutton(card, text="Слабый ПК (без анимации кнопки)", variable=self.is_low_pc_mode,
+        AuraCheckbutton(card, text="Слабый ПК (без анимации кнопки)", variable=self.is_low_pc_mode,
                        command=self._save_settings, **style).pack(anchor="w", padx=14, pady=(4, 0))
         self._caption(card, "РЕСУРСПАК").pack(anchor="w", padx=18, pady=(14, 4))
         pack_box = AuraCombo(card, textvariable=self.pack_var, values=PACK_CHOICES, state="readonly")
