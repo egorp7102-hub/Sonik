@@ -269,6 +269,7 @@ public class AuraScreen extends Screen {
                 list(out, "Размер мини-карты", "Компактная, обычная или большая", new String[]{"компактная", "обычная", "большая"}, () -> c.minimapSize, v -> c.minimapSize = v);
                 toggle(out, "Метки", "Метки в мире с именем и расстоянием", () -> c.marks, () -> c.marks = !c.marks);
                 open(out, "Поставить метку (M)", "Метка на блоке под прицелом или под ногами", () -> Marks.add(client));
+                open(out, "Переименовать метки", "Выбери точку и дай ей имя: Дом, Шахта, Деревня", () -> client.setScreen(new WaypointScreen(this)));
                 open(out, "Убрать последнюю метку", "Удалить только последнюю добавленную точку", Marks::removeLast);
                 open(out, "Убрать все метки", "Удалить все сохранённые точки", Marks::clear);
                 open(out, "Небо и цвет", "Галактика, туманность, кровавое, луна, закат, аврора", () -> client.setScreen(new SkyScreen()));
