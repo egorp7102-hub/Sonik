@@ -133,6 +133,9 @@ public class Config {
     public boolean targetFlash = true; // вспышка формы при ударе
     public boolean minimap = false;
     public boolean minimapEntities = true;
+    public boolean minimapPlayers = true;
+    public boolean minimapHostile = true;
+    public boolean minimapPassive = true;
     public int minimapSize = 1; // 0 компактная, 1 обычная, 2 большая
     public boolean marks = true;
     public java.util.List<Mark> markList = new java.util.ArrayList<>();
