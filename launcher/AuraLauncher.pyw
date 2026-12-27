@@ -4079,203 +4079,33 @@ class AuraLauncher:
     def _build_about(self):
         page = tk.Frame(self.root, bg=PAGE_BG, highlightthickness=0)
         card = self._card(page)
-        card.pack(fill="x", padx=22, pady=22)
-        self._caption(card, "AURA LAUNCHER").pack(anchor="w", padx=18, pady=(18, 8))
+        card.pack(fill="x", padx=22, pady=(22, 10))
+        self._caption(card, "AURA CLIENT").pack(anchor="w", padx=18, pady=(16, 8))
         tk.Label(card, text=f"Версия {APP_VERSION}", font=("Segoe UI", 14, "bold"),
                  fg="#F0E5FF", bg=CARD_BG).pack(anchor="w", padx=18, pady=4)
-        tk.Label(card, text="Играй. Настраивай. Наслаждайся.",
+        tk.Label(card, text="Играй. Настраивай. Твой мир — твои правила.",
                  font=("Segoe UI", 10), fg="#B99BFF", bg=CARD_BG).pack(anchor="w", padx=18)
         self._small_button(card, "Проверить обновления", self.check_updates,
-                           bg="#6B32E8").pack(anchor="w", padx=18, pady=(14, 16))
-        return page
+                           bg="#6B32E8").pack(anchor="w", padx=18, pady=(12, 16))
 
-    def _build_home(self):
-        """Главная Aura в стиле согласованного фиолетового Minecraft-макета."""
-        page = tk.Frame(self.root, bg=PAGE_BG)
-
-        # Шапка и навигационный контекст.
-        topbar = tk.Frame(page, bg=PAGE_BG)
-        topbar.pack(fill="x", padx=24, pady=(16, 10))
-        brand = tk.Frame(topbar, bg=PAGE_BG)
-        brand.pack(side="left", fill="x", expand=True)
-        tk.Label(brand, text="A U R A", font=("Segoe UI", 10, "bold"),
-                 fg="#B99BFF", bg=PAGE_BG).pack(anchor="w")
-        tk.Label(brand, text="AURA LAUNCHER", font=("Segoe UI", 20, "bold"),
-                 fg="#FFFFFF", bg=PAGE_BG).pack(anchor="w", pady=(1, 0))
-        tk.Label(brand, text="Играй. Настраивай. Наслаждайся.",
-                 font=("Segoe UI", 10, "bold"), fg="#C7A9FF", bg=PAGE_BG).pack(anchor="w")
-        self._small_button(topbar, "↻  ОБНОВЛЕНИЯ", self.check_updates,
-                           bg="#21183A").pack(side="right", anchor="n", pady=7)
-
-        # Большой баннер: пиксельная сцена создаётся средствами Canvas,
-        # чтобы не зависеть от внешних картинок и не ломать сборку лаунчера.
-        hero_shell = self._rounded_surface(page, fill="#100A20", outline="#56358C",
-                                           base=PAGE_BG, radius=18)
-        hero_shell.pack(fill="x", padx=24, pady=(2, 12))
-        hero = tk.Canvas(hero_shell, height=190, bg="#100A20", bd=0, highlightthickness=0)
-        hero.pack(fill="x", padx=3, pady=3)
-
-        def draw_hero(_event=None):
-            hero.delete("all")
-            w = max(hero.winfo_width(), 520)
-            h = 190
-            hero.create_rectangle(0, 0, w, h, fill="#100A20", outline="")
-            # Фиолетовые панели и световые полосы.
-            for k, color in enumerate(("#1A1030", "#21133B", "#2B1850")):
-                hero.create_oval(w * .48 + k * 13, -100 - k * 9,
-                                 w * .98 + k * 18, 250 + k * 9,
-                                 fill=color, outline="")
-            hero.create_rectangle(0, 0, w, 5, fill="#6D3BC5", outline="")
-            hero.create_text(28, 28, anchor="w", text="AURA LAUNCHER",
-                             fill="#B99BFF", font=("Segoe UI", 9, "bold"))
-            hero.create_text(28, 65, anchor="w", text="ТВОЙ МИР.",
-                             fill="#FFFFFF", font=("Segoe UI", 24, "bold"))
-            hero.create_text(28, 94, anchor="w", text="ТВОИ ПРАВИЛА.",
-                             fill="#D8C8FF", font=("Segoe UI", 20, "bold"))
-            hero.create_text(30, 125, anchor="w",
-                             text="Fabric  •  Aura Client  •  Оптимизация",
-                             fill="#B9A9D8", font=("Segoe UI", 9))
-            # Светящаяся сфера.
-            cx, cy = int(w * .76), 92
-            for radius, color in ((49, "#392064"), (39, "#57318D"),
-                                  (29, "#8A5BE0"), (20, "#C3A4FF")):
-                hero.create_oval(cx-radius, cy-radius, cx+radius, cy+radius,
-                                 fill=color, outline="")
-            hero.create_oval(cx-10, cy-10, cx+10, cy+10,
-                             fill="#F0E6FF", outline="")
-            # Стилизованный блочный Эндермен справа от сферы.
-            ex, ey = int(w * .90), 105
-            hero.create_rectangle(ex-20, ey-53, ex+20, ey-12,
-                                  fill="#080710", outline="#5A3B8C", width=2)
-            hero.create_rectangle(ex-15, ey-37, ex-4, ey-33,
-                                  fill="#D8B7FF", outline="")
-            hero.create_rectangle(ex+4, ey-37, ex+15, ey-33,
-                                  fill="#D8B7FF", outline="")
-            hero.create_rectangle(ex-13, ey-10, ex+13, ey+48,
-                                  fill="#090812", outline="#4C3278", width=2)
-            hero.create_rectangle(ex-28, ey-7, ex-14, ey+36,
-                                  fill="#090812", outline="#4C3278")
-            hero.create_rectangle(ex+14, ey-7, ex+28, ey+36,
-                                  fill="#090812", outline="#4C3278")
-            hero.create_rectangle(ex-12, ey+46, ex-2, ey+72,
-                                  fill="#090812", outline="#4C3278")
-            hero.create_rectangle(ex+2, ey+46, ex+12, ey+72,
-                                  fill="#090812", outline="#4C3278")
-            # Переключатель версии в правой верхней части баннера.
-            hero.create_text(w-24, 24, anchor="e", text="ВЕРСИЯ ИГРЫ",
-                             fill="#A99BC8", font=("Segoe UI", 8, "bold"))
-        hero.bind("<Configure>", draw_hero)
-
-        # Выбор версии остаётся настоящим рабочим Combobox.
-        version_row = tk.Frame(page, bg=PAGE_BG)
-        version_row.pack(fill="x", padx=24, pady=(0, 10))
-        tk.Label(version_row, text="🟩  MINECRAFT  ·  ВЕРСИЯ", font=("Segoe UI", 9, "bold"),
-                 fg="#C7A9FF", bg=PAGE_BG).pack(side="left")
-        self.home_version_combo = AuraCombo(
-            version_row, textvariable=self.mc_ver_var, values=MC_VERSIONS,
-            state="readonly", width=13, font=("Segoe UI", 10))
-        self.home_version_combo.pack(side="right", ipady=3)
-        self.home_version_combo.bind("<<ComboboxSelected>>", self._change_mc_version)
-
-        # Рабочие карточки аккаунта и производительности.
-        grid = tk.Frame(page, bg=PAGE_BG)
-        grid.pack(fill="x", padx=24, pady=(0, 10))
-        grid.columnconfigure(0, weight=1, uniform="home")
-        grid.columnconfigure(1, weight=1, uniform="home")
-
-        profile = self._card(grid)
-        profile.grid(row=0, column=0, sticky="nsew", padx=(0, 6))
-        tk.Label(profile, text="♙  АККАУНТ И ПРОФИЛЬ", font=("Segoe UI", 9, "bold"),
-                 fg="#B99BFF", bg=CARD_BG).pack(anchor="w", padx=16, pady=(13, 8))
-        self.nick_entry = AuraEntry(profile, font=("Segoe UI", 11), bg="#0B0E15",
-                                   fg=TEXT_COLOR, insertbackground=TEXT_COLOR,
-                                   relief="flat", bd=7)
-        self.nick_entry.insert(0, "Player")
-        self.nick_entry.pack(fill="x", padx=16, pady=(0, 7))
-        self.account_combo = AuraCombo(profile, state="readonly", font=("Segoe UI", 9))
-        self.account_combo.pack(fill="x", padx=16, pady=(0, 7), ipady=2)
-        self.account_combo.bind("<<ComboboxSelected>>", self._on_account_selected)
-        account_actions = tk.Frame(profile, bg=CARD_BG)
-        account_actions.pack(fill="x", padx=16, pady=(0, 13))
-        type_menu = AuraCombo(account_actions,textvariable=self.account_type_var,
-                              values=("Офлайн","Ely.by"),state="readonly",
-                              width=9,font=("Segoe UI",8,"bold"))
-        type_menu.pack(side="left")
-        self._small_button(account_actions, "＋ Добавить",
-                           self.add_or_login_account, bg="#302052").pack(side="left", padx=6)
-        self._small_button(account_actions, "Удалить",
-                           self.delete_selected_account, bg="#2A1B24",
-                           fg="#FCA5A5").pack(side="right")
-
-        performance = self._card(grid)
-        performance.grid(row=0, column=1, sticky="nsew", padx=(6, 0))
-        tk.Label(performance, text="🚀  РЕЖИМЫ ПРОИЗВОДИТЕЛЬНОСТИ", font=("Segoe UI", 9, "bold"),
-                 fg="#B99BFF", bg=CARD_BG).pack(anchor="w", padx=16, pady=(13, 8))
-        self.home_hw_label = tk.Label(
-            performance, text="Определяем характеристики компьютера…",
-            font=("Segoe UI", 8), fg="#A6A0BD", bg=CARD_BG,
-            justify="left", anchor="w", wraplength=280)
-        self.home_hw_label.pack(fill="x", padx=16, pady=(0, 8))
-        self.home_perf_buttons = tk.Frame(performance, bg=CARD_BG)
-        self.home_perf_buttons.pack(fill="x", padx=12, pady=(0, 12))
-        perf_choices = (
-            ("🚀", "Максимальная", "Максимальная производительность"),
-            ("🛡", "Стабильная", "Сбалансированный"),
-            ("🍃", "Экономия ресурсов", "Экономия ресурсов"),
-            ("⚙", "Производительная", "Пользовательский"),
-        )
-        for glyph, title, mode in perf_choices:
-            self._small_button(
-                self.home_perf_buttons, f"{glyph}  {title}",
-                lambda value=mode: self._choose_home_performance(value),
-                bg="#302052"
-            ).pack(fill="x", pady=2)
-
-        # Лента новостей вместо старой карточки установки: функции установки
-        # Fabric и открытия папки игры остаются во вкладке «Версии».
-        bottom = tk.Frame(page, bg=PAGE_BG)
-        bottom.pack(fill="x", padx=24, pady=(0, 8))
-        news = self._rounded_surface(bottom,fill="#17102A",outline="#56358C",base=PAGE_BG,radius=16)
-        news.pack(fill="both", expand=True)
-        news_head = tk.Frame(news, bg="#17102A")
-        news_head.pack(fill="x", padx=14, pady=(10, 5))
-        tk.Label(news_head, text="▤  НОВОСТИ AURA", font=("Segoe UI", 10, "bold"),
-                 fg="#C7A9FF", bg="#17102A").pack(side="left")
-        tk.Label(news_head, text=f"Версия лаунчера {APP_VERSION}", font=("Segoe UI", 8),
-                 fg="#8F86B8", bg="#17102A").pack(side="right")
-        news_cards = tk.Frame(news, bg="#17102A")
-        news_cards.pack(fill="x", padx=12, pady=(2, 12))
+        news = self._card(page)
+        news.pack(fill="x", padx=22, pady=(0, 18))
+        self._caption(news, "НОВОСТИ AURA").pack(anchor="w", padx=18, pady=(14, 6))
         for title, description in (
-            ("Aura Client", "Настройки клиента и интерфейс Minecraft."),
-            ("Каталог Modrinth", "Моды, ресурспаки и шейдеры по отдельным разделам."),
-            ("Производительность", "Четыре режима настройки графики и ресурсов."),
+            ("Aura Client", "Обновлённый интерфейс клиента и управление профилями."),
+            ("Каталог Modrinth", "Отдельные разделы для модов, ресурспаков и шейдеров."),
+            ("Друзья", "Локальный список игроков с возможностью добавить никнейм."),
         ):
-            item = self._rounded_surface(news_cards,fill="#211638",outline="#39265E",base="#17102A",radius=13)
-            item.pack(side="left", fill="both", expand=True, padx=3)
-            tk.Label(item, text="✦", font=("Segoe UI", 16, "bold"),
-                     fg="#B995FF", bg="#211638").pack(anchor="w", padx=10, pady=(7, 0))
-            tk.Label(item, text=title, font=("Segoe UI", 9, "bold"),
-                     fg="#F0E5FF", bg="#211638").pack(anchor="w", padx=10, pady=(2, 1))
-            tk.Label(item, text=description, font=("Segoe UI", 8),
-                     fg="#A99BC8", bg="#211638", wraplength=170,
-                     justify="left").pack(anchor="w", padx=10, pady=(0, 8))
-
-        # Основная кнопка запуска — оставлена связанной с настоящим запуском игры.
-        launch_area = tk.Frame(page, bg=PAGE_BG)
-        launch_area.pack(fill="x", padx=24, pady=(2, 4))
-        self.btn_glow = self._rounded_surface(launch_area, fill="#8B5CF6",
-                                               outline="#B99BFF", base=PAGE_BG, radius=16)
-        self.btn_glow.pack(fill="x")
-        self.play_btn = Button(
-            self.btn_glow, text="▶   ЗАПУСТИТЬ MINECRAFT",
-            font=("Segoe UI", 13, "bold"), bg="#8B5CF6", fg="#FFFFFF",
-            activebackground="#A78BFA", activeforeground="#FFFFFF",
-            relief="flat", padx=18, pady=10, cursor="hand2",
-            command=self.launch_game)
-        self.play_btn.pack(fill="x", padx=3, pady=3)
-        tk.Label(page, text="AURA LAUNCHER   •   FABRIC   •   MINECRAFT",
-                 font=("Segoe UI", 8, "bold"), fg="#625A7D",
-                 bg=PAGE_BG).pack(pady=(6, 4))
+            row = tk.Frame(news, bg=CARD_BG)
+            row.pack(fill="x", padx=18, pady=4)
+            tk.Label(row, text="✦", font=("Segoe UI", 12, "bold"),
+                     fg="#B995FF", bg=CARD_BG).pack(side="left", padx=(0, 9))
+            text_area = tk.Frame(row, bg=CARD_BG)
+            text_area.pack(side="left", fill="x", expand=True)
+            tk.Label(text_area, text=title, font=("Segoe UI", 9, "bold"),
+                     fg="#F0E5FF", bg=CARD_BG).pack(anchor="w")
+            tk.Label(text_area, text=description, font=("Segoe UI", 8),
+                     fg="#A99BC8", bg=CARD_BG, wraplength=620, justify="left").pack(anchor="w")
         return page
 
     def _build_versions(self):
