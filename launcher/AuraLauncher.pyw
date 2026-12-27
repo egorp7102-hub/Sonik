@@ -3077,8 +3077,9 @@ class AuraLauncher:
 
     def _set_busy(self, busy):
         state = "disabled" if busy else "normal"
-        for button in (self.play_btn, self.install_btn, self.login_btn):
-            button.config(state=state)
+        for button in (getattr(self, "play_btn", None), getattr(self, "install_btn", None), getattr(self, "login_btn", None)):
+            if button is not None:
+                button.config(state=state)
 
     def _installed_versions(self):
         root_dir = os.path.join(self.mc_dir, "versions")
