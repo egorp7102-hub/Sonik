@@ -22,6 +22,11 @@ import uuid
 import zipfile
 import ssl
 
+try:
+    from PIL import Image, ImageTk
+except ImportError:
+    Image = ImageTk = None
+
 
 def _use_certifi():
     """На части Windows системных сертификатов не хватает (CERTIFICATE_VERIFY_FAILED), берём набор из certifi."""
@@ -3679,15 +3684,30 @@ class AuraLauncher:
         bar = tk.Frame(card, bg=CARD_BG)
         bar.pack(fill="x", padx=18)
         self.mod_query = tk.StringVar()
+        self.mod_sort_var = tk.StringVar(value="Популярные")
+        self.mod_sort_values = {"По релевантности": "relevance", "Популярные": "downloads",
+                                "Новые": "newest", "По подпискам": "follows"}
         entry = tk.Entry(bar, textvariable=self.mod_query, bg="#0B0E15", fg=TEXT_COLOR, insertbackground=TEXT_COLOR,
                          relief="flat", font=("Segoe UI", 10))
         entry.pack(side="left", fill="x", expand=True, ipady=6)
         entry.bind("<Return>", lambda _e: self._search_mods(reset=True))
         self._small_button(bar, "Найти", lambda: self._search_mods(reset=True), bg="#6B32E8").pack(side="left", padx=(8, 0))
+        sort_box = ttk.Combobox(bar, textvariable=self.mod_sort_var, values=list(self.mod_sort_values),
+                                state="readonly", width=17, font=("Segoe UI", 9))
+        sort_box.pack(side="left", padx=(8, 0))
+        sort_box.bind("<<ComboboxSelected>>", lambda _e: self._search_mods(reset=True))
 
-        tree = ttk.Treeview(card, columns=("name", "author", "downloads"), show="headings", height=10,
+        self.mod_icon_cache = {}
+        self.mod_icon_pending = set()
+        self.mod_icon_refs = {}
+        self.mod_icons_dir = os.path.join(DATA_DIR, "modrinth_icons")
+        os.makedirs(self.mod_icons_dir, exist_ok=True)
+
+        tree = ttk.Treeview(card, columns=("name", "author", "downloads"), show="tree headings", height=10,
                             style="Aura.Treeview", selectmode="browse")
-        for key, title, width in (("name", "Проект", 280), ("author", "Автор", 140), ("downloads", "Скачиваний", 110)):
+        tree.heading("#0", text="", anchor="center")
+        tree.column("#0", width=42, minwidth=42, stretch=False, anchor="center")
+        for key, title, width in (("name", "Проект", 260), ("author", "Автор", 140), ("downloads", "Скачиваний", 110)):
             tree.heading(key, text=title)
             tree.column(key, width=width, anchor="w")
         tree.pack(fill="both", expand=True, padx=18, pady=(10, 0))
@@ -3744,7 +3764,7 @@ class AuraLauncher:
                 "facets": json.dumps(facets),
                 "limit": str(self.mod_limit),
                 "offset": str(offset),
-                "index": "relevance" if query else "downloads",
+                "index": self.mod_sort_values.get(self.mod_sort_var.get(), "downloads"),
             }
             url = "https://api.modrinth.com/v2/search?" + urllib.parse.urlencode(params)
             try:
@@ -3777,8 +3797,12 @@ class AuraLauncher:
                 continue
             self.mod_info[slug] = hit
             downloads = f"{int(hit.get('downloads', 0)):,}".replace(",", " ")
-            self.mod_tree.insert("", "end", iid=slug,
+            icon = self.mod_icon_refs.get(slug)
+            self.mod_tree.insert("", "end", iid=slug, image=icon,
                                  values=(hit.get("title", slug), hit.get("author", ""), downloads))
+            icon_url = hit.get("icon_url")
+            if icon_url:
+                self._queue_mod_icon(slug, icon_url)
         page_number = offset // self.mod_limit + 1
         self.mod_page_label.config(text=f"Страница {page_number} · {total:,} проектов".replace(",", " "))
         self.mod_prev_btn.config(state="normal" if offset > 0 else "disabled")
@@ -3787,6 +3811,45 @@ class AuraLauncher:
                  "datapack": "датапаков", "plugin": "плагинов", "modpack": "сборок"}
         self.mod_desc.config(text=f"Найдено {names.get(category, 'проектов')} для Minecraft {mc}: "
                                   f"{len(hits)} на этой странице. Выбери проект для описания.")
+
+    def _queue_mod_icon(self, slug, icon_url):
+        """Загружает миниатюру Modrinth в фоне; Tk/Pillow-объект создаётся только в GUI-потоке."""
+        if slug in self.mod_icon_refs or slug in self.mod_icon_pending:
+            return
+        self.mod_icon_pending.add(slug)
+        cache_path = os.path.join(self.mod_icons_dir, re.sub(r"[^a-zA-Z0-9_-]", "_", slug) + ".png")
+
+        def worker():
+            try:
+                if os.path.isfile(cache_path):
+                    with open(cache_path, "rb") as image_file:
+                        raw = image_file.read()
+                else:
+                    request = urllib.request.Request(icon_url, headers={"User-Agent": USER_AGENT})
+                    with urllib.request.urlopen(request, timeout=12) as response:
+                        raw = response.read(2 * 1024 * 1024 + 1)
+                    if len(raw) > 2 * 1024 * 1024:
+                        raise ValueError("Слишком большая иконка")
+                self.root.after(0, lambda data=raw: self._apply_mod_icon(slug, cache_path, data))
+            except Exception:
+                self.root.after(0, lambda: self.mod_icon_pending.discard(slug))
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _apply_mod_icon(self, slug, cache_path, raw):
+        self.mod_icon_pending.discard(slug)
+        if Image is None or ImageTk is None:
+            return
+        try:
+            image = Image.open(io.BytesIO(raw)).convert("RGBA")
+            image.thumbnail((28, 28), Image.Resampling.LANCZOS)
+            photo = ImageTk.PhotoImage(image)
+            if not os.path.isfile(cache_path):
+                image.save(cache_path, format="PNG")
+            self.mod_icon_refs[slug] = photo
+            self.mod_tree.item(slug, image=photo)
+        except Exception:
+            return
 
     def _show_mod_desc(self, _event=None):
         selected = self.mod_tree.selection()
