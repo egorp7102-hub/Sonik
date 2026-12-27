@@ -4489,6 +4489,23 @@ class AuraLauncher:
             self.home_perf_controls.append((control, mode))
         self._refresh_home_perf_buttons()
 
+        # Компактная карточка новостей и обновлений Aura на главном экране.
+        news = self._rounded_surface(page, fill="#17102A", outline="#65449A",
+                                     base=PAGE_BG, radius=14)
+        news.pack(fill="x", padx=24, pady=(0, 9))
+        news_row = tk.Frame(news, bg="#17102A")
+        news_row.pack(fill="x", padx=14, pady=9)
+        news_text = tk.Frame(news_row, bg="#17102A")
+        news_text.pack(side="left", fill="x", expand=True)
+        tk.Label(news_text, text="✦  НОВОСТИ И ОБНОВЛЕНИЯ AURA",
+                 font=("Segoe UI", 9, "bold"), fg="#D4BEFF",
+                 bg="#17102A").pack(anchor="w")
+        tk.Label(news_text, text="Проверяй новые версии лаунчера и проекта.",
+                 font=("Segoe UI", 8), fg="#A99BC8",
+                 bg="#17102A").pack(anchor="w", pady=(2, 0))
+        self._small_button(news_row, "Проверить", self.check_updates,
+                           bg="#39245E").pack(side="right")
+
         friends = self._rounded_surface(page, fill="#17102A", outline="#56358C",
                                         base=PAGE_BG, radius=14)
         friends.pack(fill="x", padx=24, pady=(0, 9))
