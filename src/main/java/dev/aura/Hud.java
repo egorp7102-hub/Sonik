@@ -187,7 +187,7 @@ public final class Hud {
                         : String.format("%d:%02d", effect.getDuration() / 1200, effect.getDuration() / 20 % 60);
                 String text = name + " " + (effect.getAmplifier() + 1) + "  " + time;
                 int w = client.textRenderer.getWidth(text) + 6;
-                context.fill(0, y - 2, w, y + 10, PANEL);
+                pill(context, 0, y - 2, w, 12, PANEL);
                 context.drawTextWithShadow(client.textRenderer, text, 3, y, WHITE);
                 width = Math.max(width, w);
                 y += 14;
