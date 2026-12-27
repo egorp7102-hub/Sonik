@@ -2643,10 +2643,13 @@ class AuraLauncher:
         self._write_options(TIER_OPTIONS[self._tier()])
 
     def _write_options(self, values):
-        """Меняет в options.txt только переданные ключи."""
+        """Атомарно меняет в options.txt только переданные ключи."""
         path = os.path.join(self.game_dir, "options.txt")
+        os.makedirs(self.game_dir, exist_ok=True)
         lines = []
+        original_mode = None
         if os.path.isfile(path):
+            original_mode = os.stat(path).st_mode
             with open(path, "r", encoding="utf-8") as f:
                 lines = f.read().splitlines()
         done = set()
@@ -2656,8 +2659,18 @@ class AuraLauncher:
                 lines[i] = f"{key}:{values[key]}"
                 done.add(key)
         lines += [f"{k}:{v}" for k, v in values.items() if k not in done]
-        with open(path, "w", encoding="utf-8") as f:
-            f.write("\n".join(lines) + "\n")
+        temporary = path + ".aura-tmp"
+        try:
+            with open(temporary, "w", encoding="utf-8", newline="\n") as f:
+                f.write("\n".join(lines) + "\n")
+                f.flush()
+                os.fsync(f.fileno())
+            if original_mode is not None:
+                os.chmod(temporary, original_mode)
+            os.replace(temporary, path)
+        finally:
+            if os.path.exists(temporary):
+                os.remove(temporary)
 
     def _gfx_settings(self):
         return {"gfx_on": self.gfx_on_var.get(), "gfx_auto": self.gfx_auto_var.get(),
