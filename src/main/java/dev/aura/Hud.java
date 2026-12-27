@@ -90,6 +90,11 @@ public final class Hud {
     private static final int[] minimapLootY = new int[96];
     private static final int[] minimapLootZ = new int[96];
     private static int minimapLootCount = 0;
+    private static final int[] minimapOreX = new int[128];
+    private static final int[] minimapOreY = new int[128];
+    private static final int[] minimapOreZ = new int[128];
+    private static final int[] minimapOreColor = new int[128];
+    private static int minimapOreCount = 0;
 
     /** Узнаём низкую растительность по ID блока, не затрагивая обычные блоки травы. */
     private static boolean isMinimapVegetation(net.minecraft.block.BlockState state) {
@@ -134,6 +139,35 @@ public final class Hud {
                         minimapLootY[minimapLootCount] = ly;
                         minimapLootZ[minimapLootCount] = lz;
                         minimapLootCount++;
+                    }
+                }
+            }
+        }
+
+        // Сканируем руды только в ограниченной области загруженного чанка.
+        minimapOreCount = 0;
+        for (int ox = lootMinX; ox <= lootMaxX && minimapOreCount < minimapOreX.length; ox++) {
+            for (int oz = lootMinZ; oz <= lootMaxZ && minimapOreCount < minimapOreX.length; oz++) {
+                for (int oy = Math.max(client.world.getBottomY(), client.player.getBlockY() - 16);
+                        oy <= client.player.getBlockY() + 16 && minimapOreCount < minimapOreX.length; oy++) {
+                    net.minecraft.block.BlockState oreState = client.world.getBlockState(
+                            new net.minecraft.util.math.BlockPos(ox, oy, oz));
+                    String oreId = net.minecraft.registry.Registries.BLOCK.getId(oreState.getBlock()).getPath();
+                    if (oreId.endsWith("_ore") || oreId.equals("ancient_debris")) {
+                        int color = 0xFFB0B0B0;
+                        if (oreId.contains("diamond")) color = 0xFF55E6E8;
+                        else if (oreId.contains("emerald")) color = 0xFF45D66B;
+                        else if (oreId.contains("gold")) color = 0xFFFFD34E;
+                        else if (oreId.contains("redstone")) color = 0xFFFF5555;
+                        else if (oreId.contains("lapis")) color = 0xFF557BFF;
+                        else if (oreId.contains("copper")) color = 0xFFE58B55;
+                        else if (oreId.equals("ancient_debris")) color = 0xFF9B6A55;
+                        else if (oreId.contains("coal")) color = 0xFF777777;
+                        minimapOreX[minimapOreCount] = ox;
+                        minimapOreY[minimapOreCount] = oy;
+                        minimapOreZ[minimapOreCount] = oz;
+                        minimapOreColor[minimapOreCount] = color;
+                        minimapOreCount++;
                     }
                 }
             }
@@ -387,6 +421,18 @@ public final class Hud {
             int lootY = cy - (int)Math.round(forward / range * (mapSize / 2.0 - 4));
             context.fill(lootX - 3, lootY - 3, lootX + 4, lootY + 4, 0xFFFFC04C);
             context.fill(lootX - 1, lootY - 1, lootX + 2, lootY + 2, 0xFF493018);
+        }
+
+        // Руды отмечаются цветом соответствующего ресурса.
+        for (int i = 0; i < minimapOreCount; i++) {
+            double dx = minimapOreX[i] + 0.5 - client.player.getX();
+            double dz = minimapOreZ[i] + 0.5 - client.player.getZ();
+            if (Math.hypot(dx, dz) > range) continue;
+            double forward = -dx * sin + dz * cos;
+            double side = dx * cos + dz * sin;
+            int oreX = cx + (int)Math.round(side / range * (mapSize / 2.0 - 4));
+            int oreY = cy - (int)Math.round(forward / range * (mapSize / 2.0 - 4));
+            context.fill(oreX - 2, oreY - 2, oreX + 3, oreY + 3, minimapOreColor[i]);
         }
 
         // Пользовательские метки: отображаем только те, что попадают в радиус мини-карты.
