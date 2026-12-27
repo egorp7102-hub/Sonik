@@ -44,15 +44,31 @@ public final class WaypointScreen extends Screen {
             nameField.setText(currentName == null ? "" : currentName);
         }
         addDrawableChild(nameField);
-        addDrawableChild(ButtonWidget.builder(Text.literal("Сохранить название"), b -> rename())
+        Config.Mark chosen = selected >= 0 && selected < AuraClient.config.markList.size()
+                ? AuraClient.config.markList.get(selected) : null;
+        addDrawableChild(ButtonWidget.builder(Text.literal("Цвет: " + Marks.colorName(chosen) + "  →"), b -> changeColor())
                 .dimensions(center - 120, fieldY + 24, 240, 20).build());
+        addDrawableChild(ButtonWidget.builder(Text.literal("Сохранить название"), b -> rename())
+                .dimensions(center - 120, fieldY + 48, 240, 20).build());
         addDrawableChild(ButtonWidget.builder(Text.literal("Назад"), b -> close())
-                .dimensions(center - 120, fieldY + 50, 240, 20).build());
+                .dimensions(center - 120, fieldY + 72, 240, 20).build());
     }
 
     private void refreshWidgets() {
         clearChildren();
         init();
+    }
+
+    private void changeColor() {
+        if (selected < 0 || selected >= AuraClient.config.markList.size()) {
+            status = "Сначала выбери метку";
+            refreshWidgets();
+            return;
+        }
+        Marks.nextColor(AuraClient.config.markList.get(selected));
+        AuraClient.config.save();
+        status = "Цвет метки изменён";
+        refreshWidgets();
     }
 
     private void rename() {
