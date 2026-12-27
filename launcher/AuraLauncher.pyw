@@ -2884,6 +2884,7 @@ class AuraLauncher:
             self._gfx_changed(save=False)
         self._save_settings()
         self._show_hw()
+        self._refresh_home_perf_buttons()
 
     def _effective_ram(self, manual, auto):
         return self.hw_plan[1] if auto and self.hw else (MAX_RAM_GB if auto else manual)
@@ -3664,7 +3665,7 @@ class AuraLauncher:
         self.version_var.set(fabric[-1] if fabric else "")
         self.install_btn.config(text=f"Установить Fabric {new}")
         if getattr(self, "side_info", None) is not None:
-            self.side_info.config(text=f"Aura {APP_VERSION}  /  Minecraft {new}")
+            self.side_info.config(text=f"Aura Client {APP_VERSION}  /  Minecraft {new}")
         canvas = self.background
         event = type("Size", (), {"width": canvas.winfo_width(), "height": canvas.winfo_height()})()
         self.bg_size = None
@@ -5061,7 +5062,9 @@ class AuraLauncher:
                            text=" ".join(f"CLIENT AURA | MINECRAFT {self.mc_ver}"), fill="#B79CFF",
                            font=("Segoe UI", 8))
         if getattr(self, "current_page", None):
-            self._place_page(self.pages[self.current_page])
+            page_key = {"resourcepacks": "mods", "shaders": "mods"}.get(self.current_page, self.current_page)
+            if page_key in self.pages:
+                self._place_page(self.pages[page_key])
 
     def animate_pulse(self):
         if self.is_low_pc_mode.get() or self.performance_mode == "battery":
