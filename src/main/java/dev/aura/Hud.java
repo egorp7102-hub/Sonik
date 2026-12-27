@@ -193,6 +193,13 @@ public final class Hud {
                 context.fill(px - 8, py - 8, px + 8, py + 8, 0xF0181028);
                 context.drawItem(head, px - 8, py - 8);
 
+                // Короткая дистанция рядом с иконкой помогает оценить, насколько близко цель.
+                int distance = (int) Math.round(Math.sqrt(dx * dx + dz * dz));
+                String distanceLabel = distance + "m";
+                int labelWidth = client.textRenderer.getWidth(distanceLabel);
+                context.fill(px + 9, py + 2, px + 12 + labelWidth, py + 12, 0xB0181028);
+                context.drawText(client.textRenderer, distanceLabel, px + 10, py + 3, 0xFFE5D8FF, true);
+
                 // Показываем вертикальное положение существа относительно игрока.
                 double heightDifference = entity.getY() - client.player.getY();
                 if (heightDifference > 2.0) {
