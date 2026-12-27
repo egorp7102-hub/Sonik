@@ -120,7 +120,14 @@ public final class Hud {
             // Оттеняем поверхность по высоте: возвышенности светлее, низины темнее.
             int heightShade = Math.max(135, Math.min(255,
                     205 + (int)Math.round((topY - client.player.getY()) * 4.0)));
-            if (!surface.getFluidState().isEmpty()) {
+            if (surface.isOf(net.minecraft.block.Blocks.LAVA)) {
+                // Лава выделяется ярким оранжево-красным цветом.
+                int lavaShade = Math.max(150, Math.min(255, heightShade + 35));
+                rgb = (255 << 16) | (Math.max(55, lavaShade / 3) << 8) | 12;
+            } else if (surface.isOf(net.minecraft.block.Blocks.MAGMA_BLOCK)) {
+                // Магмовые блоки отмечаем более тёмным оранжевым.
+                rgb = (190 << 16) | (75 << 8) | 18;
+            } else if (!surface.getFluidState().isEmpty()) {
                 // Вода и другие жидкости получают отдельный синий оттенок.
                 int blueShade = Math.max(145, Math.min(255, heightShade + 15));
                 rgb = (35 << 16) | (105 << 8) | blueShade;
