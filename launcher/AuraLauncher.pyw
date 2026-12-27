@@ -276,6 +276,94 @@ class AuraCombo(tk.Frame):
 Button = AuraButton
 
 
+class AuraCheckbutton(tk.Frame):
+    """Checkbox Aura с округлённым индикатором, связанный с Tk Variable."""
+
+    def __init__(self, master=None, **kw):
+        self.variable = kw.pop("variable")
+        self.command = kw.pop("command", None)
+        self.text = kw.pop("text", "")
+        self.state = kw.pop("state", "normal")
+        self.fg = kw.pop("fg", TEXT_COLOR)
+        self.bg = kw.pop("bg", CARD_BG)
+        self.font = kw.pop("font", ("Segoe UI", 10))
+        self.select_color = kw.pop("selectcolor", "#8B5CF6")
+        for key in ("activebackground", "activeforeground", "onvalue", "offvalue",
+                    "indicatoron", "relief", "bd", "highlightthickness"):
+            kw.pop(key, None)
+        super().__init__(master, bg=self.bg, bd=0, highlightthickness=0, cursor="hand2", **kw)
+        self.indicator = tk.Canvas(self, width=22, height=22, bg=self.bg,
+                                   bd=0, highlightthickness=0, cursor="hand2")
+        self.indicator.pack(side="left", padx=(2, 8), pady=2)
+        self.label = tk.Label(self, text=self.text, bg=self.bg, fg=self.fg,
+                              font=self.font, anchor="w", justify="left",
+                              cursor="hand2", wraplength=700)
+        self.label.pack(side="left", fill="x", expand=True, pady=2)
+        self._hovered = False
+        self._trace_id = self.variable.trace_add("write", self._refresh)
+        for widget in (self, self.indicator, self.label):
+            widget.bind("<Button-1>", self._toggle)
+            widget.bind("<space>", self._toggle)
+            widget.bind("<Enter>", self._hover)
+            widget.bind("<Leave>", self._leave)
+        self._refresh()
+
+    def _refresh(self, *_args):
+        self.indicator.delete("check")
+        selected = bool(self.variable.get())
+        fill = self.select_color if selected else "#171326"
+        outline = "#B99BFF" if selected else "#55456F"
+        points = [5, 1, 17, 1, 21, 5, 21, 17, 17, 21, 5, 21, 1, 17, 1, 5]
+        self.indicator.create_polygon(points, smooth=True, splinesteps=12,
+                                      fill=fill, outline=outline, width=1, tags="check")
+        if selected:
+            self.indicator.create_line(6, 11, 9, 14, 16, 7, fill="#FFFFFF",
+                                       width=2, capstyle="round", joinstyle="round", tags="check")
+        self.label.configure(fg=("#D9C9FF" if self._hovered else self.fg)
+                             if self.state != "disabled" else "#777184")
+
+    def _toggle(self, _event=None):
+        if self.state == "disabled":
+            return
+        self.variable.set(not bool(self.variable.get()))
+        if self.command:
+            self.command()
+
+    def _hover(self, _event=None):
+        self._hovered = True
+        self._refresh()
+
+    def _leave(self, _event=None):
+        self._hovered = False
+        self._refresh()
+
+    def configure(self, cnf=None, **kw):
+        options = dict(cnf or {}) if cnf is None or isinstance(cnf, dict) else {}
+        options.update(kw)
+        if "text" in options:
+            self.text = options.pop("text")
+            self.label.configure(text=self.text)
+        if "fg" in options:
+            self.fg = options.pop("fg")
+        if "bg" in options:
+            self.bg = options.pop("bg")
+            super().configure(bg=self.bg)
+            self.label.configure(bg=self.bg)
+            self.indicator.configure(bg=self.bg)
+        if "font" in options:
+            self.font = options.pop("font")
+            self.label.configure(font=self.font)
+        if "state" in options:
+            self.state = options.pop("state")
+        if "command" in options:
+            self.command = options.pop("command")
+        result = super().configure(**options) if options else None
+        self._refresh()
+        return result
+
+    config = configure
+
+
 def open_folder(path):
     """Открывает папку в проводнике, Finder или файловом менеджере."""
     if IS_WIN:
@@ -4005,9 +4093,11 @@ class AuraLauncher:
 
         # Большой баннер: пиксельная сцена создаётся средствами Canvas,
         # чтобы не зависеть от внешних картинок и не ломать сборку лаунчера.
-        hero = tk.Canvas(page, height=190, bg="#100A20", bd=0,
-                         highlightthickness=1, highlightbackground="#56358C")
-        hero.pack(fill="x", padx=24, pady=(2, 12))
+        hero_shell = self._rounded_surface(page, fill="#100A20", outline="#56358C",
+                                           base=PAGE_BG, radius=18)
+        hero_shell.pack(fill="x", padx=24, pady=(2, 12))
+        hero = tk.Canvas(hero_shell, height=190, bg="#100A20", bd=0, highlightthickness=0)
+        hero.pack(fill="x", padx=3, pady=3)
 
         def draw_hero(_event=None):
             hero.delete("all")
@@ -4707,7 +4797,7 @@ class AuraLauncher:
         scale = dict(orient="horizontal", font=("Segoe UI", 9, "bold"), bg=CARD_BG, fg=SUBTEXT_COLOR,
                      troughcolor="#0B0E15", highlightthickness=0, activebackground="#6B32E8",
                      command=lambda _v: self._gfx_changed())
-        tk.Checkbutton(card, text="Применять при каждом запуске игры", variable=self.gfx_on_var,
+        AuraCheckbutton(card, text="Применять при каждом запуске игры", variable=self.gfx_on_var,
                        command=self._gfx_changed, **style).pack(anchor="w", padx=14, pady=(6, 0))
         tk.Checkbutton(card, text="Авто: лаунчер сам выберет дальность по моему железу", variable=self.gfx_auto_var,
                        command=self._gfx_changed, **style).pack(anchor="w", padx=14)
