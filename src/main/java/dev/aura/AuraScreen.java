@@ -95,7 +95,7 @@ public class AuraScreen extends Screen {
     private int popupY;
     private static final int POP_W = 170;
     private static final int ROW_H = 14;
-    private static final int CARD_H = 38;
+    private static final int CARD_H = 46;
     private static final int GAP = 6;
 
     public AuraScreen() {
