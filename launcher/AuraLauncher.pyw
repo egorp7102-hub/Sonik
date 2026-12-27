@@ -131,8 +131,8 @@ class AuraButton(tk.Canvas):
         self.bind("<Leave>", lambda _e: self._set_hover(False))
         self.bind("<ButtonPress-1>", self._press)
         self.bind("<ButtonRelease-1>", self._release)
-        self.bind("<Return>", self._release)
-        self.bind("<space>", self._release)
+        self.bind("<Return>", self._keyboard_activate)
+        self.bind("<space>", self._keyboard_activate)
         self._draw()
 
     def _set_hover(self, value):
@@ -152,6 +152,11 @@ class AuraButton(tk.Canvas):
         self._draw()
         if pressed and self._state != "disabled" and self._command:
             self._command()
+
+    def _keyboard_activate(self, _event=None):
+        if self._state != "disabled":
+            self._pressed = True
+            self._release()
 
     def _draw(self, _event=None):
         self.delete("aura-button")
@@ -271,6 +276,8 @@ class AuraCombo(tk.Frame):
     def get(self): return self.combo.get()
     def set(self,value): return self.combo.set(value)
     def current(self,newindex=None): return self.combo.current(newindex)
+    def __getitem__(self,key): return self.combo[key]
+    def __setitem__(self,key,value): self.combo[key]=value
 
 
 Button = AuraButton
