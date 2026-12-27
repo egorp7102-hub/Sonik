@@ -181,7 +181,7 @@ public final class Hud {
                 double dx = entity.getX() - client.player.getX(), dz = entity.getZ() - client.player.getZ();
                 if (Math.sqrt(dx * dx + dz * dz) <= range) nearby.add(entity);
             }
-            nearby.sort((a, b) -> Double.compare(a.squaredDistanceTo(client.player), b.squaredDistanceTo(client.player)));
+            nearby.sort((a, b) -> Double.compare(b.squaredDistanceTo(client.player), a.squaredDistanceTo(client.player)));
             for (net.minecraft.entity.Entity entity : nearby) {
                 double dx = entity.getX() - client.player.getX(), dz = entity.getZ() - client.player.getZ();
                 double forward = -dx * sin + dz * cos, side = dx * cos + dz * sin;
@@ -197,8 +197,31 @@ public final class Hud {
                 int distance = (int) Math.round(Math.sqrt(dx * dx + dz * dz));
                 String distanceLabel = distance + "m";
                 int labelWidth = client.textRenderer.getWidth(distanceLabel);
-                context.fill(px + 9, py + 2, px + 12 + labelWidth, py + 12, 0xB0181028);
-                context.drawText(client.textRenderer, distanceLabel, px + 10, py + 3, 0xFFE5D8FF, true);
+                int labelX = px + 10, labelY = py + 3;
+                int[][] labelSpots = {
+                        {px + 10, py + 3}, {px - labelWidth - 12, py + 3},
+                        {px - labelWidth / 2, py + 12}, {px - labelWidth / 2, py - 16}
+                };
+                // Подписи стараемся разводить, чтобы соседние цели оставались читаемыми.
+                for (int[] spot : labelSpots) {
+                    int left = spot[0], top = spot[1];
+                    boolean overlaps = false;
+                    for (int[] used : minimapLabelBounds) {
+                        if (left < used[2] && left + labelWidth + 3 > used[0]
+                                && top < used[3] && top + 10 > used[1]) {
+                            overlaps = true;
+                            break;
+                        }
+                    }
+                    if (!overlaps) {
+                        labelX = left;
+                        labelY = top;
+                        break;
+                    }
+                }
+                minimapLabelBounds.add(new int[]{labelX, labelY, labelX + labelWidth + 3, labelY + 10});
+                context.fill(labelX - 1, labelY - 1, labelX + labelWidth + 2, labelY + 9, 0xB0181028);
+                context.drawText(client.textRenderer, distanceLabel, labelX, labelY, 0xFFE5D8FF, true);
 
                 // Показываем вертикальное положение существа относительно игрока.
                 double heightDifference = entity.getY() - client.player.getY();
