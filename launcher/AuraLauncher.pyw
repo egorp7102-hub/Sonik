@@ -3729,8 +3729,47 @@ class AuraLauncher:
 
     def _build_home(self):
         page = tk.Frame(self.root, bg=PAGE_BG, highlightthickness=1, highlightbackground="#2A2147")
+
+        # Главный баннер Aura: тёмный мир Minecraft, фиолетовая сфера и силуэты эндерменов.
+        hero = tk.Canvas(page, height=148, bg="#0B0818", highlightthickness=1,
+                         highlightbackground="#39245F", bd=0)
+        hero.pack(fill="x", padx=22, pady=(18, 10))
+        hero.create_rectangle(0, 0, 1200, 148, fill="#100B22", outline="")
+        hero.create_rectangle(0, 112, 1200, 148, fill="#17102B", outline="")
+        for x in range(0, 1200, 48):
+            hero.create_rectangle(x, 104, x + 42, 112, fill="#21143B", outline="")
+        # Декоративные фигуры нарисованы простыми примитивами, чтобы баннер не требовал тяжёлых картинок.
+        def enderman(x, y, scale=1.0):
+            w, h = int(24 * scale), int(34 * scale)
+            hero.create_rectangle(x, y, x + w, y + h, fill="#080711", outline="#24133E")
+            hero.create_rectangle(x + int(3 * scale), y + int(3 * scale),
+                                  x + w - int(3 * scale), y + int(15 * scale),
+                                  fill="#090713", outline="")
+            eye_y = y + int(9 * scale)
+            hero.create_rectangle(x + int(5 * scale), eye_y, x + int(9 * scale),
+                                  eye_y + max(2, int(2 * scale)), fill="#B68CFF", outline="")
+            hero.create_rectangle(x + int(15 * scale), eye_y, x + int(19 * scale),
+                                  eye_y + max(2, int(2 * scale)), fill="#B68CFF", outline="")
+            hero.create_rectangle(x + int(4 * scale), y + h, x + int(9 * scale),
+                                  y + h + int(24 * scale), fill="#080711", outline="")
+            hero.create_rectangle(x + int(15 * scale), y + h, x + int(20 * scale),
+                                  y + h + int(24 * scale), fill="#080711", outline="")
+        enderman(45, 43, 1.15)
+        enderman(100, 61, 0.72)
+        enderman(820, 51, 0.92)
+        enderman(900, 35, 1.25)
+        hero.create_oval(700, 10, 770, 80, fill="#33205D", outline="#8B5CF6", width=2)
+        hero.create_oval(718, 28, 752, 62, fill="#9B75F4", outline="#D8C8FF", width=2)
+        hero.create_oval(687, 22, 783, 68, outline="#7750C8", width=2)
+        hero.create_text(360, 47, text="AURA LAUNCHER", anchor="w",
+                         fill="#FFFFFF", font=("Segoe UI", 23, "bold"))
+        hero.create_text(362, 80, text="Играй, настраивай, наслаждайся",
+                         anchor="w", fill="#C4B5FD", font=("Segoe UI", 11))
+        hero.create_text(362, 111, text="FABRIC  •  MINECRAFT  •  PERFORMANCE",
+                         anchor="w", fill="#8F86B8", font=("Segoe UI", 8, "bold"))
+
         row = tk.Frame(page, bg=PAGE_BG)
-        row.pack(fill="x", padx=22, pady=(22, 8))
+        row.pack(fill="x", padx=22, pady=(4, 8))
         row.columnconfigure(0, weight=1, uniform="cards")
         row.columnconfigure(1, weight=1, uniform="cards")
 
