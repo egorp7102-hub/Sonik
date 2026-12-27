@@ -3254,8 +3254,12 @@ class AuraLauncher:
         right = tk.Frame(window, bg=PANEL_COLOR)
         right.pack(side="left", fill="both", expand=True, padx=(0, 18), pady=14)
         tk.Label(right, text="ДРУЗЬЯ (список на этом компьютере)", **label).pack(anchor="w")
-        box = tk.Listbox(right, bg=BG_COLOR, fg=TEXT_COLOR, relief="flat", font=("Segoe UI", 11), height=11)
-        box.pack(fill="both", expand=True, pady=6)
+        friends_surface = self._rounded_surface(right, fill=BG_COLOR, outline="#39285E",
+                                                base=PANEL_COLOR, radius=12)
+        friends_surface.pack(fill="both", expand=True, pady=6)
+        box = tk.Listbox(friends_surface, bg=BG_COLOR, fg=TEXT_COLOR, relief="flat",
+                         bd=0, highlightthickness=0, font=("Segoe UI", 11), height=11)
+        box.pack(fill="both", expand=True, padx=4, pady=4)
         friends = self._load_friends()
         for name in friends:
             box.insert(tk.END, name)
@@ -3852,7 +3856,12 @@ class AuraLauncher:
         canvas=tk.Canvas(surface,bg=base,bd=0,highlightthickness=0)
         canvas.place(x=0,y=0,relwidth=1,relheight=1)
         surface.bind("<Configure>",redraw)
+        def set_fill(color):
+            nonlocal fill
+            fill=color
+            redraw()
         surface._aura_background=canvas
+        surface._aura_set_fill=set_fill
         return surface
 
     def _card(self,parent):
@@ -4254,7 +4263,8 @@ class AuraLauncher:
         # Основная кнопка запуска — оставлена связанной с настоящим запуском игры.
         launch_area = tk.Frame(page, bg=PAGE_BG)
         launch_area.pack(fill="x", padx=24, pady=(2, 4))
-        self.btn_glow = tk.Frame(launch_area, bg="#8B5CF6", padx=2, pady=2)
+        self.btn_glow = self._rounded_surface(launch_area, fill="#8B5CF6",
+                                               outline="#B99BFF", base=PAGE_BG, radius=16)
         self.btn_glow.pack(fill="x")
         self.play_btn = Button(
             self.btn_glow, text="▶   ЗАПУСТИТЬ MINECRAFT",
@@ -4262,7 +4272,7 @@ class AuraLauncher:
             activebackground="#A78BFA", activeforeground="#FFFFFF",
             relief="flat", padx=18, pady=10, cursor="hand2",
             command=self.launch_game)
-        self.play_btn.pack(fill="x")
+        self.play_btn.pack(fill="x", padx=3, pady=3)
         tk.Label(page, text="AURA LAUNCHER   •   FABRIC   •   MINECRAFT",
                  font=("Segoe UI", 8, "bold"), fg="#625A7D",
                  bg=PAGE_BG).pack(pady=(6, 4))
@@ -4981,7 +4991,7 @@ class AuraLauncher:
 
     def animate_pulse(self):
         if self.is_low_pc_mode.get() or self.performance_mode == "battery":
-            self.btn_glow.config(bg="#783CFF")
+            self.btn_glow._aura_set_fill("#783CFF")
             self.root.after(1000, self.animate_pulse)
             return
 
@@ -4991,7 +5001,7 @@ class AuraLauncher:
         b = int(ACCENT_BASE[2] * factor)
         glow_hex = f"#{r:02x}{g:02x}{b:02x}"
 
-        self.btn_glow.config(bg=glow_hex)
+        self.btn_glow._aura_set_fill(glow_hex)
         self.pulse_phase += 0.15
         # Редкая анимация уменьшает нагрузку самого лаунчера; она не влияет на FPS игры.
         interval = 250 if self.performance_mode == "maximum" else 180
