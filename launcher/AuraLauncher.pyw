@@ -3858,6 +3858,142 @@ class AuraLauncher:
             description = hit.get("description", "")
             self.mod_desc.config(text=description or "У проекта нет описания.")
 
+    def _choose_datapack_world(self):
+        """Выбирает существующий мир, не позволяя установить датапак в случайную папку."""
+        saves_dir = os.path.join(self.game_dir, "saves")
+        try:
+            worlds = sorted(
+                name for name in os.listdir(saves_dir)
+                if os.path.isfile(os.path.join(saves_dir, name, "level.dat"))
+            )
+        except OSError:
+            worlds = []
+        if not worlds:
+            messagebox.showinfo("Datapacks", "Сначала создай или открой хотя бы один мир Minecraft.",
+                                parent=self.root)
+            return None
+        prompt = "Доступные миры:\n" + "\n".join(worlds[:20])
+        if len(worlds) > 20:
+            prompt += f"\n…и ещё {len(worlds) - 20}"
+        prompt += "\n\nВведи точное имя папки мира:"
+        name = simpledialog.askstring("Выбор мира", prompt, parent=self.root)
+        if not name:
+            return None
+        name = name.strip()
+        if name not in worlds:
+            messagebox.showwarning("Datapacks", "Такого мира нет в списке. Ничего не установлено.",
+                                   parent=self.root)
+            return None
+        return os.path.join(saves_dir, name)
+
+    def _import_selected_modpack(self, slug, hit):
+        """Импортирует клиентскую Fabric-сборку .mrpack в текущую папку игры."""
+        if not messagebox.askyesno(
+            "Импорт сборки Modrinth",
+            "Сборка будет добавлена в текущий профиль Minecraft. Её моды попадут в mods, "
+            "а клиентские настройки — в папки overrides. Совпадающие файлы могут быть заменены. "
+            "Продолжить?",
+            parent=self.root,
+        ):
+            return
+
+        def task():
+            headers = {"User-Agent": USER_AGENT}
+            project_id = hit.get("project_id") or slug
+            params = urllib.parse.urlencode({"game_versions": json.dumps([self.mc_ver])})
+            versions_url = MODRINTH_URL.format(project_id) + params
+            with urllib.request.urlopen(urllib.request.Request(versions_url, headers=headers), timeout=25) as resp:
+                versions = json.loads(resp.read().decode("utf-8"))
+            if not versions:
+                raise RuntimeError(f"Нет сборки для Minecraft {self.mc_ver}")
+            releases = [v for v in versions if v.get("version_type") == "release"]
+            chosen = (releases or versions)[0]
+            files = chosen.get("files", [])
+            info = next((f for f in files if f.get("primary")), files[0] if files else None)
+            if not info:
+                raise RuntimeError("У сборки нет файла для скачивания")
+            with urllib.request.urlopen(urllib.request.Request(info["url"], headers=headers), timeout=120) as resp:
+                archive_data = resp.read(500 * 1024 * 1024 + 1)
+            if len(archive_data) > 500 * 1024 * 1024:
+                raise RuntimeError("Архив сборки слишком большой (лимит 500 МБ)")
+            hashes = info.get("hashes", {})
+            if hashes.get("sha512") and hashlib.sha512(archive_data).hexdigest() != hashes["sha512"]:
+                raise RuntimeError("Архив сборки повреждён (SHA-512 не совпал)")
+            if hashes.get("sha1") and hashlib.sha1(archive_data).hexdigest() != hashes["sha1"]:
+                raise RuntimeError("Архив сборки повреждён (SHA-1 не совпал)")
+
+            import io
+            with zipfile.ZipFile(io.BytesIO(archive_data)) as pack:
+                try:
+                    manifest = json.loads(pack.read("modrinth.index.json").decode("utf-8"))
+                except (KeyError, ValueError) as exc:
+                    raise RuntimeError("В архиве нет корректного modrinth.index.json") from exc
+                if manifest.get("game") != "minecraft":
+                    raise RuntimeError("Это не сборка Minecraft")
+                deps = manifest.get("dependencies", {})
+                if deps.get("minecraft") != self.mc_ver:
+                    raise RuntimeError(f"Сборка рассчитана на Minecraft {deps.get('minecraft')}, выбран {self.mc_ver}")
+                if not deps.get("fabric-loader"):
+                    raise RuntimeError("Поддерживается импорт только сборок Fabric. Forge/NeoForge/Quilt пока не поддерживаются.")
+                mod_files = []
+                for entry in manifest.get("files", []):
+                    env = entry.get("env", {})
+                    if env.get("client") == "unsupported":
+                        continue
+                    rel = entry.get("path", "").replace("\\", "/")
+                    parts = rel.split("/")
+                    if not rel or rel.startswith("/") or any(p in ("", ".", "..") for p in parts):
+                        raise RuntimeError("В манифесте сборки найден небезопасный путь")
+                    urls = entry.get("downloads") or []
+                    if not urls:
+                        if entry.get("required", True):
+                            raise RuntimeError(f"Нет ссылки для обязательного файла: {rel}")
+                        continue
+                    mod_files.append((rel, urls[0], entry.get("hashes", {}), entry.get("required", True)))
+                game_root = self.game_dir
+                mods_dir = os.path.join(game_root, "mods")
+                os.makedirs(mods_dir, exist_ok=True)
+                installed = 0
+                for rel, download_url, expected, required in mod_files:
+                    try:
+                        with urllib.request.urlopen(urllib.request.Request(download_url, headers=headers), timeout=120) as resp:
+                            data = resp.read(200 * 1024 * 1024 + 1)
+                        if len(data) > 200 * 1024 * 1024:
+                            raise RuntimeError("файл больше 200 МБ")
+                        if expected.get("sha512") and hashlib.sha512(data).hexdigest() != expected["sha512"]:
+                            raise RuntimeError("SHA-512 не совпал")
+                        if expected.get("sha1") and hashlib.sha1(data).hexdigest() != expected["sha1"]:
+                            raise RuntimeError("SHA-1 не совпал")
+                        target = os.path.join(game_root, *rel.split("/"))
+                        os.makedirs(os.path.dirname(target), exist_ok=True)
+                        with open(target + ".part", "wb") as f:
+                            f.write(data)
+                        os.replace(target + ".part", target)
+                        installed += 1
+                    except Exception:
+                        if required:
+                            raise
+                # Клиентские overrides содержат конфиги и ресурсы. Серверные файлы не извлекаем.
+                for prefix in ("overrides/", "client-overrides/"):
+                    for member in pack.infolist():
+                        if not member.filename.startswith(prefix) or member.is_dir():
+                            continue
+                        rel = member.filename[len(prefix):].replace("\\", "/")
+                        parts = rel.split("/")
+                        if not rel or rel.startswith("/") or any(p in ("", ".", "..") for p in parts):
+                            raise RuntimeError("В overrides найден небезопасный путь")
+                        mode = (member.external_attr >> 16) & 0o170000
+                        if mode == 0o120000:
+                            raise RuntimeError("Символические ссылки в сборке запрещены")
+                        target = os.path.join(game_root, *parts)
+                        os.makedirs(os.path.dirname(target), exist_ok=True)
+                        data = pack.read(member)
+                        with open(target + ".part", "wb") as f:
+                            f.write(data)
+                        os.replace(target + ".part", target)
+                return f"Сборка «{manifest.get('name') or slug}» импортирована: {installed} файлов. Перезапусти Minecraft."
+        self._start_task(f"Импортирую сборку {slug}...", task)
+
     def _install_selected_mod(self):
         selected = self.mod_tree.selection()
         if not selected:
@@ -3873,16 +4009,46 @@ class AuraLauncher:
                                 parent=self.root)
             return
         if category == "modpack":
-            messagebox.showinfo("Сборки Modrinth",
-                                "Сборки Modrinth нужно импортировать как отдельный профиль. "
-                                "Их нельзя устанавливать как обычный .jar-мод. Импорт сборок добавим отдельно.",
-                                parent=self.root)
+            self._import_selected_modpack(slug, hit)
             return
         if category == "datapack":
-            messagebox.showinfo("Datapacks",
-                                "Датапаки устанавливаются внутрь папки datapacks конкретного мира. "
-                                "Сначала нужно выбрать мир; автоматическую установку добавим после выбора мира.",
-                                parent=self.root)
+            world_dir = self._choose_datapack_world()
+            if not world_dir:
+                return
+
+            def install_datapack():
+                target_dir = os.path.join(world_dir, "datapacks")
+                os.makedirs(target_dir, exist_ok=True)
+                params = urllib.parse.urlencode({"game_versions": json.dumps([self.mc_ver])})
+                url = MODRINTH_URL.format(hit.get("project_id") or slug) + params
+                headers = {"User-Agent": USER_AGENT}
+                with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=25) as resp:
+                    versions = json.loads(resp.read().decode("utf-8"))
+                if not versions:
+                    raise RuntimeError(f"Нет версии для Minecraft {self.mc_ver}")
+                releases = [v for v in versions if v.get("version_type") == "release"]
+                chosen = (releases or versions)[0]
+                files = chosen.get("files", [])
+                if not files:
+                    raise RuntimeError("У датапака нет файла для скачивания")
+                info = next((f for f in files if f.get("primary")), files[0])
+                with urllib.request.urlopen(urllib.request.Request(info["url"], headers=headers), timeout=120) as resp:
+                    data = resp.read()
+                hashes = info.get("hashes", {})
+                if hashes.get("sha512") and hashlib.sha512(data).hexdigest() != hashes["sha512"]:
+                    raise RuntimeError("Датапак скачался повреждённым")
+                if hashes.get("sha1") and hashlib.sha1(data).hexdigest() != hashes["sha1"]:
+                    raise RuntimeError("Датапак скачался повреждённым")
+                filename = os.path.basename(info.get("filename") or slug + ".zip")
+                if not filename.lower().endswith(".zip"):
+                    raise RuntimeError("Файл датапака должен быть ZIP-архивом")
+                target = os.path.join(target_dir, filename)
+                with open(target + ".part", "wb") as f:
+                    f.write(data)
+                os.replace(target + ".part", target)
+                return f"Датапак установлен в мир «{os.path.basename(world_dir)}»: {filename}"
+
+            self._start_task(f"Скачиваю датапак {slug}...", install_datapack)
             return
 
         def task():
