@@ -442,7 +442,6 @@ public final class Hud {
         context.drawText(client.textRenderer, "П", mapX + 65, legendY - 2, 0xFFFFFFFF, true);
         context.drawText(client.textRenderer, "↑ выше  ↓ ниже", mapX + 81, legendY - 2, 0xFFE5D8FF, true);
 
-        double yaw = Math.toRadians(client.player.getYaw()), sin = Math.sin(yaw), cos = Math.cos(yaw);
 
         // Контейнеры показываем золотыми значками; вертикальная разница не скрывает найденный объект.
         for (int i = 0; i < minimapLootCount; i++) {
