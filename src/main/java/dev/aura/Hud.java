@@ -534,9 +534,12 @@ public final class Hud {
                 context.fill(px - 8, py - 8, px + 8, py + 8, 0xF0181028);
                 context.drawItem(head, px - 8, py - 8);
 
-                // Короткая дистанция рядом с иконкой помогает оценить, насколько близко цель.
+                // Имя сущности вместе с расстоянием помогает сразу понять, кто отмечен на карте.
                 int distance = (int) Math.round(Math.sqrt(dx * dx + dz * dz));
-                String distanceLabel = distance + "m";
+                String entityName = entity instanceof PlayerEntity player
+                        ? player.getGameProfile().name() : entity.getName().getString();
+                if (entityName.length() > 12) entityName = entityName.substring(0, 11) + "…";
+                String distanceLabel = entityName + " · " + distance + "m";
                 int labelWidth = client.textRenderer.getWidth(distanceLabel);
                 int labelX = px + 10, labelY = py + 3;
                 int[][] labelSpots = {
