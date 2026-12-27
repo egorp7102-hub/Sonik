@@ -3905,6 +3905,9 @@ class AuraLauncher:
         self._build_sidebar()
         self.pages = {
             "home": self._build_home(),
+            "profile": self._build_profile(),
+            "skins": self._build_skins(),
+            "friends": self._build_friends(),
             "versions": self._build_versions(),
             "mods": self._build_mods(),
             "gfx": self._build_gfx(),
@@ -3925,44 +3928,47 @@ class AuraLauncher:
         side.place(x=0, y=0, width=SIDEBAR_W, relheight=1)
         tk.Frame(side, bg="#1D1733", width=1).pack(side="right", fill="y")
         head = tk.Frame(side, bg=SIDE_BG)
-        head.pack(fill="x", padx=18, pady=(24, 28))
+        head.pack(fill="x", padx=18, pady=(22, 24))
         tk.Label(head, image=self.logo, bg=SIDE_BG).pack(side="left")
-        tk.Label(head, text="AURA", font=("Segoe UI", 14, "bold"),
+        tk.Label(head, text="AURA CLIENT", font=("Segoe UI", 12, "bold"),
                  fg="#C4A5FF", bg=SIDE_BG).pack(side="left", padx=(9, 0))
         self.nav_items = {}
         entries = (
             ("home", "⌂", "Главная"),
             ("profile", "♙", "Профиль"),
+            ("skins", "▣", "Скины"),
+            ("friends", "♧", "Друзья"),
             ("mods", "✣", "Моды"),
             ("resourcepacks", "▧", "Ресурспаки"),
             ("shaders", "☼", "Шейдеры"),
+            ("journal", "◷", "Журнал"),
             ("settings", "⚙", "Настройки"),
             ("about", "ⓘ", "О программе"),
         )
         for key, glyph, title in entries:
             row = tk.Frame(side, bg=SIDE_BG, cursor="hand2")
-            row.pack(fill="x", padx=11, pady=3)
-            row_bg=tk.Canvas(row,bg=SIDE_BG,bd=0,highlightthickness=0)
-            row_bg.place(x=0,y=0,relwidth=1,relheight=1)
-            row._aura_bg_canvas=row_bg
-            row._aura_bg_fill=SIDE_BG
-            row.bind("<Configure>",lambda _e,r=row:self._rounded_nav_surface(r,r._aura_bg_fill))
+            row.pack(fill="x", padx=11, pady=2)
+            row_bg = tk.Canvas(row, bg=SIDE_BG, bd=0, highlightthickness=0)
+            row_bg.place(x=0, y=0, relwidth=1, relheight=1)
+            row._aura_bg_canvas = row_bg
+            row._aura_bg_fill = SIDE_BG
+            row.bind("<Configure>", lambda _e, r=row: self._rounded_nav_surface(r, r._aura_bg_fill))
             bar = tk.Frame(row, bg=SIDE_BG, width=3)
-            bar.pack(side="left", fill="y", padx=(5, 8), pady=7)
-            icon = tk.Label(row, text=glyph, font=("Segoe UI Symbol", 17, "bold"),
+            bar.pack(side="left", fill="y", padx=(5, 8), pady=6)
+            icon = tk.Label(row, text=glyph, font=("Segoe UI Symbol", 16, "bold"),
                             fg="#B995FF", bg=SIDE_BG, width=2, cursor="hand2")
-            icon.pack(side="left", pady=5)
-            label = tk.Label(row, text=title, font=("Segoe UI", 10, "bold"),
+            icon.pack(side="left", pady=4)
+            label = tk.Label(row, text=title, font=("Segoe UI", 9, "bold"),
                              fg=SUBTEXT_COLOR, bg=SIDE_BG, anchor="w", cursor="hand2")
-            label.pack(side="left", fill="x", expand=True, pady=8)
+            label.pack(side="left", fill="x", expand=True, pady=7)
             for widget in (row, bar, icon, label):
                 widget.bind("<Button-1>", lambda _e, k=key: self._nav(k))
                 widget.bind("<Enter>", lambda _e, k=key: self._nav_hover(k, True))
                 widget.bind("<Leave>", lambda _e, k=key: self._nav_hover(k, False))
             self.nav_items[key] = (row, bar, icon, label)
-        self.side_info = tk.Label(side, text=f"AURA LAUNCHER  {APP_VERSION}",
+        self.side_info = tk.Label(side, text=f"AURA CLIENT  {APP_VERSION}",
                                   font=("Segoe UI", 8), fg="#756895", bg=SIDE_BG)
-        self.side_info.pack(side="bottom", pady=18)
+        self.side_info.pack(side="bottom", pady=16)
 
     def _nav_hover(self, key, inside):
         if key == getattr(self, "current_page", None):
