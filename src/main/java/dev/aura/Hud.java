@@ -81,6 +81,7 @@ public final class Hud {
 
     // Кэш поверхности: не запрашиваем сотни блоков каждый кадр HUD.
     private static int[] minimapTerrainCache = new int[25 * 25];
+    private static int[] minimapHeightCache = new int[25 * 25];
     private static int minimapCacheCenterX = Integer.MIN_VALUE;
     private static int minimapCacheCenterZ = Integer.MIN_VALUE;
     private static long minimapCacheWorldTime = Long.MIN_VALUE;
@@ -137,7 +138,9 @@ public final class Hud {
                 int blue = (rgb & 255) * heightShade / 255;
                 rgb = (red << 16) | (green << 8) | blue;
             }
-            minimapTerrainCache[gx * cells + gz] = rgb == 0 ? 0x403B50 : rgb;
+            int cacheIndex = gx * cells + gz;
+            minimapTerrainCache[cacheIndex] = rgb == 0 ? 0x403B50 : rgb;
+            minimapHeightCache[cacheIndex] = topY;
         }
         minimapCacheWorld = client.world;
         minimapCacheCenterX = centerX;
@@ -217,6 +220,15 @@ public final class Hud {
             int px = mapX + gx * mapSize / cells, py = mapY + gz * mapSize / cells;
             int rgb = minimapTerrainCache[gx * cells + gz];
             context.fill(px, py, px + cell, py + cell, 0xFF000000 | (rgb & 0xFFFFFF));
+
+            // Линии высот помогают замечать склоны и резкие перепады рельефа.
+            int height = minimapHeightCache[gx * cells + gz];
+            if (gx > 0 && Math.abs(height - minimapHeightCache[(gx - 1) * cells + gz]) >= 4) {
+                context.fill(px, py, px + 1, py + cell, 0x997E75B8);
+            }
+            if (gz > 0 && Math.abs(height - minimapHeightCache[gx * cells + gz - 1]) >= 4) {
+                context.fill(px, py, px + cell, py + 1, 0x997E75B8);
+            }
 
             // Подсвечиваем береговую линию, чтобы границы воды были заметнее.
             boolean water = ((rgb >> 16) & 255) == 35 && ((rgb >> 8) & 255) == 105;
