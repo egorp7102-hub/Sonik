@@ -201,9 +201,7 @@ public class AuraScreen extends Screen {
             ButtonWidget button = ButtonWidget.builder(Text.empty(), pressed -> {
                 mod.action.run();
                 AuraClient.config.save();
-                if (AuraClient.config.notifications && client.inGameHud != null) {
-                    client.inGameHud.setOverlayMessage(Text.literal("Aura: " + mod.name), false);
-                }
+                Notifications.show(client, mod.name);
             }).dimensions(x, y, cardW, CARD_H).build();
             button.setAlpha(0f);
             cardButtons.add(button);
@@ -369,6 +367,7 @@ public class AuraScreen extends Screen {
                 toggle(out, "Анимации меню", "Плавное появление меню и переходы между вкладками", () -> c.menuAnimations, () -> c.menuAnimations = !c.menuAnimations);
                 list(out, "Скорость анимаций", "Медленно, обычно или быстро", new String[]{"медленно", "обычно", "быстро"}, () -> c.animationSpeed, v -> c.animationSpeed = v);
                 toggle(out, "Уведомления Aura", "Показывать сообщения при изменении настроек и профилей", () -> c.notifications, () -> c.notifications = !c.notifications);
+                list(out, "Длительность уведомлений", "Коротко, обычно или долго", new String[]{"коротко", "обычно", "долго"}, () -> c.notificationDuration, v -> c.notificationDuration = v);
                 list(out, "Цвет меню", "Цвет акцента меню Aura", MENU_ACCENTS, () -> c.menuAccent, v -> { c.menuAccent = v; applyTheme(); });
                 list(out, "Цвет HUD", "Цвет фона панелей HUD", HUD_COLORS, () -> c.hudColor, v -> c.hudColor = v);
                 open(out, "Клавиши Aura", "Посмотреть стандартные клавиши и открыть их переназначение", () -> client.setScreen(new AuraKeybindScreen(this)));
@@ -561,9 +560,7 @@ public class AuraScreen extends Screen {
                     if (popup.options != null) popup.setIndex.accept(row);
                     else popup.action.run();
                     AuraClient.config.save();
-                    if (AuraClient.config.notifications && client.inGameHud != null) {
-                        client.inGameHud.setOverlayMessage(Text.literal("Aura: " + popup.name), false);
-                    }
+                    Notifications.show(client, popup.name);
                 }
                 return true;
             }
