@@ -37,6 +37,7 @@ public class Config {
     public int auraPulseStrength = 1; // 1..3
     public int weather = 0;           // 0 как на сервере, 1 ясно, 2 дождь, 3 гроза
     public boolean jumpRing = false;
+    public int jumpRingColor = 0; // 0 фиолетовый, 1 белый, 2 золотой
     public int cape = 0;
     public java.util.Map<String, Pos> hud = new java.util.HashMap<>();
 
