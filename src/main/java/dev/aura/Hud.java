@@ -231,24 +231,42 @@ public final class Hud {
             int maxX = Math.min(chunkMinX + 15, client.player.getBlockX() + 4);
             int minZ = Math.max(chunkMinZ, client.player.getBlockZ() - 4);
             int maxZ = Math.min(chunkMinZ + 15, client.player.getBlockZ() + 4);
-            boolean caveNearby = false;
-            for (int bx = minX; bx <= maxX && !caveNearby; bx++) {
-                for (int bz = minZ; bz <= maxZ && !caveNearby; bz++) {
+            int caveX = Integer.MIN_VALUE;
+            int caveZ = Integer.MIN_VALUE;
+            int nearestCaveDistance = Integer.MAX_VALUE;
+            for (int bx = minX; bx <= maxX; bx++) {
+                for (int bz = minZ; bz <= maxZ; bz++) {
                     for (int by = Math.max(client.world.getBottomY(), client.player.getBlockY() - 5);
                             by <= client.player.getBlockY() + 2; by++) {
                         if (client.world.getBlockState(new net.minecraft.util.math.BlockPos(bx, by, bz))
                                 .isOf(net.minecraft.block.Blocks.CAVE_AIR)) {
-                            caveNearby = true;
+                            int dx = bx - client.player.getBlockX();
+                            int dz = bz - client.player.getBlockZ();
+                            int distanceSquared = dx * dx + dz * dz;
+                            if (distanceSquared < nearestCaveDistance) {
+                                nearestCaveDistance = distanceSquared;
+                                caveX = bx;
+                                caveZ = bz;
+                            }
                             break;
                         }
                     }
                 }
             }
-            if (caveNearby) {
+            if (caveX != Integer.MIN_VALUE) {
+                double caveDx = caveX + 0.5 - client.player.getX();
+                double caveDz = caveZ + 0.5 - client.player.getZ();
+                double caveForward = -caveDx * sin + caveDz * cos;
+                double caveSide = caveDx * cos + caveDz * sin;
+                int caveMapX = cx + (int)Math.round(caveSide / range * (mapSize / 2.0 - 4));
+                int caveMapY = cy - (int)Math.round(caveForward / range * (mapSize / 2.0 - 4));
                 String caveLabel = "ПЕЩЕРА РЯДОМ";
                 int caveWidth = client.textRenderer.getWidth(caveLabel);
                 context.drawTextWithShadow(client.textRenderer, caveLabel,
                         cx - caveWidth / 2, y + size + 21, 0xFF9FE7FF);
+                // Голубой маркер показывает направление к ближайшему найденному участку cave air.
+                context.fill(caveMapX - 3, caveMapY - 3, caveMapX + 4, caveMapY + 4, 0xFF9FE7FF);
+                context.fill(caveMapX - 1, caveMapY - 1, caveMapX + 2, caveMapY + 2, 0xFF26304A);
             }
         }
 
