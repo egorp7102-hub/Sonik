@@ -539,7 +539,7 @@ public final class Hud {
                 String entityName = entity instanceof PlayerEntity player
                         ? player.getGameProfile().name() : entity.getName().getString();
                 if (entityName.length() > 12) entityName = entityName.substring(0, 11) + "…";
-                String distanceLabel = entityName + " · " + distance + "m";
+                String distanceLabel = (friend ? "★ " : "") + entityName + " · " + distance + "m";
                 int labelWidth = client.textRenderer.getWidth(distanceLabel);
                 int labelX = px + 10, labelY = py + 3;
                 int[][] labelSpots = {
@@ -564,8 +564,10 @@ public final class Hud {
                     }
                 }
                 minimapLabelBounds.add(new int[]{labelX, labelY, labelX + labelWidth + 3, labelY + 10});
-                context.fill(labelX - 1, labelY - 1, labelX + labelWidth + 2, labelY + 9, 0xB0181028);
-                context.drawText(client.textRenderer, distanceLabel, labelX, labelY, 0xFFE5D8FF, true);
+                context.fill(labelX - 1, labelY - 1, labelX + labelWidth + 2, labelY + 9,
+                        friend ? 0xD0183545 : 0xB0181028);
+                context.drawText(client.textRenderer, distanceLabel, labelX, labelY,
+                        friend ? 0xFF8CEBFF : 0xFFE5D8FF, true);
 
                 // Показываем вертикальное положение существа относительно игрока.
                 double heightDifference = entity.getY() - client.player.getY();
