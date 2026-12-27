@@ -2492,6 +2492,7 @@ class AuraLauncher:
         self.perf_mods_var = tk.BooleanVar(value=settings["perf_mods"])
         self.hw_tune_var = tk.BooleanVar(value=settings["hw_tune_v2"])
         self.perf_preset = settings["perf_preset"] if settings["perf_preset"] in ("auto", "weak", "mid", "strong") else "auto"
+        self.performance_mode = settings["performance_mode"] if settings["performance_mode"] in ("maximum", "balanced", "battery", "custom") else "balanced"
         self.gfx_on_var = tk.BooleanVar(value=settings["gfx_on"])
         self.gfx_auto_var = tk.BooleanVar(value=settings["gfx_auto"])
         self.gfx_render_var = tk.IntVar(value=max(2, min(32, settings["gfx_render"])))
@@ -2568,6 +2569,39 @@ class AuraLauncher:
         if tier == "weak":
             self.is_low_pc_mode.set(True)
         self._apply_auto_ram()
+
+    def _set_performance_mode(self, _event=None):
+        """Переключает общий режим лаунчера, не удаляя пользовательские настройки."""
+        labels = {"Максимальная производительность": "maximum", "Сбалансированный": "balanced",
+                  "Экономия ресурсов": "battery", "Пользовательский": "custom"}
+        self.performance_mode = labels.get(self.performance_mode_var.get(), "balanced")
+        if self.performance_mode == "maximum":
+            self.perf_preset = "weak"
+            self.preset_var.set("Слабый ПК")
+            self.is_low_pc_mode.set(False)
+        elif self.performance_mode == "balanced":
+            self.perf_preset = "auto"
+            self.preset_var.set("Авто")
+            self.is_low_pc_mode.set(False)
+        elif self.performance_mode == "battery":
+            self.perf_preset = "weak"
+            self.preset_var.set("Слабый ПК")
+            self.is_low_pc_mode.set(True)
+        self._save_settings()
+        self._show_hw()
+
+    def _restore_settings_backup(self):
+        """Восстанавливает предыдущую копию настроек; перезапуск применит её полностью."""
+        backup_path = SETTINGS_FILE + ".bak"
+        if not os.path.isfile(backup_path):
+            messagebox.showinfo("Aura Client", "Резервной копии настроек пока нет.")
+            return
+        if messagebox.askyesno("Aura Client", "Восстановить предыдущую копию настроек? Перезапусти лаунчер после этого."):
+            try:
+                shutil.copy2(backup_path, SETTINGS_FILE)
+                messagebox.showinfo("Aura Client", "Настройки восстановлены. Перезапусти лаунчер.")
+            except OSError as exc:
+                messagebox.showerror("Aura Client", f"Не удалось восстановить настройки: {exc}")
 
     def _tier(self):
         """Уровень настроек: выбранный вручную или определённый по железу."""
@@ -2720,7 +2754,7 @@ class AuraLauncher:
         return "fabric" in name.lower() and name.endswith("-" + (mc or self.mc_ver))
 
     def _load_settings(self):
-        settings = {"ram": MAX_RAM_GB, "auto_ram": True, "perf_mods": True, "hw_tune_v2": False, "perf_preset": "auto", "gfx_on": True, "gfx_auto": True, "gfx_render": 8, "gfx_sim": 6, "gfx_nograss": False, "gfx_noanim": True, "gfx_misc": True, "weapons": True, "pack": "Aura", "mc_version": MC_VERSION}
+        settings = {"ram": MAX_RAM_GB, "auto_ram": True, "perf_mods": True, "hw_tune_v2": False, "perf_preset": "auto", "performance_mode": "balanced", "gfx_on": True, "gfx_auto": True, "gfx_render": 8, "gfx_sim": 6, "gfx_nograss": False, "gfx_noanim": True, "gfx_misc": True, "weapons": True, "pack": "Aura", "mc_version": MC_VERSION}
         try:
             with open(SETTINGS_FILE, "r", encoding="utf-8") as f:
                 saved = json.load(f)
@@ -2738,15 +2772,26 @@ class AuraLauncher:
             "perf_mods": self.perf_mods_var.get(),
             "hw_tune_v2": self.hw_tune_var.get(),
             "perf_preset": self.perf_preset,
+            "performance_mode": self.performance_mode,
             **self._gfx_settings(),
             "weapons": self.weapons_var.get(),
             "pack": self.pack_var.get(),
             "mc_version": self.mc_ver,
         }
+        tmp_path = SETTINGS_FILE + ".tmp"
+        backup_path = SETTINGS_FILE + ".bak"
         try:
-            with open(SETTINGS_FILE, "w", encoding="utf-8") as f:
-                json.dump(data, f)
+            if os.path.isfile(SETTINGS_FILE):
+                shutil.copy2(SETTINGS_FILE, backup_path)
+            with open(tmp_path, "w", encoding="utf-8") as f:
+                json.dump(data, f, ensure_ascii=False, indent=2)
+            os.replace(tmp_path, SETTINGS_FILE)
         except OSError as exc:
+            try:
+                if os.path.isfile(tmp_path):
+                    os.remove(tmp_path)
+            except OSError:
+                pass
             self._set_status(f"Не удалось сохранить настройки: {exc}", "#F87171")
 
     def _apply_perf_mods(self, enabled):
@@ -4237,6 +4282,16 @@ class AuraLauncher:
         self.hw_label = tk.Label(card, text="Определяю железо...", font=("Segoe UI", 9), fg="#8F86B8", bg=CARD_BG,
                                  justify="left", anchor="w", wraplength=560)
         self.hw_label.pack(anchor="w", padx=18, pady=(8, 0))
+        self._caption(card, "РЕЖИМ ПРОИЗВОДИТЕЛЬНОСТИ").pack(anchor="w", padx=18, pady=(10, 4))
+        mode_labels = {"maximum": "Максимальная производительность", "balanced": "Сбалансированный",
+                       "battery": "Экономия ресурсов", "custom": "Пользовательский"}
+        self.performance_mode_var = tk.StringVar(value=mode_labels[self.performance_mode])
+        mode_box = ttk.Combobox(card, textvariable=self.performance_mode_var, values=list(mode_labels.values()),
+                                state="readonly", font=("Segoe UI", 10))
+        mode_box.pack(anchor="w", padx=18, pady=(0, 6))
+        mode_box.bind("<<ComboboxSelected>>", self._set_performance_mode)
+        self._small_button(card, "Восстановить резервную копию настроек", self._restore_settings_backup,
+                           bg="#493477").pack(anchor="w", padx=18, pady=(4, 0))
         self._caption(card, "УРОВЕНЬ НАСТРОЕК ИГРЫ").pack(anchor="w", padx=18, pady=(10, 4))
         labels = {"auto": "Авто", "weak": "Слабый ПК", "mid": "Средний ПК", "strong": "Мощный ПК"}
         self.preset_var = tk.StringVar(value=labels[self.perf_preset])
@@ -4285,9 +4340,9 @@ class AuraLauncher:
             self._place_page(self.pages[self.current_page])
 
     def animate_pulse(self):
-        if self.is_low_pc_mode.get():
+        if self.is_low_pc_mode.get() or self.performance_mode == "battery":
             self.btn_glow.config(bg="#783CFF")
-            self.root.after(250, self.animate_pulse)
+            self.root.after(1000, self.animate_pulse)
             return
 
         factor = 0.7 + 0.3 * math.sin(self.pulse_phase)
@@ -4298,7 +4353,8 @@ class AuraLauncher:
 
         self.btn_glow.config(bg=glow_hex)
         self.pulse_phase += 0.15
-        self.root.after(50, self.animate_pulse)
+        interval = 100 if self.performance_mode == "maximum" else 150
+        self.root.after(interval, self.animate_pulse)
 
     def _set_status(self, text, color):
         self.status_label.config(text=text, fg=color)
