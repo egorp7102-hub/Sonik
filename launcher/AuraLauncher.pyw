@@ -3257,7 +3257,13 @@ class AuraLauncher:
         self.profile_account_note = tk.Label(
             card, text="Аккаунты сохраняются на этом компьютере.",
             font=("Segoe UI", 8), fg="#8F86B8", bg=CARD_BG)
-        self.profile_account_note.pack(anchor="w", padx=18, pady=(2, 16))
+        self.profile_account_note.pack(anchor="w", padx=18, pady=(2, 10))
+        shortcuts = tk.Frame(card, bg=CARD_BG)
+        shortcuts.pack(fill="x", padx=18, pady=(0, 16))
+        self._small_button(shortcuts, "Открыть скины",
+                           lambda: self.show_page("skins"), bg="#302052").pack(side="left")
+        self._small_button(shortcuts, "Открыть друзей",
+                           lambda: self.show_page("friends"), bg="#302052").pack(side="left", padx=8)
         return page
 
     def _build_skins(self):
