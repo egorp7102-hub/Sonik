@@ -98,6 +98,7 @@ public class Config {
     public boolean trajectory = false;
     public boolean pickupFlash = false;
     public boolean friends = true;
+    public boolean freelookEnabled = true; // разрешить свободную камеру на Left Alt
     public boolean autoFps = true;    // сам отключать тяжёлые эффекты при низком FPS
     public int autoFpsLimit = 2;      // порог: 0 это 30, 1 это 45, 2 это 60, 3 это 90 FPS
     public int swingAnim = 0;         // анимация меча: 0 обычная, 1 слэш, 2 рубящий, 3 тычок, 4 вращение, 5 как в старых версиях
