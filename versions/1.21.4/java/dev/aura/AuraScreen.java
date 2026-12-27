@@ -84,7 +84,9 @@ public class AuraScreen extends Screen {
         PANEL = t[0];
         CARD = t[1];
         CARD_HOVER = t[2];
-        ACCENT = t[3];
+        ACCENT = AuraClient.config.customMenuColor >= 0
+                ? (0xFF000000 | (AuraClient.config.customMenuColor & 0x00FFFFFF))
+                : t[3];
     }
 
     @Override
@@ -152,6 +154,9 @@ public class AuraScreen extends Screen {
             ButtonWidget button = ButtonWidget.builder(Text.empty(), pressed -> {
                 mod.action.run();
                 AuraClient.config.save();
+                if (AuraClient.config.notifications && client.inGameHud != null) {
+                    client.inGameHud.setOverlayMessage(Text.literal("Aura: " + mod.name), false);
+                }
             }).dimensions(x, y, cardW, CARD_H).build();
             button.setAlpha(0f);
             cardButtons.add(button);
@@ -203,6 +208,7 @@ public class AuraScreen extends Screen {
                 list(out, "Цвет меню", "Цвет акцента меню Aura", MENU_ACCENTS, () -> c.menuAccent, v -> { c.menuAccent = v; applyTheme(); });
                 list(out, "Цвет HUD", "Цвет фона панелей HUD", HUD_COLORS, () -> c.hudColor, v -> c.hudColor = v);
                 open(out, "Настройка клавиш", "Открой управление Minecraft и измени клавиши Aura", () -> client.setScreen(new net.minecraft.client.gui.screen.option.ControlsOptionsScreen(this, client.options)));
+                open(out, "Пользовательские цвета", "Введи собственные HEX-цвета меню и HUD", () -> client.setScreen(new ColorEditorScreen(this)));
                 open(out, "Обновления Aura", "Открыть страницу релизов проекта и проверить новую версию", () -> Util.getOperatingSystem().open("https://github.com/egorp7102-hub/Sonik/releases"));
                 open(out, "Сбросить всё", "Вернуть все настройки по умолчанию", () -> {
                     AuraClient.config = new Config();
