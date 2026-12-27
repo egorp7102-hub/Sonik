@@ -123,6 +123,7 @@ public class Config {
     public int petSize = 100;
     public int menuTheme = 0;         // см. AuraScreen.THEMES
     public int menuAccent = 0;        // цвет акцента меню
+    public int hudColor = 0;          // цвет панелей HUD
     public boolean notifications = true; // уведомления Aura при изменении настроек
     public boolean nameHealth = true; // здоровье у ника игроков рядом
     public boolean nearby = true;     // список игроков рядом
