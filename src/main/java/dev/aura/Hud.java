@@ -408,6 +408,19 @@ public final class Hud {
         context.fill(cx, mapY, cx + 1, mapY + mapSize, 0x554B4270);
         context.fill(mapX, cy, mapX + mapSize, cy + 1, 0x554B4270);
 
+        // Компактная легенда значков поверх нижнего края карты.
+        int legendY = mapY + mapSize - 10;
+        context.fill(mapX + 2, legendY - 2, mapX + mapSize - 2, legendY + 8, 0xC0181028);
+        context.fill(mapX + 5, legendY, mapX + 9, legendY + 4, 0xFFFFC04C);
+        context.drawText(client.textRenderer, "С", mapX + 11, legendY - 2, 0xFFFFFFFF, true);
+        context.fill(mapX + 23, legendY, mapX + 27, legendY + 4, 0xFF55E6E8);
+        context.drawText(client.textRenderer, "Р", mapX + 29, legendY - 2, 0xFFFFFFFF, true);
+        context.fill(mapX + 41, legendY, mapX + 45, legendY + 4, 0xFFF54523);
+        context.drawText(client.textRenderer, "О", mapX + 47, legendY - 2, 0xFFFFFFFF, true);
+        context.fill(mapX + 59, legendY, mapX + 63, legendY + 4, 0xFF9FE7FF);
+        context.drawText(client.textRenderer, "П", mapX + 65, legendY - 2, 0xFFFFFFFF, true);
+        context.drawText(client.textRenderer, "↑ выше  ↓ ниже", mapX + 81, legendY - 2, 0xFFE5D8FF, true);
+
         double yaw = Math.toRadians(client.player.getYaw()), sin = Math.sin(yaw), cos = Math.cos(yaw);
 
         // Контейнеры показываем золотыми значками; вертикальная разница не скрывает найденный объект.
@@ -421,6 +434,9 @@ public final class Hud {
             int lootY = cy - (int)Math.round(forward / range * (mapSize / 2.0 - 4));
             context.fill(lootX - 3, lootY - 3, lootX + 4, lootY + 4, 0xFFFFC04C);
             context.fill(lootX - 1, lootY - 1, lootX + 2, lootY + 2, 0xFF493018);
+            int lootHeight = minimapLootY[i] - client.player.getBlockY();
+            if (lootHeight > 2) context.drawText(client.textRenderer, "↑", lootX + 4, lootY - 9, 0xFF8CFFB0, true);
+            else if (lootHeight < -2) context.drawText(client.textRenderer, "↓", lootX + 4, lootY - 9, 0xFFFFC078, true);
         }
 
         // Руды отмечаются цветом соответствующего ресурса.
@@ -433,6 +449,9 @@ public final class Hud {
             int oreX = cx + (int)Math.round(side / range * (mapSize / 2.0 - 4));
             int oreY = cy - (int)Math.round(forward / range * (mapSize / 2.0 - 4));
             context.fill(oreX - 2, oreY - 2, oreX + 3, oreY + 3, minimapOreColor[i]);
+            int oreHeight = minimapOreY[i] - client.player.getBlockY();
+            if (oreHeight > 2) context.drawText(client.textRenderer, "↑", oreX + 3, oreY - 9, 0xFF8CFFB0, true);
+            else if (oreHeight < -2) context.drawText(client.textRenderer, "↓", oreX + 3, oreY - 9, 0xFFFFC078, true);
         }
 
         // Пользовательские метки: отображаем только те, что попадают в радиус мини-карты.
