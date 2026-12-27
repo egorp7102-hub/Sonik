@@ -280,6 +280,11 @@ public class AuraScreen extends Screen {
                 });
             }
             case 3 -> {
+                toggle(out, "Цвет брони HUD", "Включает выбранный цвет полос прочности брони", () -> c.armorColorOn, () -> c.armorColorOn = !c.armorColorOn);
+                list(out, "Основной цвет брони", "Цвет полосы прочности", new String[]{"фиолетовый", "красный", "синий", "зелёный", "золотой", "розовый"}, () -> c.armorColor, v -> c.armorColor = v);
+                list(out, "Второй цвет брони", "Второй оттенок для градиента", new String[]{"фиолетовый", "красный", "синий", "зелёный", "золотой", "розовый"}, () -> c.armorColor2, v -> c.armorColor2 = v);
+                toggle(out, "Градиент брони", "Плавный переход между двумя выбранными цветами", () -> c.armorGradient, () -> c.armorGradient = !c.armorGradient);
+                toggle(out, "Мерцание брони", "Движущийся световой блик на полосе прочности", () -> c.armorShimmer, () -> c.armorShimmer = !c.armorShimmer);
                 list(out, "Цвет экрана", "Цветовой фильтр поверх картинки", TONES, () -> c.screenTone, v -> c.screenTone = v);
                 list(out, "Сила цвета", "Насколько сильный фильтр", STRENGTH, () -> c.toneStrength, v -> c.toneStrength = v);
                 toggle(out, "Тёмные края", "Виньетка по краям", () -> c.vignette, () -> c.vignette = !c.vignette);
