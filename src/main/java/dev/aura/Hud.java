@@ -86,6 +86,18 @@ public final class Hud {
     private static long minimapCacheWorldTime = Long.MIN_VALUE;
     private static net.minecraft.world.World minimapCacheWorld;
 
+    /** Узнаём низкую растительность по ID блока, не затрагивая обычные блоки травы. */
+    private static boolean isMinimapVegetation(net.minecraft.block.BlockState state) {
+        String id = net.minecraft.registry.Registries.BLOCK.getId(state.getBlock()).getPath();
+        return id.equals("short_grass") || id.equals("tall_grass")
+                || id.equals("fern") || id.equals("large_fern")
+                || id.equals("dead_bush") || id.equals("vine")
+                || id.equals("glow_lichen") || id.equals("moss_carpet")
+                || id.equals("pink_petals") || id.equals("wildflowers")
+                || id.equals("leaf_litter") || id.equals("hanging_roots")
+                || id.equals("flowering_azalea") || id.equals("azalea");
+    }
+
     private static void refreshMinimapTerrain(MinecraftClient client, double range) {
         int centerX = client.player.getBlockX();
         int centerZ = client.player.getBlockZ();
@@ -115,6 +127,10 @@ public final class Hud {
                 // Кроны деревьев выделяем насыщенным зелёным, чтобы лес был заметен на карте.
                 int greenShade = Math.max(105, Math.min(190, heightShade * 3 / 4));
                 rgb = (35 << 16) | (greenShade << 8) | 55;
+            } else if (isMinimapVegetation(surface)) {
+                // Низкая растительность отличается от травяного блока и крон деревьев.
+                int greenShade = Math.max(125, Math.min(205, heightShade * 4 / 5));
+                rgb = (92 << 16) | (greenShade << 8) | 48;
             } else if (rgb != 0) {
                 int red = ((rgb >> 16) & 255) * heightShade / 255;
                 int green = ((rgb >> 8) & 255) * heightShade / 255;
