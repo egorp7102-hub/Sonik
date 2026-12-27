@@ -18,7 +18,7 @@ import java.util.function.Supplier;
 
 /** Меню по правому Shift для 1.21.4: вкладки сверху, карточки модулей, поиск. */
 public class AuraScreen extends Screen {
-    private static final String[] TABS = {"Экран", "HUD", "Мир", "Движение", "Настройки"};
+    private static final String[] TABS = {"Visuals", "HUD", "World", "Movement", "Settings"};
     private static final String[] CROSSHAIRS = {"обычный", "точка", "крест", "квадрат", "свой"};
     private static final String[] TONES = {"обычный", "тёплый", "холодный", "фиолетовый", "закат", "нуар", "dreamcore", "film"};
     private static final String[] STRENGTH = {"слабо", "средне", "сильно"};
@@ -92,27 +92,27 @@ public class AuraScreen extends Screen {
     @Override
     protected void init() {
         applyTheme();
-        panelW = Math.min(width - 16, 430);
-        panelH = Math.min(height - 16, 270);
+        panelW = Math.min(width - 16, 650);
+        panelH = Math.min(height - 16, 390);
         left = (width - panelW) / 2;
         top = (height - panelH) / 2;
-        cardW = (panelW - 24 - GAP * 2) / 3;
-        visibleRows = Math.max(1, (panelH - 92) / (CARD_H + GAP));
+        cardW = (panelW - 148 - GAP) / 2;
+        visibleRows = Math.max(1, (panelH - 112) / (CARD_H + GAP));
 
-        int tabX = left + 40;
         for (int i = 0; i < TABS.length; i++) {
             int index = i;
-            int w = textRenderer.getWidth(TABS[i]) + 14;
+            int tabX = left + 10;
+            int tabY = top + 48 + i * 25;
+            int w = 106;
             ButtonWidget button = ButtonWidget.builder(Text.empty(), pressed -> {
                 tab = index;
                 scroll = 0;
                 rebuildCards();
-            }).dimensions(tabX, top + 8, w, 18).build();
+            }).dimensions(tabX, tabY, w, 21).build();
             button.setAlpha(0f);
             addDrawableChild(button);
-            tabX += w + 4;
         }
-        search = new TextFieldWidget(textRenderer, left + panelW - 112, top + 8, 104, 18, Text.literal("Поиск"));
+        search = new TextFieldWidget(textRenderer, left + 132, top + 48, panelW - 144, 20, Text.literal("Поиск"));
         search.setPlaceholder(Text.literal("Поиск..."));
         search.setText(query);
         search.setChangedListener(text -> {
@@ -143,14 +143,14 @@ public class AuraScreen extends Screen {
             }
             tab = saved;
         }
-        int rows = (shown.size() + 2) / 3;
+        int rows = (shown.size() + 1) / 2;
         scroll = Math.max(0, Math.min(scroll, Math.max(0, rows - visibleRows)));
         for (int i = 0; i < shown.size(); i++) {
-            int row = i / 3 - scroll;
+            int row = i / 2 - scroll;
             if (row < 0 || row >= visibleRows) continue;
             Mod mod = shown.get(i);
-            int x = left + 12 + (i % 3) * (cardW + GAP);
-            int y = top + 38 + row * (CARD_H + GAP);
+            int x = left + 132 + (i % 2) * (cardW + GAP);
+            int y = top + 78 + row * (CARD_H + GAP);
             ButtonWidget button = ButtonWidget.builder(Text.empty(), pressed -> {
                 mod.action.run();
                 AuraClient.config.save();
@@ -271,27 +271,31 @@ public class AuraScreen extends Screen {
     public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
         super.renderBackground(context, mouseX, mouseY, delta);
         Hud.pill(context, left, top, panelW, panelH, PANEL);
-        context.fill(left + 8, top + 30, left + panelW - 8, top + 31, 0xFF2A2650);
-        Hud.pill(context, left + 8, top + 7, 24, 20, ACCENT);
-        context.drawCenteredTextWithShadow(textRenderer, "A", left + 20, top + 13, 0xFFFFFFFF);
+        Hud.pill(context, left + 8, top + 8, 112, panelH - 16, 0xCC0B0918);
+        context.fill(left + 124, top + 42, left + panelW - 10, top + 43, 0xFF2A2650);
+        Hud.pill(context, left + 16, top + 12, 26, 26, ACCENT);
+        context.drawCenteredTextWithShadow(textRenderer, "A", left + 29, top + 21, 0xFFFFFFFF);
+        context.drawTextWithShadow(textRenderer, "AURA", left + 48, top + 17, TEXT);
+        context.drawTextWithShadow(textRenderer, "CLIENT", left + 48, top + 28, MUTED);
+        context.drawTextWithShadow(textRenderer, "Aura Client", left + 132, top + 16, TEXT);
 
-        int tabX = left + 40;
         for (int i = 0; i < TABS.length; i++) {
-            int w = textRenderer.getWidth(TABS[i]) + 14;
+            int tabX = left + 10;
+            int tabY = top + 48 + i * 25;
+            int w = 108;
             boolean active = query.isEmpty() && tab == i;
-            boolean hover = mouseX >= tabX && mouseX < tabX + w && mouseY >= top + 8 && mouseY < top + 26;
-            if (active) Hud.pill(context, tabX, top + 8, w, 18, ACCENT);
-            else if (hover) Hud.pill(context, tabX, top + 8, w, 18, CARD_HOVER);
-            context.drawTextWithShadow(textRenderer, TABS[i], tabX + 7, top + 13, active ? 0xFFFFFFFF : MUTED);
-            tabX += w + 4;
+            boolean hover = mouseX >= tabX && mouseX < tabX + w && mouseY >= tabY && mouseY < tabY + 21;
+            if (active) Hud.pill(context, tabX, tabY, w, 21, ACCENT);
+            else if (hover) Hud.pill(context, tabX, tabY, w, 21, CARD_HOVER);
+            context.drawTextWithShadow(textRenderer, TABS[i], tabX + 8, tabY + 7, active ? 0xFFFFFFFF : MUTED);
         }
 
         for (int i = 0; i < shown.size(); i++) {
-            int row = i / 3 - scroll;
+            int row = i / 2 - scroll;
             if (row < 0 || row >= visibleRows) continue;
             Mod mod = shown.get(i);
-            int x = left + 12 + (i % 3) * (cardW + GAP);
-            int y = top + 38 + row * (CARD_H + GAP);
+            int x = left + 132 + (i % 2) * (cardW + GAP);
+            int y = top + 78 + row * (CARD_H + GAP);
             boolean hover = mouseX >= x && mouseX < x + cardW && mouseY >= y && mouseY < y + CARD_H;
             boolean on = mod.on != null && mod.on.get();
             Hud.pill(context, x, y, cardW, CARD_H, hover ? CARD_HOVER : CARD);
@@ -319,7 +323,7 @@ public class AuraScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
-        int rows = (shown.size() + 2) / 3;
+        int rows = (shown.size() + 1) / 2;
         int max = Math.max(0, rows - visibleRows);
         int next = Math.max(0, Math.min(max, scroll - (int) Math.signum(verticalAmount)));
         if (next != scroll) {
