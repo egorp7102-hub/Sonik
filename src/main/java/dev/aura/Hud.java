@@ -738,17 +738,24 @@ public final class Hud {
         if (config.effects) {
             for (StatusEffectInstance effect : client.player.getStatusEffects()) {
                 String name = effect.getEffectType().value().getName().getString();
+                String level = " " + (effect.getAmplifier() + 1);
                 String time = effect.isInfinite() ? "∞"
                         : String.format("%d:%02d", effect.getDuration() / 1200, effect.getDuration() / 20 % 60);
-                String text = name + " " + (effect.getAmplifier() + 1) + "  " + time;
-                int w = client.textRenderer.getWidth(text) + 6;
-                pill(context, 0, y - 2, w, 12, panelColor());
-                context.drawTextWithShadow(client.textRenderer, text, 3, y, WHITE);
+                int nameWidth = client.textRenderer.getWidth(name + level);
+                int timeWidth = client.textRenderer.getWidth(time);
+                int w = nameWidth + timeWidth + 16;
+                boolean expiring = !effect.isInfinite() && effect.getDuration() <= 200;
+                int accent = expiring ? 0xFFFF7777 : (effect.isInfinite() ? 0xFF65DFA5 : 0xFFAA8BFF);
+                hudPanel(context, 0, y - 2, w, 13, panelColor());
+                context.fill(2, y + 2, 4, y + 8, accent);
+                context.drawTextWithShadow(client.textRenderer, name + level, 7, y, WHITE);
+                context.drawTextWithShadow(client.textRenderer, time, w - timeWidth - 3, y,
+                        expiring ? 0xFFFF9292 : 0xFFD8C7FF);
                 width = Math.max(width, w);
-                y += 14;
+                y += 15;
             }
         }
-        return new int[]{width, width == 0 ? 0 : y - 4};
+        return new int[]{width, width == 0 ? 0 : y - 5};
     }
 
     /** То, что привязано к центру экрана и хотбару. */
