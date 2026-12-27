@@ -15,6 +15,8 @@ import net.minecraft.world.LightType;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
 
 /** HUD для 1.21.4. Те же элементы и настройки, что и в версии для 1.21.11. */
 public final class Hud {
@@ -76,6 +78,7 @@ public final class Hud {
         MinecraftClient client = MinecraftClient.getInstance();
         if (client.player == null || client.options.hudHidden) return;
         Config config = AuraClient.config;
+        topBar(context, client);
         for (String id : ELEMENTS) {
             Config.Pos pos = position(id);
             float scale = Math.max(10, Math.min(100, pos.scale)) / 100f;
@@ -97,6 +100,49 @@ public final class Hud {
             matrices.pop();
         }
         center(context, client, config);
+    }
+
+    public static int[] topBarBounds(MinecraftClient client, int screenWidth) {
+        if (!AuraClient.config.topBar || client.player == null) return new int[]{0, 0, 0, 0};
+        int ping = 0;
+        if (AuraClient.config.topBarPing && client.getNetworkHandler() != null) {
+            PlayerListEntry entry = client.getNetworkHandler().getPlayerListEntry(client.player.getUuid());
+            if (entry != null) ping = entry.getLatency();
+        }
+        Config cfg = AuraClient.config;
+        List<String> parts = new ArrayList<>();
+        if (cfg.topBarName) parts.add("Aura Client");
+        if (cfg.topBarPing && client.getNetworkHandler() != null) parts.add(ping + " ms");
+        if (cfg.topBarFps) parts.add(client.getCurrentFps() + " FPS");
+        if (cfg.topBarTime) parts.add(LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm")));
+        int w = client.textRenderer.getWidth(String.join("  /  ", parts)) + 34;
+        return new int[]{(screenWidth - w) / 2, 4, w, 20};
+    }
+
+    public static boolean isTopBarHit(MinecraftClient client, int screenWidth, double mouseX, double mouseY) {
+        int[] b = topBarBounds(client, screenWidth);
+        return b[2] > 0 && mouseX >= b[0] && mouseX <= b[0] + b[2]
+                && mouseY >= b[1] && mouseY <= b[1] + b[3];
+    }
+
+    private static void topBar(DrawContext context, MinecraftClient client) {
+        if (!AuraClient.config.topBar || client.player == null) return;
+        int[] b = topBarBounds(client, context.getScaledWindowWidth());
+        Config cfg = AuraClient.config;
+        int ping = 0;
+        if (cfg.topBarPing && client.getNetworkHandler() != null) {
+            PlayerListEntry entry = client.getNetworkHandler().getPlayerListEntry(client.player.getUuid());
+            if (entry != null) ping = entry.getLatency();
+        }
+        List<String> parts = new ArrayList<>();
+        if (cfg.topBarName) parts.add("Aura Client");
+        if (cfg.topBarPing && client.getNetworkHandler() != null) parts.add(ping + " ms");
+        if (cfg.topBarFps) parts.add(client.getCurrentFps() + " FPS");
+        if (cfg.topBarTime) parts.add(LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm")));
+        pill(context, b[0], b[1], b[2], b[3], 0xE0121022);
+        pill(context, b[0] + 4, b[1] + 3, 14, 14, 0xFF8A5CFF);
+        context.drawTextWithShadow(client.textRenderer, "A", b[0] + 9, b[1] + 6, WHITE);
+        context.drawTextWithShadow(client.textRenderer, String.join("  /  ", parts), b[0] + 24, b[1] + 6, 0xFFE8E4FF);
     }
 
     private static void info(DrawContext context, MinecraftClient client, Config config) {
