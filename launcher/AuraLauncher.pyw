@@ -4385,6 +4385,7 @@ class AuraLauncher:
         self.mod_offset = 0
         self.mod_limit = 30
         self.mod_total = 0
+        self.mod_has_next = False
         self.mod_category = "mod"
         self.mod_page_busy = False
         self.mod_request_id = 0
@@ -4436,9 +4437,9 @@ class AuraLauncher:
         footer.pack(fill="x", padx=18, pady=(10, 16))
         self.mod_page_label = tk.Label(footer, text="Страница 1", font=("Segoe UI", 9), fg="#8F86B8", bg=CARD_BG)
         self.mod_page_label.pack(side="left")
-        self.mod_prev_btn = self._small_button(footer, "← Назад", lambda: self._search_mods(reset=False, direction=-1))
+        self.mod_prev_btn = self._small_button(footer, "← Назад", lambda: self._change_mod_page(-1))
         self.mod_prev_btn.pack(side="right", padx=(6, 0))
-        self.mod_next_btn = self._small_button(footer, "Дальше →", lambda: self._search_mods(reset=False, direction=1))
+        self.mod_next_btn = self._small_button(footer, "Дальше →", lambda: self._change_mod_page(1))
         self.mod_next_btn.pack(side="right")
         self._small_button(footer, "Установить выбранный", self._install_selected_mod, bg="#6B32E8").pack(side="left")
         self._small_button(footer, "Папка", self.open_mods_folder).pack(side="left", padx=(8, 0))
@@ -4451,18 +4452,34 @@ class AuraLauncher:
         self.mod_offset = 0
         self._search_mods(reset=True)
 
+    def _change_mod_page(self, direction):
+        """Переключение страниц каталога с проверкой границ и состояния загрузки."""
+        if self.mod_page_busy or direction not in (-1, 1):
+            return
+        target_offset = self.mod_offset + direction * self.mod_limit
+        if target_offset < 0:
+            return
+        if direction > 0 and not self.mod_has_next:
+            return
+        self._search_mods(reset=False, direction=direction)
+
     def _search_mods(self, reset=True, direction=0):
+        # Сначала вычисляем новую страницу, затем запускаем запрос.
+        # При переключении нельзя менять offset, пока предыдущая страница загружается.
+        if not reset and self.mod_page_busy:
+            return
+        if reset:
+            next_offset = 0
+        else:
+            next_offset = self.mod_offset + direction * self.mod_limit
+            if next_offset < 0 or (direction > 0 and not self.mod_has_next):
+                return
+        self.mod_offset = next_offset
+
         # Новая навигация/поиск всегда получает свой номер: медленный старый ответ
         # не должен затирать результаты уже выбранной категории.
         self.mod_request_id += 1
         request_id = self.mod_request_id
-        if reset:
-            self.mod_offset = 0
-        else:
-            next_offset = self.mod_offset + direction * self.mod_limit
-            if next_offset < 0 or (direction > 0 and next_offset >= self.mod_total):
-                return
-            self.mod_offset = next_offset
         query = self.mod_query.get().strip()
         mc = self.mc_ver
         category = self.mod_category
@@ -4530,10 +4547,11 @@ class AuraLauncher:
             self.mod_tree.insert("", "end", iid="__error__",values=("Ошибка загрузки",str(error),""))
             self.mod_page_label.config(text="Каталог недоступен")
             self.mod_desc.config(text=message+" Проверь подключение к интернету и повтори поиск.")
-            self.mod_prev_btn.config(state="normal" if offset>0 else "disabled")
-            self.mod_next_btn.config(state="disabled")
+            self.mod_prev_btn.config(state="normal" if offset > 0 else "disabled")
+            self.mod_next_btn.config(state="normal" if self.mod_has_next else "disabled")
             return
-        self.mod_total = total
+        self.mod_total = max(0, int(total or 0))
+        self.mod_has_next = offset + self.mod_limit < self.mod_total
         for hit in hits:
             project_id = hit.get("project_id")
             slug = hit.get("slug") or project_id
@@ -4560,7 +4578,7 @@ class AuraLauncher:
             self.mod_tree.insert("", "end", iid="__empty__", values=("Ничего не найдено", "", ""))
             self.mod_desc.config(text=message)
             self.mod_prev_btn.config(state="normal" if offset > 0 else "disabled")
-            self.mod_next_btn.config(state="disabled")
+            self.mod_next_btn.config(state="normal" if self.mod_has_next else "disabled")
             return
         self.mod_prev_btn.config(state="normal" if offset > 0 else "disabled")
         self.mod_next_btn.config(state="normal" if offset + self.mod_limit < total else "disabled")
