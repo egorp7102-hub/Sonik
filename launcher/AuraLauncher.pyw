@@ -3360,14 +3360,28 @@ class AuraLauncher:
             self.root.after(0, lambda: messagebox.showerror("Аккаунты", message))
 
     def _refresh_account_dropdown(self):
+        profiles = self.accounts.get("profiles", [])
         labels = [
             f"[{p.get('type', 'Офлайн')}] {p.get('nickname', 'Player')}"
-            for p in self.accounts.get("profiles", [])
+            for p in profiles
         ]
         self.account_combo["values"] = labels
-        if labels and not self.account_combo.get():
-            self.account_combo.current(0)
-            self._on_account_selected()
+        if not labels:
+            self.account_combo.set("")
+            return
+        selected_name = self.accounts.get("selectedNickname", "")
+        selected_type = self.accounts.get("selectedType", "")
+        selected_index = next(
+            (i for i, p in enumerate(profiles)
+             if p.get("nickname") == selected_name and p.get("type", "Офлайн") == selected_type),
+            -1,
+        )
+        if selected_index < 0:
+            selected_index = self.account_combo.current()
+        if selected_index < 0 or selected_index >= len(profiles):
+            selected_index = 0
+        self.account_combo.current(selected_index)
+        self._on_account_selected()
 
     def _on_account_selected(self, _event=None):
         idx = self.account_combo.current()
@@ -3375,9 +3389,15 @@ class AuraLauncher:
         if 0 <= idx < len(profiles):
             profile = profiles[idx]
             acc_type = profile.get("type", "Офлайн")
+            nickname = profile.get("nickname", "Player")
             self.account_type_var.set(acc_type)
             self.nick_entry.delete(0, tk.END)
-            self.nick_entry.insert(0, profile.get("nickname", "Player"))
+            self.nick_entry.insert(0, nickname)
+            if (self.accounts.get("selectedNickname") != nickname
+                    or self.accounts.get("selectedType") != acc_type):
+                self.accounts["selectedNickname"] = nickname
+                self.accounts["selectedType"] = acc_type
+                self._save_accounts()
 
     def add_or_login_account(self):
         if self.account_type_var.get() == "Офлайн":
