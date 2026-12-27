@@ -18,7 +18,7 @@ public final class Notifications {
         if (client == null || AuraClient.config == null || !AuraClient.config.notifications) return;
         message = text == null ? "" : text;
         if (AuraClient.config.uiSounds && client.player != null) {
-            client.player.playSound(SoundEvents.UI_BUTTON_CLICK, 0.45f, 1.15f);
+            client.player.playSound(SoundEvents.UI_BUTTON_CLICK.value(), 0.45f, 1.15f);
         }
         totalTicks = switch (Math.max(0, Math.min(2, AuraClient.config.notificationDuration))) {
             case 0 -> 40;
