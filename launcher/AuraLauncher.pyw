@@ -4014,6 +4014,7 @@ class AuraLauncher:
         self.mod_total = 0
         self.mod_category = "mod"
         self.mod_page_busy = False
+        self.mod_request_id = 0
         page = tk.Frame(self.root, bg=PAGE_BG, highlightthickness=1, highlightbackground="#2A2147")
         card = self._card(page)
         card.pack(fill="both", expand=True, padx=22, pady=22)
@@ -4076,8 +4077,10 @@ class AuraLauncher:
         self._search_mods(reset=True)
 
     def _search_mods(self, reset=True, direction=0):
-        if self.mod_page_busy:
-            return
+        # Новая навигация/поиск всегда получает свой номер: медленный старый ответ
+        # не должен затирать результаты уже выбранной категории.
+        self.mod_request_id += 1
+        request_id = self.mod_request_id
         if reset:
             self.mod_offset = 0
         else:
@@ -4091,8 +4094,9 @@ class AuraLauncher:
         offset = self.mod_offset
         self.mod_page_busy = True
         self.mod_loaded = False
-        self.mod_desc.config(text="Загружаю список с Modrinth...")
+        self.mod_desc.config(text=f"Загружаю { {'mod':'моды','resourcepack':'ресурспаки','shader':'шейдеры'}.get(category, 'проекты') } с Modrinth...")
         self.mod_tree.delete(*self.mod_tree.get_children())
+        self.mod_tree.insert("", "end", iid="__loading__", values=("Загрузка списка…", "Modrinth", ""))
         self.mod_info = {}
         self.mod_prev_btn.config(state="disabled")
         self.mod_next_btn.config(state="disabled")
@@ -4125,19 +4129,27 @@ class AuraLauncher:
                     last_error = exc
             if last_error and not hits:
                 error = last_error
-            self.root.after(0, lambda: self._fill_mods(hits, error, mc, category, offset, total))
+            try:
+                self.root.after(0, lambda rid=request_id: self._fill_mods(
+                    hits, error, mc, category, offset, total, rid))
+            except Exception:
+                pass
 
         threading.Thread(target=work, daemon=True).start()
 
-    def _fill_mods(self, hits, error, mc, category, offset, total):
+    def _fill_mods(self, hits, error, mc, category, offset, total, request_id=None):
+        if request_id is not None and request_id != self.mod_request_id:
+            return
         self.mod_page_busy = False
         self.mod_loaded = not bool(error)
         self.mod_tree.delete(*self.mod_tree.get_children())
         self.mod_info = {}
         if error:
-            self.mod_desc.config(text=f"Не удалось получить список: {error}")
+            message = f"Не удалось загрузить каталог: {error}"
+            self.mod_tree.insert("", "end", iid="__error__", values=(message, "", ""))
+            self.mod_desc.config(text=message)
             self.mod_prev_btn.config(state="normal" if offset > 0 else "disabled")
-            self.mod_next_btn.config(state="normal")
+            self.mod_next_btn.config(state="disabled")
             return
         self.mod_total = total
         for hit in hits:
@@ -4156,8 +4168,9 @@ class AuraLauncher:
         page_number = offset // self.mod_limit + 1
         self.mod_page_label.config(text=f"Страница {page_number} · {total:,} проектов".replace(",", " "))
         if not hits:
-            self.mod_desc.config(text=f"В этой категории пока нет результатов для Minecraft {mc}. "
-                                      "Попробуй другой запрос или проверь подключение к интернету.")
+            message = f"В этой категории пока нет результатов для Minecraft {mc}. Попробуй изменить запрос."
+            self.mod_tree.insert("", "end", iid="__empty__", values=("Ничего не найдено", "", ""))
+            self.mod_desc.config(text=message)
             self.mod_prev_btn.config(state="normal" if offset > 0 else "disabled")
             self.mod_next_btn.config(state="disabled")
             return
