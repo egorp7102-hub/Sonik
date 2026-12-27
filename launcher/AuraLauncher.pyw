@@ -4759,8 +4759,14 @@ class AuraLauncher:
 
         footer = tk.Frame(card, bg=CARD_BG)
         footer.pack(fill="x", padx=18, pady=(10, 16))
-        self.mod_page_label = tk.Label(footer, text="Прокрути вниз для продолжения", font=("Segoe UI", 9), fg="#8F86B8", bg=CARD_BG)
+        self.mod_page_label = tk.Label(footer, text="Страница 1", font=("Segoe UI", 9), fg="#8F86B8", bg=CARD_BG)
         self.mod_page_label.pack(side="left")
+        self.mod_prev_btn = self._small_button(footer, "← Назад", lambda: self._change_mod_page(-1))
+        self.mod_prev_btn.pack(side="left", padx=(10, 4))
+        self.mod_next_btn = self._small_button(footer, "Дальше →", lambda: self._change_mod_page(1))
+        self.mod_next_btn.pack(side="left", padx=(0, 8))
+        self.mod_prev_btn.config(state="disabled")
+        self.mod_next_btn.config(state="disabled")
         self._small_button(footer, "Установить выбранный", self._install_selected_mod, bg="#6B32E8").pack(side="left")
         self._small_button(footer, "Папка", self.open_mods_folder).pack(side="left", padx=(8, 0))
         return page
@@ -4828,6 +4834,9 @@ class AuraLauncher:
         mod_limit = self.mod_limit
         self.mod_page_busy = True
         self.mod_loaded = False
+        if hasattr(self, "mod_prev_btn"):
+            self.mod_prev_btn.config(state="disabled")
+            self.mod_next_btn.config(state="disabled")
         self.mod_append_request = bool(append and not reset)
         self.mod_desc.config(text=f"Загружаю { {'mod':'моды','resourcepack':'ресурспаки','shader':'шейдеры'}.get(category, 'проекты') } с Modrinth...")
         if not self.mod_append_request:
@@ -4891,6 +4900,9 @@ class AuraLauncher:
             message = f"Не удалось загрузить каталог: {error}"
             self.mod_tree.insert("", "end", iid="__error__",values=("Ошибка загрузки",str(error),""))
             self.mod_page_label.config(text="Ошибка загрузки продолжения" if append else "Каталог недоступен")
+            if hasattr(self, "mod_prev_btn"):
+                self.mod_prev_btn.config(state="normal" if self.mod_offset > 0 else "disabled")
+                self.mod_next_btn.config(state="normal" if self.mod_has_next else "disabled")
             self.mod_desc.config(text=message+" Проверь подключение к интернету и прокрути вниз, чтобы повторить.")
             return
         self.mod_total = max(0, int(total or 0))
@@ -4915,10 +4927,17 @@ class AuraLauncher:
             if icon_url:
                 self._queue_mod_icon(slug, icon_url)
         loaded_count = len([item for item in self.mod_tree.get_children() if not item.startswith("__")])
-        self.mod_page_label.config(text=f"Показано {loaded_count:,} из {total:,} · прокрути дальше".replace(",", " "))
+        page_number = offset // self.mod_limit + 1
+        self.mod_page_label.config(
+            text=f"Стр. {page_number} · показано {loaded_count:,} из {total:,}".replace(",", " "))
+        if hasattr(self, "mod_prev_btn"):
+            self.mod_prev_btn.config(state="normal" if offset > 0 else "disabled")
+            self.mod_next_btn.config(state="normal" if self.mod_has_next else "disabled")
         if not hits:
             message = f"В этой категории пока нет результатов для Minecraft {mc}. Попробуй изменить запрос."
             self.mod_tree.insert("", "end", iid="__empty__", values=("Ничего не найдено", "", ""))
+            if hasattr(self, "mod_next_btn"):
+                self.mod_next_btn.config(state="disabled")
             self.mod_desc.config(text=message)
             return
         names = {"mod": "модов", "resourcepack": "ресурс-паков", "shader": "шейдеров",
