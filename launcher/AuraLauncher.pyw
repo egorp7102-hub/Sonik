@@ -3283,6 +3283,17 @@ class AuraLauncher:
         self.skin_canvas.pack()
         controls = tk.Frame(body, bg=CARD_BG)
         controls.pack(side="left", fill="x", expand=True, pady=12)
+        preset_row = tk.Frame(card, bg=CARD_BG)
+        preset_row.pack(fill="x", padx=18, pady=(0, 14))
+        tk.Label(preset_row, text="Готовые скины для просмотра:", font=("Segoe UI", 9, "bold"),
+                 fg="#C7B7EA", bg=CARD_BG).pack(anchor="w", pady=(0, 6))
+        preset_buttons = tk.Frame(preset_row, bg=CARD_BG)
+        preset_buttons.pack(anchor="w")
+        for preset_name in ("Steve", "Alex", "Notch", "jeb_"):
+            self._small_button(
+                preset_buttons, preset_name,
+                lambda name=preset_name: self._show_skin(name, self.skin_canvas, self.skin_caption),
+                bg="#302052").pack(side="left", padx=(0, 7))
         self._small_button(
             controls, "Показать скин аккаунта",
             lambda: self._show_skin(self.nick_entry.get().strip() or "Player",
