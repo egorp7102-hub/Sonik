@@ -3686,15 +3686,19 @@ class AuraLauncher:
                 icon.config(bg=bg, fg="#E4D3FF" if active else "#B995FF")
                 label.config(bg=bg, fg=TEXT_COLOR if active else SUBTEXT_COLOR)
             return
-        self.show_page(key)
         if key in ("mods", "resourcepacks", "shaders"):
             category = {"mods": "mod", "resourcepacks": "resourcepack", "shaders": "shader"}[key]
-            if self.mod_category != category:
-                self.mod_category = category
-                self.mod_offset = 0
-                self.mod_loaded = False
-            if not self.mod_loaded:
-                self._search_mods()
+            self.mod_category = category
+            self.mod_offset = 0
+            self.mod_loaded = False
+            titles = {"mod": "МОДЫ", "resourcepack": "РЕСУРСПАКИ", "shader": "ШЕЙДЕРЫ"}
+            self.mod_title_label.config(text=titles[category])
+            self.mod_tree.delete(*self.mod_tree.get_children())
+            self.mod_info = {}
+            self.show_page(key)
+            self._search_mods(reset=True)
+            return
+        self.show_page(key)
 
     def show_page(self, key):
         page_key = {"resourcepacks": "mods", "shaders": "mods"}.get(key, key)
@@ -4013,17 +4017,8 @@ class AuraLauncher:
         page = tk.Frame(self.root, bg=PAGE_BG, highlightthickness=1, highlightbackground="#2A2147")
         card = self._card(page)
         card.pack(fill="both", expand=True, padx=22, pady=22)
-        self._caption(card, "КАТАЛОГ MODRINTH").pack(anchor="w", padx=18, pady=(16, 6))
-
-        categories = tk.Frame(card, bg=CARD_BG)
-        categories.pack(fill="x", padx=18, pady=(0, 10))
-        self.mod_category_buttons = {}
-        for key, title in (("mod", "Mods"), ("resourcepack", "Resource Packs"),
-                           ("shader", "Shaders"), ("datapack", "Data Packs"),
-                           ("plugin", "Plugins"), ("modpack", "Modpacks")):
-            btn = self._small_button(categories, title, lambda value=key: self._set_mod_category(value))
-            btn.pack(side="left", padx=(0, 5), pady=2)
-            self.mod_category_buttons[key] = btn
+        self.mod_title_label = self._caption(card, "МОДЫ")
+        self.mod_title_label.pack(anchor="w", padx=18, pady=(16, 6))
 
         bar = tk.Frame(card, bg=CARD_BG)
         bar.pack(fill="x", padx=18)
@@ -4095,37 +4090,48 @@ class AuraLauncher:
         category = self.mod_category
         offset = self.mod_offset
         self.mod_page_busy = True
-        self.mod_desc.config(text="Ищу проекты на Modrinth...")
+        self.mod_loaded = False
+        self.mod_desc.config(text="Загружаю список с Modrinth...")
+        self.mod_tree.delete(*self.mod_tree.get_children())
+        self.mod_info = {}
         self.mod_prev_btn.config(state="disabled")
         self.mod_next_btn.config(state="disabled")
 
         def work():
-            facets = [[f"versions:{mc}"], [f"project_type:{category}"]]
+            base_facets = [[f"project_type:{category}"]]
             if category == "mod":
-                facets.append(["categories:fabric"])
-            params = {
-                "query": query,
-                "facets": json.dumps(facets),
-                "limit": str(self.mod_limit),
-                "offset": str(offset),
-                "index": self.mod_sort_values.get(self.mod_sort_var.get(), "downloads"),
-            }
-            url = "https://api.modrinth.com/v2/search?" + urllib.parse.urlencode(params)
-            try:
-                with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": USER_AGENT}),
-                                            timeout=25) as resp:
-                    payload = json.loads(resp.read().decode("utf-8"))
-                hits = payload.get("hits", [])
-                total = int(payload.get("total", 0))
-                error = None
-            except Exception as exc:
-                hits, total, error = [], 0, exc
+                base_facets.append(["categories:fabric"])
+            facet_options = [[[f"versions:{mc}"], *base_facets], base_facets]
+            hits, total, error = [], 0, None
+            last_error = None
+            for facets in facet_options:
+                params = {
+                    "query": query,
+                    "facets": json.dumps(facets),
+                    "limit": str(self.mod_limit),
+                    "offset": str(offset),
+                    "index": self.mod_sort_values.get(self.mod_sort_var.get(), "downloads"),
+                }
+                url = "https://api.modrinth.com/v2/search?" + urllib.parse.urlencode(params)
+                try:
+                    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+                    with urllib.request.urlopen(request, timeout=25) as resp:
+                        payload = json.loads(resp.read().decode("utf-8"))
+                    hits = payload.get("hits", [])
+                    total = int(payload.get("total", 0))
+                    if hits or facets is facet_options[-1]:
+                        break
+                except Exception as exc:
+                    last_error = exc
+            if last_error and not hits:
+                error = last_error
             self.root.after(0, lambda: self._fill_mods(hits, error, mc, category, offset, total))
 
         threading.Thread(target=work, daemon=True).start()
 
     def _fill_mods(self, hits, error, mc, category, offset, total):
         self.mod_page_busy = False
+        self.mod_loaded = not bool(error)
         self.mod_tree.delete(*self.mod_tree.get_children())
         self.mod_info = {}
         if error:
@@ -4149,6 +4155,12 @@ class AuraLauncher:
                 self._queue_mod_icon(slug, icon_url)
         page_number = offset // self.mod_limit + 1
         self.mod_page_label.config(text=f"Страница {page_number} · {total:,} проектов".replace(",", " "))
+        if not hits:
+            self.mod_desc.config(text=f"В этой категории пока нет результатов для Minecraft {mc}. "
+                                      "Попробуй другой запрос или проверь подключение к интернету.")
+            self.mod_prev_btn.config(state="normal" if offset > 0 else "disabled")
+            self.mod_next_btn.config(state="disabled")
+            return
         self.mod_prev_btn.config(state="normal" if offset > 0 else "disabled")
         self.mod_next_btn.config(state="normal" if offset + self.mod_limit < total else "disabled")
         names = {"mod": "модов", "resourcepack": "ресурс-паков", "shader": "шейдеров",
