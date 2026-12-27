@@ -3,6 +3,7 @@ package dev.aura;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.text.Text;
+import net.minecraft.sound.SoundEvents;
 
 /** Локальные уведомления Aura с настраиваемой длительностью. */
 public final class Notifications {
@@ -16,6 +17,9 @@ public final class Notifications {
     public static void show(MinecraftClient client, String text) {
         if (client == null || AuraClient.config == null || !AuraClient.config.notifications) return;
         message = text == null ? "" : text;
+        if (AuraClient.config.uiSounds && client.player != null) {
+            client.player.playSound(SoundEvents.UI_BUTTON_CLICK, 0.45f, 1.15f);
+        }
         totalTicks = switch (Math.max(0, Math.min(2, AuraClient.config.notificationDuration))) {
             case 0 -> 40;
             case 2 -> 100;
