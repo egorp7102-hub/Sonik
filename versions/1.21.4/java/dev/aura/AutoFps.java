@@ -49,6 +49,7 @@ public final class AutoFps {
     }
 
     private static void note(MinecraftClient client, String text) {
+        if (!AuraClient.config.notifications) return;
         try {
             client.inGameHud.setOverlayMessage(Text.literal(text), false);
         } catch (Throwable ignored) {
