@@ -21,7 +21,7 @@ import java.util.function.Supplier;
 /** Меню по правому Shift: вкладки сверху, карточки модулей с переключателями, поиск. */
 public class AuraScreen extends Screen {
     private static final String[] TABS = {"Combat", "Cosmetics", "World", "Visuals", "HUD", "Sounds", "Movement", "Player", "Accounts", "Settings"};
-    private static final String[] CROSSHAIRS = {"обычный", "точка", "крест", "квадрат", "свой"};
+    private static final String[] CROSSHAIRS = {"обычный", "точка", "крест", "квадрат", "свой", "круг"};
     static final String[] PARTICLES = {"нет", "нимб", "аура", "след"};
     private static final String[] HITS = {"нет", "сердца", "искры", "криты"};
     private static final String[] COLORS = {"белый", "фиолетовый", "красный", "золотой"};
@@ -347,7 +347,7 @@ public class AuraScreen extends Screen {
             default -> {
                 open(out, "Руки и меч", "Положение и размер предмета в руках", () -> client.setScreen(new HandScreen()));
                 list(out, "Прицел", "Стиль прицела", CROSSHAIRS, () -> c.crosshair, v -> c.crosshair = v);
-                open(out, "Нарисовать прицел", "Свой прицел по клеточкам", () -> client.setScreen(new CrosshairScreen()));
+                open(out, "Редактор прицела Aura", "Форма, размер, цвет, прозрачность, обводка и сохранение четырёх пресетов", () -> client.setScreen(new CrosshairScreen()));
                 open(out, "Ресурспаки Aura", "6 паков Aura: включи стрелкой", () -> client.setScreen(new PackScreen(client.getResourcePackManager(), manager -> {
                     client.options.refreshResourcePacks(manager);
                     client.setScreen(this);
