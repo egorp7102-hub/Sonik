@@ -2610,6 +2610,9 @@ class AuraLauncher:
     def _set_preset(self, _event=None):
         names = {"Авто": "auto", "Слабый ПК": "weak", "Средний ПК": "mid", "Мощный ПК": "strong"}
         self.perf_preset = names.get(self.preset_var.get(), "auto")
+        self.performance_mode = "custom"
+        if hasattr(self, "performance_mode_var"):
+            self.performance_mode_var.set("Пользовательский")
         if hasattr(self, "gfx_auto_label"):
             self._gfx_changed(save=False)
         self._save_settings()
@@ -2782,7 +2785,10 @@ class AuraLauncher:
         backup_path = SETTINGS_FILE + ".bak"
         try:
             if os.path.isfile(SETTINGS_FILE):
-                shutil.copy2(SETTINGS_FILE, backup_path)
+                try:
+                    shutil.copy2(SETTINGS_FILE, backup_path)
+                except OSError as backup_error:
+                    print("Не удалось обновить резервную копию настроек:", backup_error)
             with open(tmp_path, "w", encoding="utf-8") as f:
                 json.dump(data, f, ensure_ascii=False, indent=2)
             os.replace(tmp_path, SETTINGS_FILE)
