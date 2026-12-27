@@ -260,6 +260,9 @@ public class AuraScreen extends Screen {
                 list(out, "Погода", "Своя погода только у тебя", WEATHER, () -> c.weather, v -> c.weather = v);
                 toggle(out, "Кольцо при прыжке", "Анимированное кольцо частиц при отрыве от земли", () -> c.jumpRing, () -> c.jumpRing = !c.jumpRing);
                 list(out, "Цвет кольца прыжка", "Фиолетовый, белый или золотой", new String[]{"фиолетовый", "белый", "золотой"}, () -> Math.floorMod(c.jumpRingColor, 3), v -> c.jumpRingColor = v);
+                toggle(out, "Мини-карта Aura", "Радар в правом верхнем углу: игроки, мобы и метки", () -> c.minimap, () -> c.minimap = !c.minimap);
+                toggle(out, "Сущности на карте", "Показывать игроков и мобов на мини-карте", () -> c.minimapEntities, () -> c.minimapEntities = !c.minimapEntities);
+                list(out, "Размер мини-карты", "Компактная, обычная или большая", new String[]{"компактная", "обычная", "большая"}, () -> c.minimapSize, v -> c.minimapSize = v);
                 toggle(out, "Метки", "Метки в мире с именем и расстоянием", () -> c.marks, () -> c.marks = !c.marks);
                 open(out, "Поставить метку (M)", "Метка на блоке под прицелом или под ногами", () -> Marks.add(client));
                 open(out, "Убрать метки", "Удалить все метки", Marks::clear);
