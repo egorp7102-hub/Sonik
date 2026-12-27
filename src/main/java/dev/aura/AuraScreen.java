@@ -348,6 +348,7 @@ public class AuraScreen extends Screen {
                 open(out, "Руки и меч", "Положение и размер предмета в руках", () -> client.setScreen(new HandScreen()));
                 list(out, "Прицел", "Стиль прицела", CROSSHAIRS, () -> c.crosshair, v -> c.crosshair = v);
                 open(out, "Редактор прицела Aura", "Форма, размер, цвет, прозрачность, обводка и сохранение четырёх пресетов", () -> client.setScreen(new CrosshairScreen()));
+                open(out, "Aura Inventory", "Обзор 36 слотов, подсчёт предметов и быстрый выбор хотбара", () -> client.setScreen(new AuraInventoryScreen(this)));
                 open(out, "Ресурспаки Aura", "6 паков Aura: включи стрелкой", () -> client.setScreen(new PackScreen(client.getResourcePackManager(), manager -> {
                     client.options.refreshResourcePacks(manager);
                     client.setScreen(this);
