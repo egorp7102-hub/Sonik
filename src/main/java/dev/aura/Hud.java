@@ -115,9 +115,10 @@ public final class Hud {
         if (!config.minimap || client.world == null || client.player == null || client.currentScreen != null) return;
         int size = switch (Math.floorMod(config.minimapSize, 3)) { case 0 -> 112; case 2 -> 164; default -> 136; };
         int x = context.getScaledWindowWidth() - size - 12, y = 12;
-        int cx = x + size / 2, cy = y + size / 2;
+        int cx = x + size / 2;
         double range = switch (Math.floorMod(config.minimapSize, 3)) { case 0 -> 24.0; case 2 -> 64.0; default -> 40.0; };
         int mapSize = size - 26, mapX = cx - mapSize / 2, mapY = y + 18;
+        int cy = mapY + mapSize / 2;
         Hud.pill(context, x - 3, y - 3, size + 6, size + 6, 0xE0180D2B);
         Hud.pill(context, x - 1, y - 1, size + 2, size + 2, 0xFF7650D8);
         context.fill(x, y, x + size, y + size, 0xF0181428);
