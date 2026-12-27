@@ -4027,6 +4027,7 @@ class AuraLauncher:
             "mods": self._build_mods(),
             "gfx": self._build_gfx(),
             "journal": self._build_journal(),
+            "tools": self._build_tools(),
             "settings": self._build_settings(),
             "about": self._build_about(),
         }
@@ -4058,6 +4059,7 @@ class AuraLauncher:
             ("resourcepacks", "▧", "Ресурспаки"),
             ("shaders", "☼", "Шейдеры"),
             ("journal", "◷", "Журнал"),
+            ("tools", "✦", "Инструменты"),
             ("settings", "⚙", "Настройки"),
             ("about", "ⓘ", "О программе"),
         )
@@ -4334,6 +4336,234 @@ class AuraLauncher:
                  font=("Segoe UI", 8, "bold"), fg="#625A7D",
                  bg=PAGE_BG).pack(pady=(5, 2))
         return page
+
+    # ---------------- дополнительные инструменты Aura ----------------
+    def _build_tools(self):
+        page = tk.Frame(self.root, bg=PAGE_BG, highlightthickness=0)
+        card = self._card(page)
+        card.pack(fill="both", expand=True, padx=22, pady=22)
+        self._caption(card, "ИНСТРУМЕНТЫ AURA").pack(anchor="w", padx=18, pady=(16, 6))
+        tk.Label(card, text="Резервные копии, сборки, скриншоты и синхронизация.",
+                 font=("Segoe UI", 9), fg="#A99BC8", bg=CARD_BG).pack(anchor="w", padx=18, pady=(0, 12))
+
+        rows = [
+            ("Галерея скриншотов", "Открыть папку screenshots и просмотреть изображения Minecraft.",
+             self.open_screenshots_folder),
+            ("Создать резервную копию", "Сохранить моды, ресурспаки, шейдеры, конфиги и настройки игры в ZIP.",
+             self.create_game_backup),
+            ("Восстановить резервную копию", "Вернуть файлы из ранее созданного архива Aura.",
+             self.restore_game_backup),
+            ("Экспортировать сборку", "Упаковать моды, ресурспаки, шейдеры и конфиги в переносимый ZIP.",
+             self.export_modpack),
+            ("Импортировать сборку", "Установить содержимое совместимой сборки из ZIP.",
+             self.import_modpack),
+            ("Папка Aura Cloud", "Выбрать папку облачного диска, например синхронизируемую папку OneDrive или Google Drive.",
+             self.choose_cloud_folder),
+            ("Синхронизировать резервную копию", "Скопировать последний ZIP-бэкап в выбранную облачную папку.",
+             self.sync_backup_to_cloud),
+        ]
+        for title, description, command in rows:
+            row = tk.Frame(card, bg=CARD_BG)
+            row.pack(fill="x", padx=18, pady=5)
+            body = tk.Frame(row, bg=CARD_BG)
+            body.pack(side="left", fill="x", expand=True)
+            tk.Label(body, text=title, font=("Segoe UI", 9, "bold"),
+                     fg="#F0E5FF", bg=CARD_BG).pack(anchor="w")
+            tk.Label(body, text=description, font=("Segoe UI", 8),
+                     fg="#8F86B8", bg=CARD_BG, wraplength=430,
+                     justify="left").pack(anchor="w", pady=(2, 0))
+            self._small_button(row, "Открыть", command, bg="#493477").pack(side="right", padx=(8, 0))
+        self._caption(card, "ТЕМА ЛАУНЧЕРА").pack(anchor="w", padx=18, pady=(16, 5))
+        theme_row = tk.Frame(card, bg=CARD_BG)
+        theme_row.pack(fill="x", padx=18, pady=(0, 16))
+        self.launcher_theme_var = tk.StringVar(value=self._load_extra_settings().get("theme", "Фиолетовая"))
+        theme_box = AuraCombo(theme_row, textvariable=self.launcher_theme_var,
+                              values=("Фиолетовая", "Синяя", "Бирюзовая", "Розовая"),
+                              state="readonly", width=18)
+        theme_box.pack(side="left")
+        theme_box.bind("<<ComboboxSelected>>", self._save_launcher_theme)
+        tk.Label(theme_row, text="Цвет акцента сохраняется в настройках Aura.",
+                 font=("Segoe UI", 8), fg="#8F86B8", bg=CARD_BG).pack(side="left", padx=10)
+        return page
+
+    @staticmethod
+    def _load_extra_settings():
+        path = os.path.join(DATA_DIR, "aura_extras.json")
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            return data if isinstance(data, dict) else {}
+        except (OSError, ValueError):
+            return {}
+
+    def _save_extra_settings(self, values):
+        path = os.path.join(DATA_DIR, "aura_extras.json")
+        data = {**self._load_extra_settings(), **values}
+        temp = path + ".tmp"
+        try:
+            with open(temp, "w", encoding="utf-8") as f:
+                json.dump(data, f, ensure_ascii=False, indent=2)
+            os.replace(temp, path)
+        except OSError as exc:
+            self._set_status(f"Не удалось сохранить дополнительные настройки: {exc}", "#F87171")
+
+    def _save_launcher_theme(self, _event=None):
+        theme = self.launcher_theme_var.get()
+        colors = {"Фиолетовая": "#783CFF", "Синяя": "#3978F6",
+                  "Бирюзовая": "#16A6A1", "Розовая": "#D14D9B"}
+        self._save_extra_settings({"theme": theme, "theme_accent": colors.get(theme, "#783CFF")})
+        self._set_status(f"Тема «{theme}» сохранена. Полное применение темы будет расширено в следующем этапе.", "#4ADE80")
+
+    def open_screenshots_folder(self):
+        folder = os.path.join(self.game_dir, "screenshots")
+        os.makedirs(folder, exist_ok=True)
+        try:
+            open_folder(folder)
+            self._set_status(f"Папка скриншотов: {folder}", "#4ADE80")
+        except Exception as exc:
+            messagebox.showerror("Галерея Aura", f"Не удалось открыть папку: {exc}", parent=self.root)
+
+    def _archive_game_paths(self):
+        allowed = ("mods", "resourcepacks", "shaderpacks", "config", "saves")
+        paths = [name for name in allowed if os.path.isdir(os.path.join(self.game_dir, name))]
+        for name in ("options.txt", "servers.dat"):
+            if os.path.isfile(os.path.join(self.game_dir, name)):
+                paths.append(name)
+        return paths
+
+    def create_game_backup(self):
+        target = filedialog.asksaveasfilename(
+            parent=self.root, defaultextension=".zip",
+            initialfile=f"aura-backup-{time.strftime('%Y%m%d-%H%M%S')}.zip",
+            filetypes=[("ZIP архив", "*.zip")])
+        if not target:
+            return
+        try:
+            os.makedirs(self.game_dir, exist_ok=True)
+            with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as archive:
+                for name in self._archive_game_paths():
+                    source = os.path.join(self.game_dir, name)
+                    if os.path.isfile(source):
+                        archive.write(source, name)
+                    else:
+                        for root, dirs, files in os.walk(source):
+                            dirs[:] = [d for d in dirs if d not in (".git", "__pycache__")]
+                            for filename in files:
+                                full = os.path.join(root, filename)
+                                relative = os.path.relpath(full, self.game_dir)
+                                archive.write(full, relative)
+            self._save_extra_settings({"last_backup": target})
+            self._set_status("Резервная копия игры создана", "#4ADE80")
+            messagebox.showinfo("Aura Backup", "Резервная копия создана. Аккаунты и токены авторизации в архив не включаются.", parent=self.root)
+        except (OSError, zipfile.BadZipFile) as exc:
+            messagebox.showerror("Aura Backup", f"Не удалось создать архив: {exc}", parent=self.root)
+
+    @staticmethod
+    def _safe_archive_name(name):
+        normalized = os.path.normpath(name.replace("\\", "/"))
+        if normalized.startswith("/") or normalized == ".." or normalized.startswith(".." + os.sep):
+            return False
+        first = normalized.split(os.sep, 1)[0].lower()
+        return first in {"mods", "resourcepacks", "shaderpacks", "config", "saves", "options.txt", "servers.dat"}
+
+    def _extract_safe_game_archive(self, archive, replace_existing=False):
+        for info in archive.infolist():
+            if not self._safe_archive_name(info.filename):
+                continue
+            mode = (info.external_attr >> 16) & 0o170000
+            if mode == 0o120000:
+                continue
+            destination = os.path.realpath(os.path.join(self.game_dir, info.filename))
+            base = os.path.realpath(self.game_dir)
+            if os.path.commonpath((base, destination)) != base:
+                continue
+            if info.is_dir():
+                os.makedirs(destination, exist_ok=True)
+                continue
+            os.makedirs(os.path.dirname(destination), exist_ok=True)
+            with archive.open(info) as source, open(destination, "wb") as target:
+                shutil.copyfileobj(source, target)
+
+    def restore_game_backup(self):
+        source = filedialog.askopenfilename(parent=self.root, filetypes=[("ZIP архив", "*.zip")])
+        if not source:
+            return
+        if not messagebox.askyesno("Aura Backup", "Восстановить файлы из архива? Существующие файлы с теми же именами будут заменены.", parent=self.root):
+            return
+        try:
+            with zipfile.ZipFile(source, "r") as archive:
+                self._extract_safe_game_archive(archive)
+            self._set_status("Файлы из резервной копии восстановлены", "#4ADE80")
+            messagebox.showinfo("Aura Backup", "Готово. Для применения некоторых изменений перезапусти Minecraft.", parent=self.root)
+        except (OSError, zipfile.BadZipFile, ValueError) as exc:
+            messagebox.showerror("Aura Backup", f"Архив не удалось восстановить: {exc}", parent=self.root)
+
+    def export_modpack(self):
+        target = filedialog.asksaveasfilename(parent=self.root, defaultextension=".zip",
+            initialfile="aura-modpack.zip", filetypes=[("Сборка Minecraft", "*.zip")])
+        if not target:
+            return
+        manifest = {"name": os.path.splitext(os.path.basename(target))[0],
+                    "minecraft": self.mc_ver, "loader": "Fabric", "format": 1}
+        try:
+            with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as archive:
+                archive.writestr("aura-modpack.json", json.dumps(manifest, ensure_ascii=False, indent=2))
+                for name in ("mods", "resourcepacks", "shaderpacks", "config"):
+                    folder = os.path.join(self.game_dir, name)
+                    if not os.path.isdir(folder):
+                        continue
+                    for root, dirs, files in os.walk(folder):
+                        dirs[:] = [d for d in dirs if d not in (".git", "__pycache__")]
+                        for filename in files:
+                            full = os.path.join(root, filename)
+                            archive.write(full, os.path.relpath(full, self.game_dir))
+            self._set_status("Сборка Aura экспортирована", "#4ADE80")
+            messagebox.showinfo("Aura Modpacks", "Сборка экспортирована. Перед передачей другим игрокам проверь лицензии включённых модов и ресурспаков.", parent=self.root)
+        except (OSError, zipfile.BadZipFile) as exc:
+            messagebox.showerror("Aura Modpacks", f"Не удалось экспортировать сборку: {exc}", parent=self.root)
+
+    def import_modpack(self):
+        source = filedialog.askopenfilename(parent=self.root, filetypes=[("Сборка Minecraft", "*.zip")])
+        if not source:
+            return
+        if not messagebox.askyesno("Aura Modpacks", "Установить моды, ресурспаки, шейдеры и конфиги из этой сборки? Совпадающие файлы могут быть заменены.", parent=self.root):
+            return
+        try:
+            with zipfile.ZipFile(source, "r") as archive:
+                if "aura-modpack.json" not in archive.namelist():
+                    raise ValueError("Это не сборка Aura: не найден aura-modpack.json")
+                self._extract_safe_game_archive(archive)
+            self._set_status("Сборка Aura импортирована", "#4ADE80")
+            messagebox.showinfo("Aura Modpacks", "Сборка установлена. Проверь совместимость с выбранной версией Minecraft.", parent=self.root)
+        except (OSError, zipfile.BadZipFile, ValueError) as exc:
+            messagebox.showerror("Aura Modpacks", f"Не удалось импортировать сборку: {exc}", parent=self.root)
+
+    def choose_cloud_folder(self):
+        folder = filedialog.askdirectory(parent=self.root, title="Выбери папку синхронизируемого облачного диска")
+        if not folder:
+            return
+        self._save_extra_settings({"cloud_folder": folder})
+        self._set_status("Папка Aura Cloud сохранена", "#4ADE80")
+        messagebox.showinfo("Aura Cloud", "Выбрана локальная папка облачного сервиса. Aura сможет копировать туда архивы, а синхронизацию с интернетом выполняет сам облачный сервис.", parent=self.root)
+
+    def sync_backup_to_cloud(self):
+        settings = self._load_extra_settings()
+        folder = settings.get("cloud_folder")
+        if not folder or not os.path.isdir(folder):
+            messagebox.showinfo("Aura Cloud", "Сначала выбери существующую папку синхронизируемого облачного диска.", parent=self.root)
+            return
+        source = settings.get("last_backup")
+        if not source or not os.path.isfile(source):
+            source = filedialog.askopenfilename(parent=self.root, filetypes=[("ZIP архив", "*.zip")])
+        if not source:
+            return
+        try:
+            destination = os.path.join(folder, os.path.basename(source))
+            shutil.copy2(source, destination)
+            self._set_status("Резервная копия скопирована в Aura Cloud", "#4ADE80")
+            messagebox.showinfo("Aura Cloud", f"Архив скопирован:\n{destination}", parent=self.root)
+        except OSError as exc:
+            messagebox.showerror("Aura Cloud", f"Не удалось скопировать архив: {exc}", parent=self.root)
 
     def _build_about(self):
         page = tk.Frame(self.root, bg=PAGE_BG, highlightthickness=0)
