@@ -3746,6 +3746,8 @@ class AuraLauncher:
             self.account_type_var.set(acc_type)
             self.nick_entry.delete(0, tk.END)
             self.nick_entry.insert(0, nickname)
+            if hasattr(self, "profile_account_note") and self.profile_account_note.winfo_exists():
+                self.profile_account_note.config(text=f"Выбран аккаунт: {nickname}  ·  {acc_type}")
             if (self.accounts.get("selectedNickname") != nickname
                     or self.accounts.get("selectedType") != acc_type):
                 self.accounts["selectedNickname"] = nickname
