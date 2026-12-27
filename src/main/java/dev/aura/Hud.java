@@ -30,6 +30,16 @@ public final class Hud {
     private static final int PRESSED = 0xD0783CFF;
 
     /** Элементы, которые можно двигать, и их место по умолчанию. */
+    /** Плашка с мягко закруглёнными углами. */
+    public static void pill(DrawContext c, int x, int y, int w, int h, int color) {
+        if (w <= 0 || h <= 0) return;
+        int radius = Math.min(4, Math.min(w / 2, h / 2));
+        for (int row = 0; row < h; row++) {
+            int inset = row < radius ? radius - row : (row >= h - radius ? row - (h - radius) + 1 : 0);
+            c.fill(x + inset, y + row, x + w - inset, y + row + 1, color);
+        }
+    }
+
     public static final String[] ELEMENTS = {"info", "keys", "armor", "items", "effects"};
     private static final float[][] DEFAULTS = {{0.01f, 0.02f}, {0.01f, 0.32f}, {0.01f, 0.62f}, {0.90f, 0.62f}, {0.74f, 0.30f}};
     /** Где элементы нарисованы сейчас: x, y, ширина, высота. Нужно редактору. */
@@ -120,7 +130,7 @@ public final class Hud {
         int width = 0;
         for (String text : lines) {
             int w = client.textRenderer.getWidth(text) + 6;
-            context.fill(0, y - 2, w, y + 10, PANEL);
+            pill(context, 0, y - 2, w, 12, PANEL);
             context.drawTextWithShadow(client.textRenderer, text, 3, y, WHITE);
             width = Math.max(width, w);
             y += 14;
@@ -203,8 +213,8 @@ public final class Hud {
         int y = height - 52;
         float saturation = client.player.getHungerManager().getSaturationLevel();
         if (config.saturation) {
-            context.fill(x, y, x + 81, y + 3, PANEL);
-            context.fill(x, y, x + (int) (81 * Math.min(saturation, 20f) / 20f), y + 3, 0xFFFFC928);
+            pill(context, x, y, 81, 3, PANEL);
+            pill(context, x, y, (int) (81 * Math.min(saturation, 20f) / 20f), 3, 0xFFFFC928);
             context.drawTextWithShadow(client.textRenderer, String.format("%.1f", saturation), x + 85, y - 3, 0xFFFFD95A);
         }
         FoodComponent food = client.player.getMainHandStack().get(DataComponentTypes.FOOD);
@@ -216,7 +226,7 @@ public final class Hud {
 
     private static void key(DrawContext context, MinecraftClient client, KeyBinding binding,
                             String label, int x, int y, int width) {
-        context.fill(x, y, x + width, y + 20, binding.isPressed() ? PRESSED : PANEL);
+        pill(context, x, y, width, 20, binding.isPressed() ? PRESSED : PANEL);
         context.drawCenteredTextWithShadow(client.textRenderer, label, x + width / 2, y + 6, WHITE);
     }
 
