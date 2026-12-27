@@ -35,18 +35,15 @@ public final class AuraKeybindScreen extends Screen {
         String[] rows = {
                 "Меню Aura — Right Shift",
                 "Зум — C",
-                "Свободная камера — Left Alt",
-                "Яркость — G",
-                "Сонар — V",
-                "Хитбоксы — H",
-                "Граффити — N",
-                "Метка — M"
+                "Свободная камера — Left Alt"
         };
         for (int i = 0; i < rows.length; i++) {
             context.drawCenteredTextWithShadow(textRenderer, rows[i], width / 2, y + 40 + i * 13, 0xFFEDEBFF);
         }
-        context.drawCenteredTextWithShadow(textRenderer, "Переназначение выполняется в управлении Minecraft.", width / 2,
+        context.drawCenteredTextWithShadow(textRenderer, "Другие действия пока не зарегистрированы в этой версии.", width / 2,
                 y + 40 + rows.length * 13, 0xFF9A96BE);
+        context.drawCenteredTextWithShadow(textRenderer, "Переназначение: Управление Minecraft.", width / 2,
+                y + 54 + rows.length * 13, 0xFF9A96BE);
         super.render(context, mouseX, mouseY, delta);
     }
 
