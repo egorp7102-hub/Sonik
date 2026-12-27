@@ -374,7 +374,6 @@ public class AuraScreen extends Screen {
         Island.pill(context, left - 2, top - 2, panelW + 4, panelH + 4, 0x667A5CFF);
         Island.pill(context, left, top, panelW, panelH, PANEL);
         context.fill(left + 8, top + 30, left + panelW - 8, top + 31, 0xFF3B3267);
-        context.drawTextWithShadow(textRenderer, "AURA CLIENT  /  RIGHT SHIFT", left + 10, top + panelH - 14, 0xFF8E83B8);
         Island.pill(context, left + 8, top + 7, 24, 20, ACCENT);
         context.drawCenteredTextWithShadow(textRenderer, "A", left + 20, top + 13, 0xFFFFFFFF);
 
