@@ -44,7 +44,7 @@ jobs:
           mkdir -p mod
           for i in $(seq 1 90); do
             ids=$(gh run list --commit "$GITHUB_SHA" --json databaseId,status,conclusion,workflowName --limit 20 \
-              --jq '.[] | select(.workflowName != "Aura Client for macOS and Linux") | select(.conclusion=="success") | .databaseId')
+              --jq '.[] | select(.workflowName != "Aura Client for Linux") | select(.conclusion=="success") | .databaseId')
             for id in $ids; do
               if gh run download "$id" -n AuraMod -D mod 2>/dev/null; then echo "AuraMod from run $id"; break 2; fi
             done
@@ -61,13 +61,8 @@ jobs:
           cd launcher
           args=()
           for f in aura-client-*.jar; do args+=(--add-data "$f:."); done
-          if [ "$RUNNER_OS" = "macOS" ]; then
-            pyinstaller --noconfirm --windowed --name AuraClient "${args[@]}" AuraLauncher.pyw
-            ditto -c -k --keepParent dist/AuraClient.app "../${{ matrix.name }}.zip"
-          else
-            pyinstaller --noconfirm --onefile --name AuraClient "${args[@]}" AuraLauncher.pyw
-            tar -czf "../${{ matrix.name }}.tar.gz" -C dist AuraClient
-          fi
+          pyinstaller --noconfirm --onefile --name AuraClient "${args[@]}" AuraLauncher.pyw
+          tar -czf "../${{ matrix.name }}.tar.gz" -C dist AuraClient
 
       - uses: actions/upload-artifact@v4
         with:
