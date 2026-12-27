@@ -30,10 +30,8 @@ public final class WaypointScreen extends Screen {
             String label = (selected == i ? "▶ " : "") + (mark.name == null ? "Метка" : mark.name);
             addDrawableChild(ButtonWidget.builder(Text.literal(label), b -> {
                 selected = index;
-                nameField.setText(AuraClient.config.markList.get(index).name == null
-                        ? "" : AuraClient.config.markList.get(index).name);
                 status = "Выбрана метка №" + (index + 1);
-                rebuild();
+                refreshWidgets();
             }).dimensions(center - 120, top + i * 22, 240, 20).build());
         }
 
@@ -41,11 +39,20 @@ public final class WaypointScreen extends Screen {
         nameField = new TextFieldWidget(textRenderer, center - 120, fieldY, 240, 20, Text.literal("Название метки"));
         nameField.setMaxLength(24);
         nameField.setPlaceholder(Text.literal("Например: Дом или Шахта"));
+        if (selected >= 0 && selected < AuraClient.config.markList.size()) {
+            String currentName = AuraClient.config.markList.get(selected).name;
+            nameField.setText(currentName == null ? "" : currentName);
+        }
         addDrawableChild(nameField);
         addDrawableChild(ButtonWidget.builder(Text.literal("Сохранить название"), b -> rename())
                 .dimensions(center - 120, fieldY + 24, 240, 20).build());
         addDrawableChild(ButtonWidget.builder(Text.literal("Назад"), b -> close())
                 .dimensions(center - 120, fieldY + 50, 240, 20).build());
+    }
+
+    private void refreshWidgets() {
+        clearChildren();
+        init();
     }
 
     private void rename() {
@@ -61,7 +68,7 @@ public final class WaypointScreen extends Screen {
         AuraClient.config.markList.get(selected).name = name;
         AuraClient.config.save();
         status = "Название сохранено";
-        rebuild();
+        refreshWidgets();
     }
 
     @Override
