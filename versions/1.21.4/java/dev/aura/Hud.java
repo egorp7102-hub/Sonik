@@ -19,7 +19,7 @@ import java.util.List;
 /** HUD для 1.21.4. Те же элементы и настройки, что и в версии для 1.21.11. */
 public final class Hud {
     private static final int WHITE = 0xFFFFFFFF;
-    private static final int PANEL = 0x90100E22;
+    private static int panelColor() {\n        int[] colors = {0xFF7A5CFF, 0xFF4C8CFF, 0xFFFF5C9A, 0xFF2EE08A, 0xFFFFC04C};\n        return 0x90000000 | (colors[Math.floorMod(AuraClient.config.hudColor, colors.length)] & 0x00FFFFFF);\n    }
 
     public static final String[] ELEMENTS = {"info", "keys", "armor", "items", "effects"};
     private static final float[][] DEFAULTS = {{0.01f, 0.02f}, {0.01f, 0.32f}, {0.01f, 0.62f}, {0.90f, 0.62f}, {0.74f, 0.30f}};
@@ -107,7 +107,7 @@ public final class Hud {
         int y = 2;
         for (String text : lines) {
             int w = client.textRenderer.getWidth(text) + 6;
-            context.fill(0, y - 2, w, y + 10, PANEL);
+            context.fill(0, y - 2, w, y + 10, panelColor());
             context.drawTextWithShadow(client.textRenderer, text, 3, y, WHITE);
             y += 14;
         }
