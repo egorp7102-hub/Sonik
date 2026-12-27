@@ -6140,7 +6140,7 @@ class AuraLauncher:
         interval = 250 if self.performance_mode == "maximum" else 180
         self.root.after(interval, self.animate_pulse)
 
-    def _set_status(self, text, color):
+    def _set_status(self, text, color=SUBTEXT_COLOR):
         self.status_label.config(text=text, fg=color)
 
     def launch_game(self):
