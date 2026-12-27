@@ -117,10 +117,33 @@ public final class Hud {
                     bx, Math.max(client.world.getBottomY(), topY - 1), bz);
             net.minecraft.block.BlockState surface = client.world.getBlockState(pos);
             int rgb = surface.getMapColor(client.world, pos).color;
+            // Проверяем огонь и костры над поверхностью, чтобы отметить их на мини-карте.
+            boolean campfireNearby = false;
+            boolean fireNearby = false;
+            for (int fireY = Math.max(client.world.getBottomY(), topY);
+                    fireY <= topY + 3; fireY++) {
+                net.minecraft.block.BlockState hazard = client.world.getBlockState(
+                        new net.minecraft.util.math.BlockPos(bx, fireY, bz));
+                if (hazard.isOf(net.minecraft.block.Blocks.CAMPFIRE)
+                        || hazard.isOf(net.minecraft.block.Blocks.SOUL_CAMPFIRE)) {
+                    campfireNearby = true;
+                    break;
+                }
+                if (hazard.isOf(net.minecraft.block.Blocks.FIRE)
+                        || hazard.isOf(net.minecraft.block.Blocks.SOUL_FIRE)) {
+                    fireNearby = true;
+                }
+            }
             // Оттеняем поверхность по высоте: возвышенности светлее, низины темнее.
             int heightShade = Math.max(135, Math.min(255,
                     205 + (int)Math.round((topY - client.player.getY()) * 4.0)));
-            if (surface.isOf(net.minecraft.block.Blocks.LAVA)) {
+            if (campfireNearby) {
+                // Костры выделяем золотистым цветом.
+                rgb = (255 << 16) | (170 << 8) | 45;
+            } else if (fireNearby) {
+                // Обычный и душевный огонь выделяем красным.
+                rgb = (245 << 16) | (65 << 8) | 35;
+            } else if (surface.isOf(net.minecraft.block.Blocks.LAVA)) {
                 // Лава выделяется ярким оранжево-красным цветом.
                 int lavaShade = Math.max(150, Math.min(255, heightShade + 35));
                 rgb = (255 << 16) | (Math.max(55, lavaShade / 3) << 8) | 12;
