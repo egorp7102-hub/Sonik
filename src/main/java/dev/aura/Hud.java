@@ -326,6 +326,9 @@ public final class Hud {
         context.drawTextWithShadow(client.textRenderer, coordinates,
                 cx - coordinatesWidth / 2, y + size + 3, 0xFFE5D8FF);
 
+        double yaw = Math.toRadians(client.player.getYaw());
+        double sin = Math.sin(yaw), cos = Math.cos(yaw);
+
         // Под землёй показываем глубину относительно поверхности над игроком.
         int surfaceY = client.world.getTopY(net.minecraft.world.Heightmap.Type.WORLD_SURFACE,
                 client.player.getBlockX(), client.player.getBlockZ());
