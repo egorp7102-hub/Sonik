@@ -4021,6 +4021,18 @@ class AuraLauncher:
         canvas.delete("all")
         width, height = size
         draw_mountain(canvas, width, height)
+        # Фирменная энергетическая сфера Aura и орбитальные кольца.
+        orb_x = SIDEBAR_W + int((width - SIDEBAR_W) * 0.82)
+        orb_y = int(height * 0.17)
+        for radius, color in ((74, "#30205C"), (58, "#3B2675"), (42, "#5635A0"), (26, "#7850D0")):
+            canvas.create_oval(orb_x - radius, orb_y - radius, orb_x + radius, orb_y + radius,
+                               fill=color, outline="", stipple="gray50")
+        canvas.create_oval(orb_x - 20, orb_y - 20, orb_x + 20, orb_y + 20,
+                           fill="#A78BFA", outline="#D8CCFF", width=2)
+        canvas.create_oval(orb_x - 92, orb_y - 30, orb_x + 92, orb_y + 30,
+                           outline="#8B5CF6", width=2)
+        canvas.create_oval(orb_x - 102, orb_y - 42, orb_x + 102, orb_y + 42,
+                           outline="#493477", width=1)
         cx = SIDEBAR_W + (width - SIDEBAR_W) // 2
         canvas.create_text(cx, int(height * 0.135), text="Aura Client", fill="#FFFFFF",
                            font=("Segoe UI", max(24, min(44, int(height * 0.06))), "bold"))
