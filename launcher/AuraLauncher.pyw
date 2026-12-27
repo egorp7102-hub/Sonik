@@ -2566,6 +2566,11 @@ class AuraLauncher:
             self.ram_var.set(cap)
         if self.auto_ram_chk is not None and self.auto_ram_chk.winfo_exists():
             self.auto_ram_chk.config(text=f"Автоматически ({rec} ГБ)")
+        if getattr(self, "home_hw_label", None) is not None and self.home_hw_label.winfo_exists():
+            self.home_hw_label.config(
+                text=f"{TIER_NAMES[tier]}  •  {self.hw['ram']:.0f} ГБ RAM  •  {self.hw['cores']} ядер\\n"
+                     f"{gpu}"
+            )
         if tier == "weak":
             self.is_low_pc_mode.set(True)
         self._apply_auto_ram()
@@ -3674,8 +3679,10 @@ class AuraLauncher:
         self._place_page(self.pages[key])
 
     def _place_page(self, page):
-        width = max(380, min(720, self.root.winfo_width() - SIDEBAR_W - 60))
-        page.place(relx=0.5, x=SIDEBAR_W // 2, rely=0.30, anchor="n", width=width)
+        # Страницы занимают всё рабочее пространство справа от новой боковой панели.
+        width = max(380, self.root.winfo_width() - SIDEBAR_W - 48)
+        height = max(420, self.root.winfo_height() - 44)
+        page.place(x=SIDEBAR_W + 18, y=22, width=width, height=height)
 
     def open_settings(self):
         self.show_page("settings")
