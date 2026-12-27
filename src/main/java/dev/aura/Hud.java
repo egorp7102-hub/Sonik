@@ -689,6 +689,14 @@ public final class Hud {
         return KeyViz.draw(context, client);
     }
 
+    private static int mixColor(int first, int second, float amount) {
+        float t = Math.max(0.0f, Math.min(1.0f, amount));
+        int r = Math.round(((first >> 16) & 255) * (1.0f - t) + ((second >> 16) & 255) * t);
+        int g = Math.round(((first >> 8) & 255) * (1.0f - t) + ((second >> 8) & 255) * t);
+        int b = Math.round((first & 255) * (1.0f - t) + (second & 255) * t);
+        return 0xFF000000 | (r << 16) | (g << 8) | b;
+    }
+
     private static int[] armor(DrawContext context, MinecraftClient client, Config config) {
         int y = 0;
         if (config.armor) {
@@ -706,9 +714,23 @@ public final class Hud {
                     int barWidth = 22;
                     int filled = Math.max(0, Math.min(barWidth,
                             (int) Math.round(barWidth * remaining / (double) stack.getMaxDamage())));
-                    int barColor = remaining * 4 < stack.getMaxDamage() ? 0xFFFF5555 : 0xFF8D70FF;
+                    int[] armorColors = {0xFF8D70FF, 0xFFFF5555, 0xFF4C9DFF, 0xFF35D18A, 0xFFFFC04C, 0xFFB45CFF};
+                    int firstColor = armorColors[Math.floorMod(config.armorColor, armorColors.length)];
+                    int secondColor = armorColors[Math.floorMod(config.armorColor2, armorColors.length)];
                     context.fill(20, y + 13, 20 + barWidth, y + 15, 0xFF382B4A);
-                    if (filled > 0) context.fill(20, y + 13, 20 + filled, y + 15, barColor);
+                    if (filled > 0) {
+                        for (int px = 0; px < filled; px++) {
+                            float blend = config.armorGradient && filled > 1 ? px / (float) (filled - 1) : 0.0f;
+                            int barColor = config.armorColorOn
+                                    ? mixColor(firstColor, secondColor, blend)
+                                    : (remaining * 4 < stack.getMaxDamage() ? 0xFFFF5555 : 0xFF8D70FF);
+                            if (config.armorShimmer && config.armorColorOn) {
+                                int shimmerX = (int) ((System.currentTimeMillis() / 90L) % (barWidth + 8)) - 4;
+                                if (Math.abs(px - shimmerX) <= 1) barColor = mixColor(barColor, 0xFFFFFFFF, 0.72f);
+                            }
+                            context.fill(20 + px, y + 13, 21 + px, y + 15, barColor);
+                        }
+                    }
                 } else {
                     context.drawTextWithShadow(client.textRenderer, "∞", 20, y + 4, 0xFFD8C7FF);
                 }
