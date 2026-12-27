@@ -40,10 +40,14 @@ public final class Hud {
     }
 
     /** Закруглённая плашка из прямоугольников. */
+    /** Плашка с мягко закруглёнными углами. */
     public static void pill(DrawContext c, int x, int y, int w, int h, int color) {
-        c.fill(x + 2, y, x + w - 2, y + h, color);
-        c.fill(x, y + 2, x + w, y + h - 2, color);
-        c.fill(x + 1, y + 1, x + w - 1, y + h - 1, color);
+        if (w <= 0 || h <= 0) return;
+        int radius = Math.min(4, Math.min(w / 2, h / 2));
+        for (int row = 0; row < h; row++) {
+            int inset = row < radius ? radius - row : (row >= h - radius ? row - (h - radius) + 1 : 0);
+            c.fill(x + inset, y + row, x + w - inset, y + row + 1, color);
+        }
     }
 
     /** Цветовой фильтр экрана и затемнение по краям. */
@@ -113,7 +117,7 @@ public final class Hud {
         int y = 2;
         for (String text : lines) {
             int w = client.textRenderer.getWidth(text) + 6;
-            context.fill(0, y - 2, w, y + 10, panelColor());
+            pill(context, 0, y - 2, w, 12, panelColor());
             context.drawTextWithShadow(client.textRenderer, text, 3, y, WHITE);
             y += 14;
         }
@@ -158,7 +162,7 @@ public final class Hud {
                     : String.format("%d:%02d", effect.getDuration() / 1200, effect.getDuration() / 20 % 60);
             String text = name + " " + (effect.getAmplifier() + 1) + "  " + time;
             int w = client.textRenderer.getWidth(text) + 6;
-            context.fill(0, y - 2, w, y + 10, PANEL);
+            pill(context, 0, y - 2, w, 12, PANEL);
             context.drawTextWithShadow(client.textRenderer, text, 3, y, WHITE);
             y += 14;
         }
@@ -172,8 +176,8 @@ public final class Hud {
         int y = height - 52;
         float saturation = client.player.getHungerManager().getSaturationLevel();
         if (config.saturation) {
-            context.fill(x, y, x + 81, y + 3, PANEL);
-            context.fill(x, y, x + (int) (81 * Math.min(saturation, 20f) / 20f), y + 3, 0xFFFFC928);
+            pill(context, x, y, 81, 3, PANEL);
+            pill(context, x, y, (int) (81 * Math.min(saturation, 20f) / 20f), 3, 0xFFFFC928);
             context.drawTextWithShadow(client.textRenderer, String.format("%.1f", saturation), x + 85, y - 3, 0xFFFFD95A);
         }
         FoodComponent food = client.player.getMainHandStack().get(DataComponentTypes.FOOD);
