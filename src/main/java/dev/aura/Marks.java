@@ -29,6 +29,13 @@ public final class Marks {
         c.save();
     }
 
+    public static void removeLast() {
+        Config c = AuraClient.config;
+        if (c.markList.isEmpty()) return;
+        c.markList.remove(c.markList.size() - 1);
+        c.save();
+    }
+
     public static void clear() {
         AuraClient.config.markList.clear();
         AuraClient.config.save();
