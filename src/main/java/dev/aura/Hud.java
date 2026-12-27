@@ -147,7 +147,8 @@ public final class Hud {
         int size = switch (Math.floorMod(config.minimapSize, 3)) { case 0 -> 112; case 2 -> 164; default -> 136; };
         int x = context.getScaledWindowWidth() - size - 12, y = 12;
         int cx = x + size / 2;
-        double range = switch (Math.floorMod(config.minimapSize, 3)) { case 0 -> 24.0; case 2 -> 64.0; default -> 40.0; };
+        double[] zoomRanges = {16.0, 24.0, 32.0, 40.0, 52.0, 64.0, 80.0};
+        double range = zoomRanges[Math.floorMod(config.minimapZoom, zoomRanges.length)];
         int mapSize = size - 26, mapX = cx - mapSize / 2, mapY = y + 18;
         int cy = mapY + mapSize / 2;
         Hud.pill(context, x - 3, y - 3, size + 6, size + 6, 0xE0180D2B);
