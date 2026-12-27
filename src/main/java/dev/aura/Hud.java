@@ -41,6 +41,15 @@ public final class Hud {
         }
     }
 
+    /** Единый стиль небольших HUD-панелей Aura с тонким неоновым акцентом. */
+    private static void hudPanel(DrawContext context, int x, int y, int width, int height, int color) {
+        pill(context, x, y, width, height, color);
+        if (width > 4 && height > 3) {
+            context.fill(x + 3, y, x + width - 3, y + 1, 0x70C8A8FF);
+            context.fill(x, y + 3, x + 1, y + height - 3, 0x409B78FF);
+        }
+    }
+
     public static final String[] ELEMENTS = {"info", "keys", "armor", "items", "effects"};
     private static final float[][] DEFAULTS = {{0.01f, 0.02f}, {0.01f, 0.32f}, {0.01f, 0.62f}, {0.90f, 0.62f}, {0.74f, 0.30f}};
     /** Где элементы нарисованы сейчас: x, y, ширина, высота. Нужно редактору. */
@@ -642,7 +651,7 @@ public final class Hud {
         int width = 0;
         for (String text : lines) {
             int w = client.textRenderer.getWidth(text) + 6;
-            pill(context, 0, y - 2, w, 12, panelColor());
+            hudPanel(context, 0, y - 2, w, 12, panelColor());
             context.drawTextWithShadow(client.textRenderer, text, 3, y, WHITE);
             width = Math.max(width, w);
             y += 14;
