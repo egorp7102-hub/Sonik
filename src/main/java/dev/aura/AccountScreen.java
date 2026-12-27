@@ -30,6 +30,7 @@ public final class AccountScreen extends Screen {
     private JsonArray profiles;
     private TextFieldWidget nickname;
     private String status = "Выбери профиль для следующего запуска";
+    private float openingAnimation;
     private Path accountsFile;
 
     public AccountScreen(Screen parent) {
@@ -185,6 +186,14 @@ public final class AccountScreen extends Screen {
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
+        boolean animate = AuraClient.config != null && AuraClient.config.menuAnimations;
+        if (animate) {
+            int speed = AuraClient.config.animationSpeed;
+            float step = 0.045f + Math.floorMod(speed, 3) * 0.035f;
+            openingAnimation = Math.min(1.0f, openingAnimation + step);
+        } else {
+            openingAnimation = 1.0f;
+        }
         // Screen.render already draws the background; do not draw it twice.
         int panelW = Math.min(width - 20, 470);
         int panelH = Math.min(height - 20, 370);
@@ -211,6 +220,10 @@ public final class AccountScreen extends Screen {
         context.fill(width / 2 - 130, addPanelY, width / 2 + 130, addPanelY + 1, 0xFF5140A8);
         context.drawCenteredTextWithShadow(textRenderer, "НОВЫЙ ОФЛАЙН-ПРОФИЛЬ", width / 2, addPanelY + 5, 0xFFB9A5FF);
         context.drawCenteredTextWithShadow(textRenderer, status, width / 2, panelY + panelH - 19, 0xFFEDEBFF);
+        if (animate) {
+            int fadeAlpha = Math.round((1.0f - openingAnimation) * 105);
+            if (fadeAlpha > 0) context.fill(0, 0, width, height, (fadeAlpha << 24));
+        }
         super.render(context, mouseX, mouseY, delta);
     }
 
