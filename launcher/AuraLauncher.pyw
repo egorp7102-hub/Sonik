@@ -4577,19 +4577,27 @@ class AuraLauncher:
                            lambda: self._nav("friends"), bg="#302052").pack(side="right")
 
         launch_area = tk.Frame(page, bg=PAGE_BG)
-        launch_area.pack(fill="x", padx=24, pady=(2, 3))
+        launch_area.pack(fill="x", padx=24, pady=(5, 4))
+        launch_heading = tk.Frame(launch_area, bg=PAGE_BG)
+        launch_heading.pack(fill="x", pady=(0, 7))
+        tk.Label(launch_heading, text="ГОТОВ К ИГРЕ?",
+                 font=("Segoe UI", 9, "bold"), fg="#D9C8FF",
+                 bg=PAGE_BG).pack(side="left")
+        tk.Label(launch_heading, text="AURA  •  FABRIC",
+                 font=("Segoe UI", 8, "bold"), fg="#9D7BE8",
+                 bg=PAGE_BG).pack(side="right")
         self.btn_glow = self._rounded_surface(launch_area, fill="#8B5CF6",
-                                               outline="#B99BFF", base=PAGE_BG, radius=16)
+                                               outline="#D2BFFF", base=PAGE_BG, radius=18)
         self.btn_glow.pack(fill="x")
         self.play_btn = Button(
             self.btn_glow, text="▶   ЗАПУСТИТЬ MINECRAFT",
-            font=("Segoe UI", 13, "bold"), bg="#8B5CF6", fg="#FFFFFF",
+            font=("Segoe UI", 14, "bold"), bg="#8B5CF6", fg="#FFFFFF",
             activebackground="#A78BFA", activeforeground="#FFFFFF",
-            relief="flat", padx=18, pady=9, cursor="hand2",
+            relief="flat", padx=20, pady=15, cursor="hand2",
             command=self.launch_game)
-        self.play_btn.pack(fill="x", padx=3, pady=3)
-        tk.Label(page, text="AURA CLIENT   •   FABRIC   •   MINECRAFT",
-                 font=("Segoe UI", 8, "bold"), fg="#625A7D",
+        self.play_btn.pack(fill="x", padx=4, pady=4)
+        tk.Label(page, text="AURA CLIENT   •   ВАШ МИР НАЧИНАЕТСЯ ЗДЕСЬ",
+                 font=("Segoe UI", 8, "bold"), fg="#756493",
                  bg=PAGE_BG).pack(pady=(5, 2))
         return page
 
