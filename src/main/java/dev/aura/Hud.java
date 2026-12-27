@@ -170,6 +170,7 @@ public final class Hud {
         double yaw = Math.toRadians(client.player.getYaw()), sin = Math.sin(yaw), cos = Math.cos(yaw);
         List<net.minecraft.entity.Entity> nearby = new ArrayList<>();
         if (config.minimapEntities) {
+            List<int[]> minimapLabelBounds = new ArrayList<>();
             for (net.minecraft.entity.Entity entity : client.world.getEntities()) {
                 if (entity == client.player || entity.isRemoved()) continue;
                 if (!(entity instanceof net.minecraft.entity.LivingEntity)) continue;
