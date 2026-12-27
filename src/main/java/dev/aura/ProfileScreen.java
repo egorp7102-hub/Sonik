@@ -24,11 +24,11 @@ public class ProfileScreen extends Screen {
         for (int slot = 1; slot <= 4; slot++) {
             final int current = slot;
             int y = top + (slot - 1) * 25;
-            addDrawableChild(ButtonWidget.builder(Text.literal("Сохранить профиль " + slot), b -> run(() -> {
+            addDrawableChild(ButtonWidget.builder(Text.literal((ConfigProfiles.hasProfile(slot) ? "Перезаписать профиль " : "Сохранить профиль ") + slot), b -> run(() -> {
                 ConfigProfiles.saveProfile(current);
                 status = "Профиль " + current + " сохранён";
             })).dimensions(center - 155, y, 150, 20).build());
-            addDrawableChild(ButtonWidget.builder(Text.literal("Загрузить " + slot), b -> run(() -> {
+            addDrawableChild(ButtonWidget.builder(Text.literal((ConfigProfiles.hasProfile(slot) ? "Загрузить профиль " : "Пустой слот ") + slot), b -> run(() -> {
                 if (ConfigProfiles.loadProfile(current)) status = "Профиль " + current + " загружен";
                 else status = "Профиль " + current + " ещё не сохранён";
             })).dimensions(center + 5, y, 150, 20).build());
