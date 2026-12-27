@@ -4390,6 +4390,10 @@ class AuraLauncher:
         mc = self.mc_ver
         category = self.mod_category
         offset = self.mod_offset
+        # Tkinter variables читаем только в главном GUI-потоке.
+        # Фоновый поток получает уже готовое значение сортировки.
+        sort_index = self.mod_sort_values.get(self.mod_sort_var.get(), "downloads")
+        mod_limit = self.mod_limit
         self.mod_page_busy = True
         self.mod_loaded = False
         self.mod_desc.config(text=f"Загружаю { {'mod':'моды','resourcepack':'ресурспаки','shader':'шейдеры'}.get(category, 'проекты') } с Modrinth...")
@@ -4411,9 +4415,9 @@ class AuraLauncher:
                 params = {
                     "query": query,
                     "facets": json.dumps(facets),
-                    "limit": str(self.mod_limit),
+                    "limit": str(mod_limit),
                     "offset": str(offset),
-                    "index": self.mod_sort_values.get(self.mod_sort_var.get(), "downloads"),
+                    "index": sort_index,
                 }
                 url = "https://api.modrinth.com/v2/search?" + urllib.parse.urlencode(params)
                 try:
