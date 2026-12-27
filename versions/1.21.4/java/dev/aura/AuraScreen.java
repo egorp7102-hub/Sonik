@@ -92,8 +92,8 @@ public class AuraScreen extends Screen {
     @Override
     protected void init() {
         applyTheme();
-        panelW = Math.min(width - 16, 650);
-        panelH = Math.min(height - 16, 390);
+        panelW = Math.min(width - 16, 720);
+        panelH = Math.min(height - 16, 420);
         left = (width - panelW) / 2;
         top = (height - panelH) / 2;
         cardW = (panelW - 148 - GAP) / 2;
@@ -278,6 +278,10 @@ public class AuraScreen extends Screen {
         context.drawTextWithShadow(textRenderer, "AURA", left + 48, top + 17, TEXT);
         context.drawTextWithShadow(textRenderer, "CLIENT", left + 48, top + 28, MUTED);
         context.drawTextWithShadow(textRenderer, "Aura Client", left + 132, top + 16, TEXT);
+        int profileX = left + panelW - 112;
+        Hud.pill(context, profileX, top + 11, 96, 24, CARD);
+        context.drawTextWithShadow(textRenderer, "DEFAULT  v", profileX + 12, top + 19, MUTED);
+        context.fill(left + 124, top + 42, left + panelW - 10, top + 43, 0xFF2A2650);
 
         for (int i = 0; i < TABS.length; i++) {
             int tabX = left + 10;
