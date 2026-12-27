@@ -25,6 +25,9 @@ public class Config {
     public boolean effects = false;
     public boolean saturation = false;
     public boolean foodPreview = false;
+    public boolean directionHud = false;
+    public boolean biomeHud = false;
+    public boolean vitalsHud = false;
     public int markerColor = 0;
     public int hitParticles = 0;       // 0 нет, 1 сердца, 2 искры, 3 криты
     public int screenTone = 0;        // 0 обычный, 1 тёплый, 2 холодный, 3 фиолетовый, 4 закат
