@@ -671,15 +671,26 @@ public final class Hud {
                     EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
                 ItemStack stack = client.player.getEquippedStack(slot);
                 if (stack.isEmpty()) continue;
+                hudPanel(context, -2, y - 1, 46, 18, 0xA0181028);
                 context.drawItem(stack, 0, y);
                 if (stack.getMaxDamage() > 0) {
-                    String left = String.valueOf(stack.getMaxDamage() - stack.getDamage());
-                    context.drawTextWithShadow(client.textRenderer, left, 20, y + 5, WHITE);
+                    int remaining = stack.getMaxDamage() - stack.getDamage();
+                    String left = String.valueOf(remaining);
+                    context.drawTextWithShadow(client.textRenderer, left, 20, y + 2,
+                            remaining * 4 < stack.getMaxDamage() ? 0xFFFF7777 : WHITE);
+                    int barWidth = 22;
+                    int filled = Math.max(0, Math.min(barWidth,
+                            (int) Math.round(barWidth * remaining / (double) stack.getMaxDamage())));
+                    int barColor = remaining * 4 < stack.getMaxDamage() ? 0xFFFF5555 : 0xFF8D70FF;
+                    context.fill(20, y + 13, 20 + barWidth, y + 15, 0xFF382B4A);
+                    if (filled > 0) context.fill(20, y + 13, 20 + filled, y + 15, barColor);
+                } else {
+                    context.drawTextWithShadow(client.textRenderer, "∞", 20, y + 4, 0xFFD8C7FF);
                 }
-                y += 18;
+                y += 20;
             }
         }
-        return new int[]{y == 0 ? 0 : 44, y};
+        return new int[]{y == 0 ? 0 : 46, y};
     }
 
 
@@ -709,12 +720,16 @@ public final class Hud {
             for (Item item : watched) {
                 int count = client.player.getInventory().count(item);
                 if (count == 0) continue;
+                hudPanel(context, -2, y - 1, 42, 18, 0xA0181028);
                 context.drawItem(new ItemStack(item), 0, y);
-                context.drawTextWithShadow(client.textRenderer, String.valueOf(count), 20, y + 5, WHITE);
-                y += 18;
+                String countText = String.valueOf(count);
+                int textX = Math.max(20, 38 - client.textRenderer.getWidth(countText));
+                context.drawTextWithShadow(client.textRenderer, countText, textX, y + 5,
+                        count <= 2 ? 0xFFFFC078 : WHITE);
+                y += 20;
             }
         }
-        return new int[]{y == 0 ? 0 : 40, y};
+        return new int[]{y == 0 ? 0 : 42, y};
     }
 
     private static int[] effects(DrawContext context, MinecraftClient client, Config config) {
