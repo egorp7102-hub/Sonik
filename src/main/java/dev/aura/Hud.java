@@ -179,11 +179,26 @@ public final class Hud {
             for (int i = 0; i < Math.min(3, nearby.size()); i++) {
                 net.minecraft.entity.Entity entity = nearby.get(i);
                 String name = entity.getName().getString();
-                if (name.length() > 13) name = name.substring(0, 12) + "…";
-                String line = name + " " + Math.round(Math.sqrt(entity.squaredDistanceTo(client.player))) + "m";
+                if (name.length() > 9) name = name.substring(0, 8) + "…";
+                String category;
+                int labelColor;
+                if (entity instanceof PlayerEntity) {
+                    category = "ИГРОК";
+                    labelColor = 0xFFFF8FB4;
+                } else if (entity instanceof net.minecraft.entity.mob.HostileEntity) {
+                    category = "МОБ";
+                    labelColor = 0xFFFFB36A;
+                } else {
+                    category = "МИРНЫЙ";
+                    labelColor = 0xFF83E5AC;
+                }
+                String line = category + "  " + name + "  "
+                        + Math.round(Math.sqrt(entity.squaredDistanceTo(client.player))) + "м";
                 int width = Math.min(size, client.textRenderer.getWidth(line) + 10);
                 Hud.pill(context, x, labelY, width, 12, 0xD0181028);
-                context.drawTextWithShadow(client.textRenderer, line, x + 4, labelY + 2, 0xFFE9E0FF);
+                context.drawTextWithShadow(client.textRenderer, category, x + 4, labelY + 2, labelColor);
+                int nameX = x + 4 + client.textRenderer.getWidth(category + "  ");
+                context.drawTextWithShadow(client.textRenderer, name, nameX, labelY + 2, 0xFFE9E0FF);
                 labelY += 13;
             }
         }
