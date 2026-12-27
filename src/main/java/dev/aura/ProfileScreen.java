@@ -12,6 +12,7 @@ import java.io.IOException;
 public class ProfileScreen extends Screen {
     private final Screen parent;
     private String status = "Сохраняй разные наборы настроек в слоты 1–4";
+    private float openingAnimation;
 
     public ProfileScreen(Screen parent) {
         super(Text.literal("Профили Aura"));
@@ -105,6 +106,15 @@ public class ProfileScreen extends Screen {
         context.drawCenteredTextWithShadow(textRenderer, status,
                 center, height / 2 + 91, 0xFFB48CFF);
         super.render(context, mouseX, mouseY, delta);
+        boolean animate = AuraClient.config != null && AuraClient.config.menuAnimations;
+        if (animate) {
+            float step = 0.045f + Math.floorMod(AuraClient.config.animationSpeed, 3) * 0.035f;
+            openingAnimation = Math.min(1.0f, openingAnimation + step);
+            int alpha = Math.round((1.0f - openingAnimation) * 105);
+            if (alpha > 0) context.fill(0, 0, width, height, alpha << 24);
+        } else {
+            openingAnimation = 1.0f;
+        }
     }
 
     @Override
