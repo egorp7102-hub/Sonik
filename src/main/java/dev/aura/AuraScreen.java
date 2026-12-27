@@ -416,6 +416,15 @@ public class AuraScreen extends Screen {
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
+        Config animationConfig = AuraClient.config;
+        if (animationConfig.menuAnimations) {
+            float step = 0.045f + Math.floorMod(animationConfig.animationSpeed, 3) * 0.035f;
+            openingAnimation = Math.min(1.0f, openingAnimation + step);
+            tabAnimation = Math.min(1.0f, tabAnimation + step * 1.35f);
+        } else {
+            openingAnimation = 1.0f;
+            tabAnimation = 1.0f;
+        }
         // Мягкая фиолетовая окантовка и глубокая панель Aura.
         Island.pill(context, left - 3, top - 3, panelW + 6, panelH + 6, 0x887A3CFF);
         Island.pill(context, left - 1, top - 1, panelW + 2, panelH + 2, 0xAA39206A);
@@ -498,6 +507,12 @@ public class AuraScreen extends Screen {
                 "AURA CLIENT  •  RIGHT SHIFT: МЕНЮ  •  ESC: ЗАКРЫТЬ",
                 left + 132, top + panelH - 18, MUTED);
         drawPopup(context, mouseX, mouseY);
+        if (animationConfig.menuAnimations) {
+            int openAlpha = Math.round((1.0f - openingAnimation) * 105);
+            if (openAlpha > 0) context.fill(0, 0, width, height, (openAlpha << 24));
+            int tabAlpha = Math.round((1.0f - tabAnimation) * 95);
+            if (tabAlpha > 0) context.fill(left + 126, top + 45, left + panelW - 8, top + panelH - 28, (tabAlpha << 24) | 0x000914);
+        }
         super.render(context, mouseX, mouseY, delta);
     }
 
