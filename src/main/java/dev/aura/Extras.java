@@ -19,6 +19,8 @@ public final class Extras {
     private static boolean ownNightVision;
     private static int age;
     private static int sonarStep = -1;
+    private static int jumpRingStep = -1;
+    private static boolean wasOnGround;
     private static double sonarX;
     private static double sonarY;
     private static double sonarZ;
@@ -36,6 +38,8 @@ public final class Extras {
         if (client.world == null || client.player == null) {
             ownNightVision = false;
             sonarStep = -1;
+            jumpRingStep = -1;
+            wasOnGround = false;
             return;
         }
         if (client.isPaused()) return;
@@ -43,7 +47,39 @@ public final class Extras {
         age++;
         brightness(client, c.fullBright);
         sonarWave(client);
+        jumpRing(client, c);
         ambient(client, c);
+    }
+
+
+    /** Кольцо частиц появляется при отрыве игрока от земли и плавно расширяется. */
+    private static void jumpRing(MinecraftClient client, Config config) {
+        boolean onGround = client.player.isOnGround();
+        if (!config.jumpRing) {
+            jumpRingStep = -1;
+            wasOnGround = onGround;
+            return;
+        }
+        if (wasOnGround && !onGround) jumpRingStep = 0;
+        wasOnGround = onGround;
+        if (jumpRingStep < 0) return;
+
+        ParticleEffect particle = switch (Math.floorMod(config.jumpRingColor, 3)) {
+            case 1 -> ParticleTypes.END_ROD;
+            case 2 -> ParticleTypes.ELECTRIC_SPARK;
+            default -> ParticleTypes.WITCH;
+        };
+        double radius = 0.55 + jumpRingStep * 0.16;
+        double y = client.player.getY() + 0.08 + jumpRingStep * 0.015;
+        for (int i = 0; i < 24; i++) {
+            double angle = (Math.PI * 2.0 * i) / 24.0;
+            particle(client, particle,
+                    client.player.getX() + Math.cos(angle) * radius,
+                    y,
+                    client.player.getZ() + Math.sin(angle) * radius,
+                    0.015);
+        }
+        if (++jumpRingStep > 9) jumpRingStep = -1;
     }
 
     /** Яркость через ночное зрение только на клиенте. Настоящий эффект от зелья не трогаем. */
