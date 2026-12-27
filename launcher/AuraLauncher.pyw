@@ -3500,6 +3500,12 @@ class AuraLauncher:
         for button in (getattr(self, "play_btn", None), getattr(self, "install_btn", None), getattr(self, "login_btn", None)):
             if button is not None:
                 button.config(state=state)
+        # Пока идёт установка, блокируем все карточки, чтобы не запустить
+        # параллельные загрузки в одну и ту же папку игры.
+        for widgets in getattr(self, "mod_card_widgets", {}).values():
+            install = widgets.get("install")
+            if install is not None and install.winfo_exists():
+                install.config(state="disabled" if busy else "normal")
 
     def _installed_versions(self):
         root_dir = os.path.join(self.mc_dir, "versions")
