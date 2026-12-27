@@ -79,7 +79,11 @@ public class AuraClient implements ClientModInitializer {
         }
         rightMouseDown = rightDown;
         while (menuKey.wasPressed()) {
-            if (client.currentScreen == null) client.setScreen(new AuraScreen());
+            if (client.currentScreen instanceof AuraScreen) {
+                client.setScreen(null);
+            } else if (client.currentScreen == null) {
+                client.setScreen(new AuraScreen());
+            }
         }
         boolean wanted = config.freelookEnabled && freelookKey.isPressed() && client.player != null && client.currentScreen == null;
         if (wanted && !freelook) {
