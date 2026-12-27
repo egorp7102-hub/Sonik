@@ -74,8 +74,36 @@ public class ProfileScreen extends Screen {
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         renderBackground(context, mouseX, mouseY, delta);
-        context.drawCenteredTextWithShadow(textRenderer, "Профили настроек Aura", width / 2, height / 2 - 108, 0xFFFFFFFF);
-        context.drawCenteredTextWithShadow(textRenderer, status, width / 2, height / 2 + 91, 0xFFB48CFF);
+
+        int center = width / 2;
+        int top = height / 2 - 82;
+        int panelX = Math.max(8, center - 174);
+        int panelY = Math.max(8, height / 2 - 104);
+        int panelW = Math.min(348, width - 16);
+        int panelH = Math.min(216, height - 16);
+
+        // Фирменная тёмная панель Aura с мягкой фиолетовой окантовкой.
+        Island.pill(context, panelX - 3, panelY - 3, panelW + 6, panelH + 6, 0x887A3CFF);
+        Island.pill(context, panelX, panelY, panelW, panelH, 0xF2101020);
+        Island.pill(context, panelX + 10, panelY + 10, panelW - 20, 30, 0xFF1A1830);
+        Island.pill(context, center - 14, panelY + 12, 24, 24, 0xFF7A5CFF);
+        context.drawCenteredTextWithShadow(textRenderer, "A", center - 2, panelY + 20, 0xFFFFFFFF);
+        context.drawTextWithShadow(textRenderer, "ПРОФИЛИ AURA", center + 16, panelY + 13, 0xFFEDEBFF);
+        context.drawTextWithShadow(textRenderer, "Сохраняй и загружай свои наборы настроек", center + 16, panelY + 25, 0xFF9A96BE);
+
+        for (int slot = 0; slot < 4; slot++) {
+            int y = top + slot * 25;
+            Island.pill(context, center - 164, y - 2, 328, 23,
+                    (slot % 2 == 0) ? 0xFF1A1830 : 0xFF171528);
+            context.drawTextWithShadow(textRenderer, "0" + (slot + 1),
+                    center - 158, y + 5, 0xFFB48CFF);
+        }
+
+        Island.pill(context, center - 160, top + 105, 320, 25, 0xFF211B38);
+        context.drawCenteredTextWithShadow(textRenderer, "РЕЗЕРВНЫЕ КОПИИ",
+                center, top + 112, 0xFFD7C9FF);
+        context.drawCenteredTextWithShadow(textRenderer, status,
+                center, height / 2 + 91, 0xFFB48CFF);
         super.render(context, mouseX, mouseY, delta);
     }
 
