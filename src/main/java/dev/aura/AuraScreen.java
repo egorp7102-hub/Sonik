@@ -118,7 +118,7 @@ public class AuraScreen extends Screen {
     @Override
     protected void init() {
         applyTheme();
-        panelW = Math.min(width - 16, 560);
+        panelW = Math.min(width - 16, 600);
         panelH = Math.min(height - 16, 330);
         left = (width - panelW) / 2;
         top = (height - panelH) / 2;
