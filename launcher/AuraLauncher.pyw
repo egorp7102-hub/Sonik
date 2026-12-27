@@ -4026,6 +4026,7 @@ class AuraLauncher:
         self.root.bind("<Control-Return>", self._hotkey_launch)
         self._journal_refresh()
         self.show_page("home")
+        self._start_holiday_theme()
 
     def _build_sidebar(self):
         side = tk.Frame(self.root, bg=SIDE_BG)
@@ -5089,6 +5090,58 @@ class AuraLauncher:
             page_key = {"resourcepacks": "mods", "shaders": "mods"}.get(self.current_page, self.current_page)
             if page_key in self.pages:
                 self._place_page(self.pages[page_key])
+
+    def _start_holiday_theme(self):
+        """Лёгкая новогодняя анимация на фоне всех страниц лаунчера."""
+        self._holiday_particles = [
+            [random.random(), random.random(), random.uniform(0.0015, 0.0045),
+             random.uniform(1.2, 3.0), random.uniform(0, math.tau)]
+            for _ in range(42)
+        ]
+        self._holiday_tick = 0
+        self._animate_holiday_theme()
+
+    def _animate_holiday_theme(self):
+        if not self.root.winfo_exists():
+            return
+        canvas = self.background
+        width = max(1, canvas.winfo_width())
+        height = max(1, canvas.winfo_height())
+        self._holiday_tick += 1
+        canvas.delete("holiday")
+        # Гирлянда: тонкий провод и мягко меняющие яркость лампочки.
+        points = []
+        for x in range(0, width + 30, 30):
+            y = 13 + 7 * math.sin(x / max(80, width) * math.pi * 2)
+            points.extend((x, y))
+        if len(points) >= 4:
+            canvas.create_line(*points, smooth=True, fill="#6B4A79",
+                               width=2, tags="holiday")
+        bulbs = ("#FF6B8A", "#FFD166", "#78E6B0", "#82B8FF", "#C6A0FF")
+        for n, x in enumerate(range(16, width, 34)):
+            y = 13 + 7 * math.sin(x / max(80, width) * math.pi * 2)
+            glow = 1.0 + 0.35 * math.sin(self._holiday_tick * 0.16 + n)
+            color = bulbs[n % len(bulbs)]
+            r = 2.8 * glow
+            canvas.create_oval(x-r-2, y-r-2, x+r+2, y+r+2,
+                               fill="#30213D", outline="", tags="holiday")
+            canvas.create_oval(x-r, y-r, x+r, y+r,
+                               fill=color, outline="#F5DDFB", width=1,
+                               tags="holiday")
+        # Снежинки движутся независимо и мягко дрейфуют в стороны.
+        for p in self._holiday_particles:
+            p[1] += p[2]
+            p[0] += math.sin(self._holiday_tick * 0.035 + p[4]) * 0.0008
+            if p[1] > 1.02:
+                p[1] = -0.03
+                p[0] = random.random()
+            p[0] %= 1.0
+            x, y = p[0] * width, p[1] * height
+            r = p[3] * (0.85 + 0.15 * math.sin(self._holiday_tick * 0.08 + p[4]))
+            canvas.create_oval(x-r, y-r, x+r, y+r, fill="#E9E4FF",
+                               outline="", stipple="gray50", tags="holiday")
+        # Обновление не чаще ~16 кадров/с, чтобы не нагружать слабые ПК.
+        self.root.after(60, self._animate_holiday_theme)
 
     def animate_pulse(self):
         if self.is_low_pc_mode.get() or self.performance_mode == "battery":
