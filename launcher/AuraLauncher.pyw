@@ -4744,16 +4744,25 @@ class AuraLauncher:
             tree.heading(key,text=title)
             tree.column(key,width=width,minwidth=90 if key=="name" else 70,
                         stretch=(key=="name"),anchor="w")
-        tree_shell = tk.Frame(card, bg=CARD_BG)
-        tree_shell.pack(fill="both", expand=True, padx=18, pady=(10, 0))
-        tree_scroll = ttk.Scrollbar(tree_shell, orient="vertical", command=tree.yview)
-        tree.configure(yscrollcommand=self._on_mod_tree_scroll)
-        tree.pack(side="left", fill="both", expand=True)
-        tree_scroll.pack(side="right", fill="y")
-        self.mod_tree_scrollbar = tree_scroll
+        # Treeview сохраняется как источник выбора для старых функций установки,
+        # но пользователю показываем адаптивную сетку карточек.
         self.mod_tree = tree
         tree.bind("<<TreeviewSelect>>", self._show_mod_desc)
         self.mod_autoload_after = None
+        cards_shell = tk.Frame(card, bg=CARD_BG)
+        cards_shell.pack(fill="both", expand=True, padx=18, pady=(10, 0))
+        self.mod_cards_canvas = tk.Canvas(cards_shell, bg=CARD_BG, highlightthickness=0, bd=0)
+        self.mod_cards_scroll = ttk.Scrollbar(cards_shell, orient="vertical",
+                                              command=self.mod_cards_canvas.yview)
+        self.mod_cards_canvas.configure(yscrollcommand=self._on_mod_cards_scroll)
+        self.mod_cards_canvas.pack(side="left", fill="both", expand=True)
+        self.mod_cards_scroll.pack(side="right", fill="y")
+        self.mod_cards_inner = tk.Frame(self.mod_cards_canvas, bg=CARD_BG)
+        self.mod_cards_window = self.mod_cards_canvas.create_window(
+            (0, 0), window=self.mod_cards_inner, anchor="nw")
+        self.mod_cards_inner.bind("<Configure>", self._on_mod_cards_inner_configure)
+        self.mod_cards_canvas.bind("<Configure>", self._on_mod_cards_canvas_configure)
+        self.mod_card_widgets = {}
         # Карточка выбранного проекта: подробности и отдельное действие установки.
         self.mod_detail = tk.Frame(card, bg="#171329", highlightthickness=1, highlightbackground="#38285D")
         self.mod_detail.pack(fill="x", padx=18, pady=(10, 0))
@@ -4800,6 +4809,111 @@ class AuraLauncher:
         self._small_button(footer, "Установить выбранный", self._install_selected_mod, bg="#6B32E8").pack(side="left")
         self._small_button(footer, "Папка", self.open_mods_folder).pack(side="left", padx=(8, 0))
         return page
+
+    def _on_mod_cards_inner_configure(self, _event=None):
+        if hasattr(self, "mod_cards_canvas"):
+            self.mod_cards_canvas.configure(scrollregion=self.mod_cards_canvas.bbox("all"))
+
+    def _on_mod_cards_canvas_configure(self, event):
+        if hasattr(self, "mod_cards_canvas"):
+            self.mod_cards_canvas.itemconfigure(self.mod_cards_window, width=event.width)
+
+    def _on_mod_cards_scroll(self, first, last):
+        self.mod_cards_scroll.set(first, last)
+        try:
+            near_bottom = float(last) >= 0.88
+        except (TypeError, ValueError):
+            near_bottom = False
+        if (near_bottom and getattr(self, "mod_loaded", False)
+                and self.mod_has_next and not self.mod_page_busy
+                and getattr(self, "mod_autoload_after", None) is None):
+            self.mod_page_label.config(text="Следующая страница загрузится через 2,5 сек…")
+            self.mod_autoload_after = self.root.after(2500, self._load_next_mod_page)
+
+    def _select_mod_card(self, slug):
+        if not self.mod_tree.exists(slug):
+            return
+        self.mod_tree.selection_set(slug)
+        self.mod_tree.focus(slug)
+        self._show_mod_desc()
+        for key, widgets in getattr(self, "mod_card_widgets", {}).items():
+            frame = widgets.get("frame")
+            if frame is not None:
+                frame.config(highlightbackground="#8B5CF6" if key == slug else "#38285D",
+                             highlightthickness=2 if key == slug else 1)
+
+    def _install_mod_card(self, slug):
+        self._select_mod_card(slug)
+        widgets = self.mod_card_widgets.get(slug, {})
+        status = widgets.get("status")
+        if status is not None:
+            status.config(text="Подготовка установки…", fg="#C4A5FF")
+        self._install_selected_mod()
+
+    def _render_mod_cards(self):
+        if not hasattr(self, "mod_cards_inner"):
+            return
+        for child in self.mod_cards_inner.winfo_children():
+            child.destroy()
+        self.mod_card_widgets = {}
+        items = [slug for slug in self.mod_info if self.mod_tree.exists(slug)]
+        if not items:
+            return
+        try:
+            width = max(320, self.mod_cards_canvas.winfo_width())
+        except Exception:
+            width = 640
+        columns = 2 if width < 900 else 3
+        for index, slug in enumerate(items):
+            hit = self.mod_info.get(slug, {})
+            title = str(hit.get("title") or slug)
+            author = str(hit.get("author") or "Автор неизвестен")
+            description = str(hit.get("description") or "Описание отсутствует.")
+            downloads = f"{int(hit.get('downloads', 0)):,}".replace(",", " ")
+            icon = self.mod_icon_refs.get(slug) or self.mod_icon_placeholders.get(slug)
+            card = tk.Frame(self.mod_cards_inner, bg="#171329", highlightthickness=1,
+                            highlightbackground="#8B5CF6" if self.mod_tree.selection() and self.mod_tree.selection()[0] == slug else "#38285D")
+            card.grid(row=index // columns, column=index % columns, sticky="nsew",
+                      padx=6, pady=6)
+            self.mod_cards_inner.grid_columnconfigure(index % columns, weight=1, uniform="modcards")
+            top = tk.Frame(card, bg="#171329")
+            top.pack(fill="x", padx=10, pady=(10, 5))
+            icon_label = tk.Label(top, image=icon, text="" if icon else "A",
+                                  font=("Segoe UI", 15, "bold"), fg="#D8C7FF",
+                                  bg="#30204D", width=3, height=2)
+            icon_label.pack(side="left", padx=(0, 8))
+            heading = tk.Frame(top, bg="#171329")
+            heading.pack(side="left", fill="x", expand=True)
+            tk.Label(heading, text=title, font=("Segoe UI", 10, "bold"), fg=TEXT_COLOR,
+                     bg="#171329", anchor="w", justify="left", wraplength=220).pack(fill="x")
+            tk.Label(heading, text=author, font=("Segoe UI", 8), fg="#A99BCB",
+                     bg="#171329", anchor="w").pack(fill="x", pady=(3, 0))
+            tk.Label(card, text=description, font=("Segoe UI", 8), fg="#C2B8D8",
+                     bg="#171329", anchor="nw", justify="left", wraplength=300,
+                     height=3).pack(fill="x", padx=10, pady=(2, 5))
+            category_names = {"mod": "Мод", "resourcepack": "Ресурспак", "shader": "Шейдер"}
+            compat = f"{category_names.get(self.mod_category, 'Проект')} · Minecraft {self.mc_ver}"
+            if self.mod_category == "mod":
+                compat += " · Fabric"
+            tk.Label(card, text=compat, font=("Segoe UI", 8, "bold"), fg="#BFA7FF",
+                     bg="#171329", anchor="w").pack(fill="x", padx=10)
+            bottom = tk.Frame(card, bg="#171329")
+            bottom.pack(fill="x", padx=10, pady=(8, 10))
+            tk.Label(bottom, text=f"↓ {downloads}", font=("Segoe UI", 8), fg="#8F86B8",
+                     bg="#171329").pack(side="left")
+            status = tk.Label(bottom, text="", font=("Segoe UI", 8), fg="#C4A5FF",
+                              bg="#171329")
+            status.pack(side="left", padx=(8, 0))
+            install = self._small_button(bottom, "Установить",
+                                         lambda project=slug: self._install_mod_card(project),
+                                         bg="#6B32E8")
+            install.pack(side="right")
+            self.mod_card_widgets[slug] = {"frame": card, "icon": icon_label,
+                                           "status": status, "install": install}
+            for widget in (card, top, icon_label, heading):
+                widget.bind("<Button-1>", lambda _event, project=slug: self._select_mod_card(project))
+        self.mod_cards_inner.update_idletasks()
+        self.mod_cards_canvas.configure(scrollregion=self.mod_cards_canvas.bbox("all"))
 
     def _on_mod_tree_scroll(self, first, last):
         self.mod_tree_scrollbar.set(first, last)
@@ -4969,11 +5083,13 @@ class AuraLauncher:
             if hasattr(self, "mod_next_btn"):
                 self.mod_next_btn.config(state="disabled")
             self.mod_desc.config(text=message)
+            self._render_mod_cards()
             return
         names = {"mod": "модов", "resourcepack": "ресурс-паков", "shader": "шейдеров",
                  "datapack": "датапаков", "plugin": "плагинов", "modpack": "сборок"}
         self.mod_desc.config(text=f"Найдено {names.get(category, 'проектов')} для Minecraft {mc}: "
                                   f"{len(hits)} на этой странице. Выбери проект для описания.")
+        self._render_mod_cards()
 
     @staticmethod
     def _make_mod_placeholder():
@@ -5029,6 +5145,11 @@ class AuraLauncher:
                 if self.mod_tree.selection() and self.mod_tree.selection()[0] == slug:
                     self.mod_detail_icon.config(image=photo, text="")
                     self.mod_detail_icon.image = photo
+                card_widgets = getattr(self, "mod_card_widgets", {}).get(slug, {})
+                icon_label = card_widgets.get("icon")
+                if icon_label is not None and icon_label.winfo_exists():
+                    icon_label.config(image=photo, text="")
+                    icon_label.image = photo
         except Exception:
             # Заглушка остаётся на месте, если конкретная миниатюра не прочиталась.
             return
