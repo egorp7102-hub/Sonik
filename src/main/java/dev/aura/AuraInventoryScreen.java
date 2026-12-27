@@ -42,7 +42,7 @@ public class AuraInventoryScreen extends Screen {
             final int hotbarSlot = slot;
             addDrawableChild(ButtonWidget.builder(Text.literal(Integer.toString(slot + 1)), button -> {
                 if (client != null && client.player != null) {
-                    client.player.getInventory().selectedSlot = hotbarSlot;
+                    client.player.getInventory().setSelectedSlot(hotbarSlot);
                 }
             }).dimensions(gridX + slot * SLOT_SIZE, gridY + 9 * SLOT_SIZE + 8, SLOT_SIZE - 2, 18).build());
         }
@@ -74,10 +74,13 @@ public class AuraInventoryScreen extends Screen {
             for (int slot = 0; slot < 36; slot++) {
                 int x = gridX + (slot % 9) * SLOT_SIZE;
                 int y = gridY + (slot / 9) * SLOT_SIZE;
-                boolean selected = slot == inventory.selectedSlot;
+                boolean selected = slot == inventory.getSelectedSlot();
                 context.fill(x, y, x + SLOT_SIZE - 2, y + SLOT_SIZE - 2,
                         selected ? 0xFF7655C9 : 0xAA28243D);
-                context.drawBorder(x, y, SLOT_SIZE - 2, SLOT_SIZE - 2, 0xFF65558A);
+                context.fill(x, y, x + SLOT_SIZE - 2, y + 1, 0xFF65558A);
+                context.fill(x, y + SLOT_SIZE - 3, x + SLOT_SIZE - 2, y + SLOT_SIZE - 2, 0xFF65558A);
+                context.fill(x, y, x + 1, y + SLOT_SIZE - 2, 0xFF65558A);
+                context.fill(x + SLOT_SIZE - 3, y, x + SLOT_SIZE - 2, y + SLOT_SIZE - 2, 0xFF65558A);
                 ItemStack stack = inventory.getStack(slot);
                 if (!stack.isEmpty()) {
                     context.drawItem(stack, x + 3, y + 3);
