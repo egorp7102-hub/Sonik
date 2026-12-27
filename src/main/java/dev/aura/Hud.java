@@ -213,6 +213,17 @@ public final class Hud {
         context.drawTextWithShadow(client.textRenderer, coordinates,
                 cx - coordinatesWidth / 2, y + size + 3, 0xFFE5D8FF);
 
+        // Под землёй показываем глубину относительно поверхности над игроком.
+        int surfaceY = client.world.getTopY(net.minecraft.world.Heightmap.Type.WORLD_SURFACE,
+                client.player.getBlockX(), client.player.getBlockZ());
+        int undergroundDepth = Math.max(0, surfaceY - client.player.getBlockY());
+        if (undergroundDepth >= 3) {
+            String depthLabel = "ПОД ЗЕМЛЁЙ · " + undergroundDepth + "м";
+            int depthWidth = client.textRenderer.getWidth(depthLabel);
+            context.drawTextWithShadow(client.textRenderer, depthLabel,
+                    cx - depthWidth / 2, y + size + 12, 0xFFC9A7FF);
+        }
+
         // Поверхность обновляется по таймеру/перемещению, а не на каждом кадре.
         int cells = 25, cell = Math.max(2, mapSize / cells);
         refreshMinimapTerrain(client, range);
