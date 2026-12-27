@@ -2589,6 +2589,19 @@ class AuraLauncher:
             self.is_low_pc_mode.set(True)
         self._save_settings()
         self._show_hw()
+        if self.performance_mode == "custom":
+            self._set_status("Пользовательский режим: игровые настройки не менялись.", "#B79CFF")
+            return
+        try:
+            # Сразу применяем выбранный профиль к options.txt, меняя только параметры графики.
+            # Настройки управления, звука и интерфейса игрока остаются нетронутыми.
+            self._tune_options()
+            self._set_status(
+                f"Режим применён: {TIER_NAMES[self._tier()]}. Перезапусти игру, если она уже открыта.",
+                "#4ADE80",
+            )
+        except OSError as exc:
+            self._set_status(f"Не удалось применить режим к игре: {exc}", "#F87171")
 
     def _restore_settings_backup(self):
         """Восстанавливает предыдущую копию настроек; перезапуск применит её полностью."""
@@ -4411,7 +4424,8 @@ class AuraLauncher:
 
         self.btn_glow.config(bg=glow_hex)
         self.pulse_phase += 0.15
-        interval = 100 if self.performance_mode == "maximum" else 150
+        # Редкая анимация уменьшает нагрузку самого лаунчера; она не влияет на FPS игры.
+        interval = 250 if self.performance_mode == "maximum" else 180
         self.root.after(interval, self.animate_pulse)
 
     def _set_status(self, text, color):
