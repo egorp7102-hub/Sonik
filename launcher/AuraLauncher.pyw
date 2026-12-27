@@ -87,6 +87,7 @@ SETTINGS_FILE = os.path.join(DATA_DIR, "settings.json")
 JOURNAL_FILE = os.path.join(DATA_DIR, "journal.json")
 JOURNAL_KEEP = 200
 FRIENDS_FILE = os.path.join(DATA_DIR, "friends.json")
+FAVORITES_FILE = os.path.join(DATA_DIR, "favorites.json")
 INJECTOR_PATH = os.path.join(DATA_DIR, "authlib-injector.jar")
 
 CLEAN_MC_DIR = os.path.join(DATA_DIR, "clean_minecraft")
@@ -4148,6 +4149,7 @@ class AuraLauncher:
             "profile": self._build_profile(),
             "skins": self._build_skins(),
             "friends": self._build_friends(),
+            "favorites": self._build_favorites_page(),
             "versions": self._build_versions(),
             "mods": self._build_mods(),
             "gfx": self._build_gfx(),
@@ -4180,6 +4182,7 @@ class AuraLauncher:
             ("profile", "♙", "Профиль"),
             ("skins", "▣", "Скины"),
             ("friends", "♧", "Друзья"),
+            ("favorites", "★", "Избранное"),
             ("mods", "✣", "Моды"),
             ("resourcepacks", "▧", "Ресурспаки"),
             ("shaders", "☼", "Шейдеры"),
@@ -4222,7 +4225,11 @@ class AuraLauncher:
         for widget in (bar,icon,label): widget.config(bg=color)
 
     def _nav(self, key):
-        if key in ("mods", "resourcepacks", "shaders"):
+        if key == "favorites":
+            self.show_page(key)
+            self._refresh_favorites_page()
+            return
+        if key in ("mods", "resourcepacks", "shaders"): 
             category = {"mods": "mod", "resourcepacks": "resourcepack", "shaders": "shader"}[key]
             self.mod_category = category
             self.mod_offset = 0
@@ -4928,6 +4935,102 @@ class AuraLauncher:
         self._select_mod_card(slug)
         self._install_selected_mod()
 
+
+    def _load_favorites(self):
+        try:
+            with open(FAVORITES_FILE, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            return data if isinstance(data, list) else []
+        except (OSError, ValueError):
+            return []
+
+    def _save_favorites(self):
+        try:
+            os.makedirs(DATA_DIR, exist_ok=True)
+            temp = FAVORITES_FILE + ".tmp"
+            with open(temp, "w", encoding="utf-8") as f:
+                json.dump(self.favorites, f, ensure_ascii=False, indent=2)
+            os.replace(temp, FAVORITES_FILE)
+            return True
+        except OSError as exc:
+            messagebox.showerror("Избранное", f"Не удалось сохранить избранное: {exc}")
+            return False
+
+    def _favorite_key(self, slug, category):
+        return f"{category}:{slug}"
+
+    def _is_favorite(self, slug, category):
+        key = self._favorite_key(slug, category)
+        return any(item.get("key") == key for item in getattr(self, "favorites", []))
+
+    def _toggle_favorite(self, slug, category):
+        if not hasattr(self, "favorites"):
+            self.favorites = self._load_favorites()
+        key = self._favorite_key(slug, category)
+        if any(item.get("key") == key for item in self.favorites):
+            self.favorites = [item for item in self.favorites if item.get("key") != key]
+        else:
+            hit = getattr(self, "mod_info", {}).get(slug, {})
+            self.favorites.append({
+                "key": key, "slug": slug, "category": category,
+                "title": str(hit.get("title") or slug),
+                "author": str(hit.get("author") or "Автор неизвестен"),
+                "project_id": hit.get("project_id") or slug,
+                "downloads": int(hit.get("downloads") or 0),
+                "icon_url": hit.get("icon_url") or "",
+            })
+        if self._save_favorites():
+            if hasattr(self, "mod_card_widgets") and slug in self.mod_card_widgets:
+                button = self.mod_card_widgets[slug].get("favorite")
+                if button is not None and button.winfo_exists():
+                    button.config(text="★" if self._is_favorite(slug, category) else "☆")
+            if getattr(self, "current_page", None) == "favorites":
+                self._refresh_favorites_page()
+
+    def _build_favorites_page(self):
+        page = tk.Frame(self.root, bg=PAGE_BG, highlightthickness=0)
+        card = self._card(page)
+        card.pack(fill="both", expand=True, padx=22, pady=22)
+        self._caption(card, "СОХРАНЁННЫЕ ПРОЕКТЫ").pack(anchor="w", padx=18, pady=(16, 4))
+        tk.Label(card, text="Моды, ресурспаки и шейдеры, отмеченные звёздочкой.",
+                 font=("Segoe UI", 9), fg="#B9ADCF", bg=CARD_BG).pack(anchor="w", padx=18, pady=(0, 10))
+        self.favorites_list = tk.Frame(card, bg=CARD_BG)
+        self.favorites_list.pack(fill="both", expand=True, padx=18, pady=(0, 16))
+        self.favorites = self._load_favorites()
+        return page
+
+    def _refresh_favorites_page(self):
+        if not hasattr(self, "favorites_list"):
+            return
+        for child in self.favorites_list.winfo_children():
+            child.destroy()
+        self.favorites = self._load_favorites()
+        if not self.favorites:
+            tk.Label(self.favorites_list, text="Пока пусто. Нажми ☆ на карточке проекта в каталоге.",
+                     font=("Segoe UI", 10), fg="#A99BCB", bg=CARD_BG).pack(anchor="w", pady=12)
+            return
+        labels = {"mod": "Мод", "resourcepack": "Ресурспак", "shader": "Шейдер"}
+        for item in self.favorites:
+            row = tk.Frame(self.favorites_list, bg="#171329", highlightthickness=1,
+                           highlightbackground="#38285D")
+            row.pack(fill="x", pady=4)
+            info = tk.Frame(row, bg="#171329")
+            info.pack(side="left", fill="x", expand=True, padx=12, pady=9)
+            tk.Label(info, text=item.get("title") or item.get("slug", "Проект"),
+                     font=("Segoe UI", 10, "bold"), fg=TEXT_COLOR, bg="#171329",
+                     anchor="w").pack(fill="x")
+            meta = f"{labels.get(item.get('category'), 'Проект')} · {item.get('author', 'Автор неизвестен')}"
+            tk.Label(info, text=meta, font=("Segoe UI", 8), fg="#A99BCB",
+                     bg="#171329", anchor="w").pack(fill="x", pady=(3, 0))
+            self._small_button(row, "Убрать",
+                               lambda key=item.get("key"): self._remove_favorite(key),
+                               bg="#30204D").pack(side="right", padx=10, pady=8)
+
+    def _remove_favorite(self, key):
+        self.favorites = [item for item in self._load_favorites() if item.get("key") != key]
+        if self._save_favorites():
+            self._refresh_favorites_page()
+
     def _render_mod_cards(self):
         if not hasattr(self, "mod_cards_inner"):
             return
@@ -4986,8 +5089,12 @@ class AuraLauncher:
                                          lambda project=slug: self._install_mod_card(project),
                                          bg="#6B32E8")
             install.pack(side="right")
+            fav = self._small_button(bottom, "★" if self._is_favorite(slug, self.mod_category) else "☆",
+                                     lambda project=slug, category=self.mod_category: self._toggle_favorite(project, category),
+                                     bg="#30204D", fg="#E8D8FF")
+            fav.pack(side="right", padx=(0, 6))
             self.mod_card_widgets[slug] = {"frame": card, "icon": icon_label,
-                                           "status": status, "install": install}
+                                           "status": status, "install": install, "favorite": fav}
             for widget in (card, top, icon_label, heading):
                 widget.bind("<Button-1>", lambda _event, project=slug: self._select_mod_card(project))
         self.mod_cards_inner.update_idletasks()
