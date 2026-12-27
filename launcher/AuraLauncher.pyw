@@ -3937,11 +3937,21 @@ class AuraLauncher:
                 deps = manifest.get("dependencies", {})
                 if deps.get("minecraft") != self.mc_ver:
                     raise RuntimeError(f"Сборка рассчитана на Minecraft {deps.get('minecraft')}, выбран {self.mc_ver}")
-                if not deps.get("fabric-loader"):
+                loader_version = deps.get("fabric-loader")
+                if not loader_version:
                     raise RuntimeError("Поддерживается импорт только сборок Fabric. Forge/NeoForge/Quilt пока не поддерживаются.")
+                if not re.fullmatch(r"[0-9A-Za-z.+-]{1,40}", str(loader_version)):
+                    raise RuntimeError("В манифесте указан некорректный Fabric Loader")
+                # Устанавливаем именно ту версию Fabric Loader, которую требует сборка.
+                minecraft_launcher_lib.fabric.install_fabric(
+                    self.mc_ver, self.mc_dir, loader_version=loader_version,
+                    callback=self._progress_callback(), java=self._find_java(self.mc_ver)
+                )
+                profile_id = f"fabric-loader-{loader_version}-{self.mc_ver}"
+                self.root.after(0, lambda v=profile_id: (self.version_var.set(v), self._refresh_versions()))
                 mod_files = []
                 for entry in manifest.get("files", []):
-                    env = entry.get("env", {})
+                    env = entry.get("env") or {}
                     if env.get("client") == "unsupported":
                         continue
                     rel = entry.get("path", "").replace("\\", "/")
