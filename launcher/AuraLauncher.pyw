@@ -4227,6 +4227,8 @@ class AuraLauncher:
             self.mod_category = category
             self.mod_offset = 0
             self.mod_loaded = False
+            if hasattr(self, "mod_loader_box"):
+                self.mod_loader_box.config(state="readonly" if category == "mod" else "disabled")
             titles = {"mod": "МОДЫ", "resourcepack": "РЕСУРСПАКИ", "shader": "ШЕЙДЕРЫ"}
             self.mod_title_label.config(text=titles[category])
             self.mod_tree.delete(*self.mod_tree.get_children())
@@ -5084,7 +5086,9 @@ class AuraLauncher:
                 if loader_tag:
                     loader_facets.append([f"categories:{loader_tag}"])
             base_facets.extend(loader_facets)
-            facet_options = ([[[f"versions:{mc}"], *base_facets], base_facets]
+            # Не снимаем выбранный фильтр автоматически: пустая выдача
+            # должна означать, что подходящих проектов действительно не найдено.
+            facet_options = ([[[f"versions:{mc}"], *base_facets]]
                              if selected_version != "Все версии" else [base_facets])
             hits, total, error = [], 0, None
             last_error = None
