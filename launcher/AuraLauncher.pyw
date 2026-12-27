@@ -4281,6 +4281,29 @@ class AuraLauncher:
         content.bind("<Configure>", update_scroll_region)
         canvas.bind("<Configure>", resize_content)
 
+        def on_mousewheel(event):
+            # Поддержка колеса мыши на Windows/macOS и Linux.
+            if getattr(event, "num", None) == 4:
+                canvas.yview_scroll(-3, "units")
+            elif getattr(event, "num", None) == 5:
+                canvas.yview_scroll(3, "units")
+            elif getattr(event, "delta", 0):
+                step = -1 if event.delta > 0 else 1
+                canvas.yview_scroll(step * max(1, abs(int(event.delta)) // 120), "units")
+
+        def enable_mousewheel(_event=None):
+            canvas.bind_all("<MouseWheel>", on_mousewheel)
+            canvas.bind_all("<Button-4>", on_mousewheel)
+            canvas.bind_all("<Button-5>", on_mousewheel)
+
+        def disable_mousewheel(_event=None):
+            canvas.unbind_all("<MouseWheel>")
+            canvas.unbind_all("<Button-4>")
+            canvas.unbind_all("<Button-5>")
+
+        canvas.bind("<Enter>", enable_mousewheel)
+        canvas.bind("<Leave>", disable_mousewheel)
+
         card = self._card(content)
         card.pack(fill="x", padx=12, pady=12)
         self._caption(card, "НАСТРОЙКИ").pack(anchor="w", padx=18, pady=(16, 0))
