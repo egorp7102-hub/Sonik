@@ -269,6 +269,8 @@ public class AuraScreen extends Screen {
                 list(out, "Цвет экрана", "Цветовой фильтр поверх картинки", TONES, () -> c.screenTone, v -> c.screenTone = v);
                 list(out, "Сила цвета", "Насколько сильный фильтр", STRENGTH, () -> c.toneStrength, v -> c.toneStrength = v);
                 toggle(out, "Тёмные края", "Виньетка по краям", () -> c.vignette, () -> c.vignette = !c.vignette);
+                toggle(out, "Пульс Aura", "Мягкое анимированное кольцо вокруг прицела", () -> c.auraPulse, () -> c.auraPulse = !c.auraPulse);
+                list(out, "Сила пульса", "Интенсивность свечения кольца: слабая, обычная, яркая", new String[]{"слабая", "обычная", "яркая"}, () -> Math.max(0, Math.min(2, c.auraPulseStrength - 1)), v -> c.auraPulseStrength = v + 1);
                 toggle(out, "Яркость (G)", "Полная яркость без ночного зрения у других", () -> c.fullBright, () -> c.fullBright = !c.fullBright);
                 toggle(out, "Уровень освещения", "Показывает свет блоков и неба", () -> c.lightLevel, () -> c.lightLevel = !c.lightLevel);
                 toggle(out, "Обводка блока", "Фиолетовая обводка блока под прицелом", () -> c.outline, () -> c.outline = !c.outline);
