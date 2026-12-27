@@ -14,6 +14,7 @@ import threading
 import time
 import tkinter as tk
 from tkinter import filedialog, messagebox, simpledialog, ttk
+import tkinter.font as tkfont
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -98,35 +99,181 @@ else:
 LOG_FILE = os.path.join(DATA_DIR, "aura_game.log")
 
 
-if IS_MAC:
-    class Button(tk.Label):
-        """Плоская кнопка: на macOS обычный tk.Button не принимает цвета."""
+class AuraButton(tk.Canvas):
+    """Canvas-кнопка Aura со скруглёнными углами."""
 
-        def __init__(self, master=None, **kw):
-            self._command = kw.pop("command", None)
-            kw.pop("activebackground", None)
-            kw.pop("activeforeground", None)
-            kw.setdefault("padx", 10)
-            kw.setdefault("pady", 4)
-            kw.pop("bd", None)
-            kw["cursor"] = "pointinghand"
-            super().__init__(master, **kw)
-            self.bind("<Button-1>", self._clicked)
+    def __init__(self, master=None, **kw):
+        self._text = kw.pop("text", "")
+        self._command = kw.pop("command", None)
+        self._bg = kw.pop("bg", "#262B45")
+        self._fg = kw.pop("fg", TEXT_COLOR)
+        self._active_bg = kw.pop("activebackground", "#403064")
+        self._active_fg = kw.pop("activeforeground", self._fg)
+        self._font = kw.pop("font", ("Segoe UI", 9, "bold"))
+        self._padx, self._pady = int(kw.pop("padx", 12)), int(kw.pop("pady", 5))
+        self._state = kw.pop("state", "normal")
+        self._outline = kw.pop("highlightbackground", "#65469A")
+        self._hover = self._pressed = False
+        cursor = kw.pop("cursor", "hand2")
+        for k in ("relief", "bd", "activeborderwidth"):
+            kw.pop(k, None)
+        try:
+            parent_bg = master.cget("bg")
+        except (AttributeError, tk.TclError):
+            parent_bg = SIDE_BG
+        self._font_obj = tkfont.Font(master=master, font=self._font)
+        width = kw.pop("width", None) or max(42, self._font_obj.measure(self._text)+self._padx*2+18)
+        height = kw.pop("height", None) or max(30, self._font_obj.metrics("linespace")+self._pady*2+10)
+        super().__init__(master, bg=parent_bg, width=width, height=height,
+                         bd=0, highlightthickness=0, cursor=cursor, takefocus=1, **kw)
+        self.bind("<Configure>", self._draw)
+        self.bind("<Enter>", lambda _e: self._set_hover(True))
+        self.bind("<Leave>", lambda _e: self._set_hover(False))
+        self.bind("<ButtonPress-1>", self._press)
+        self.bind("<ButtonRelease-1>", self._release)
+        self.bind("<Return>", self._release)
+        self.bind("<space>", self._release)
+        self._draw()
 
-        def _clicked(self, _event=None):
-            if str(self.cget("state")) != "disabled" and self._command:
-                self._command()
+    def _set_hover(self, value):
+        self._hover = value
+        if not value:
+            self._pressed = False
+        self._draw()
 
-        def configure(self, cnf=None, **kw):
-            if "command" in kw:
-                self._command = kw.pop("command")
-            kw.pop("activebackground", None)
-            kw.pop("activeforeground", None)
-            return super().configure(cnf, **kw) if (cnf or kw) else None
+    def _press(self, _event=None):
+        if self._state != "disabled":
+            self._pressed = True
+            self._draw()
 
-        config = configure
-else:
-    Button = tk.Button
+    def _release(self, _event=None):
+        pressed = self._pressed
+        self._pressed = False
+        self._draw()
+        if pressed and self._state != "disabled" and self._command:
+            self._command()
+
+    def _draw(self, _event=None):
+        self.delete("aura-button")
+        w = max(2, self.winfo_width(), int(float(super().cget("width"))))
+        h = max(2, self.winfo_height(), int(float(super().cget("height"))))
+        r = min(12, max(5, h//3), w//4)
+        pts = [r,1,w-r,1,w-1,r,w-1,h-r,w-r,h-1,r,h-1,1,h-r,1,r]
+        fill = self._active_bg if (self._hover or self._pressed) else self._bg
+        fg = self._active_fg if self._hover else self._fg
+        if self._state == "disabled":
+            fill, fg = "#292536", "#777184"
+        self.create_polygon(pts, smooth=True, splinesteps=20, fill=fill,
+                            outline=self._outline, width=1, tags="aura-button")
+        self.create_text(w/2, h/2, text=self._text, font=self._font, fill=fg, tags="aura-button")
+
+    def configure(self, cnf=None, **kw):
+        if cnf is not None and not isinstance(cnf, dict):
+            return super().configure(cnf)
+        opts = dict(cnf or {})
+        opts.update(kw)
+        canvas_opts = {}
+        for k, v in opts.items():
+            if k == "text": self._text = v
+            elif k == "command": self._command = v
+            elif k == "bg": self._bg = v
+            elif k == "fg": self._fg = v
+            elif k == "activebackground": self._active_bg = v
+            elif k == "activeforeground": self._active_fg = v
+            elif k == "font":
+                self._font = v
+                self._font_obj = tkfont.Font(master=self, font=v)
+            elif k == "padx": self._padx = int(v)
+            elif k == "pady": self._pady = int(v)
+            elif k == "state": self._state = v
+            elif k == "highlightbackground": self._outline = v
+            elif k in ("relief", "bd", "activeborderwidth", "highlightcolor", "highlightthickness"): pass
+            else: canvas_opts[k] = v
+        if canvas_opts: super().configure(**canvas_opts)
+        if any(k in opts for k in ("text","font","padx","pady")):
+            super().configure(width=max(42,self._font_obj.measure(self._text)+self._padx*2+18),
+                              height=max(30,self._font_obj.metrics("linespace")+self._pady*2+10))
+        self._draw()
+
+    config = configure
+
+    def cget(self, key):
+        props = {"state":self._state,"text":self._text,"command":self._command,"bg":self._bg,"fg":self._fg}
+        return props[key] if key in props else super().cget(key)
+
+
+class AuraEntry(tk.Frame):
+    """Поле ввода с закруглённой рамкой."""
+
+    def __init__(self, master=None, **kw):
+        self._fill = kw.pop("bg", "#0B0E15")
+        try: frame_bg = master.cget("bg")
+        except (AttributeError, tk.TclError): frame_bg = SIDE_BG
+        for k in ("relief","bd","highlightthickness"): kw.pop(k, None)
+        chars = kw.get("width", 20)
+        super().__init__(master, bg=frame_bg, bd=0, highlightthickness=0,
+                         height=38, width=max(150,int(chars)*9))
+        self.pack_propagate(False)
+        self.surface = tk.Canvas(self,bg=frame_bg,bd=0,highlightthickness=0)
+        self.surface.place(x=0,y=0,relwidth=1,relheight=1)
+        self.entry = tk.Entry(self,bg=self._fill,bd=0,relief="flat",highlightthickness=0,**kw)
+        self.entry.place(x=10,y=4,relwidth=1,relheight=1,width=-20,height=-8)
+        tk.Frame.bind(self,"<Configure>",self._redraw)
+        self.entry.bind("<FocusIn>",lambda _e:self._redraw("#8B5CF6"))
+        self.entry.bind("<FocusOut>",lambda _e:self._redraw("#39285F"))
+
+    def _redraw(self, color="#39285F"):
+        w,h=max(2,self.winfo_width()),max(2,self.winfo_height())
+        r=min(11,h//3,w//5)
+        pts=[r,1,w-r,1,w-1,r,w-1,h-r,w-r,h-1,r,h-1,1,h-r,1,r]
+        self.surface.delete("field")
+        self.surface.create_polygon(pts,smooth=True,splinesteps=20,fill=self._fill,
+                                    outline=color,width=1,tags="field")
+
+    def get(self): return self.entry.get()
+    def insert(self,index,value): return self.entry.insert(index,value)
+    def delete(self,first,last=None): return self.entry.delete(first,last) if last is not None else self.entry.delete(first)
+    def bind(self,sequence=None,func=None,add=None): return self.entry.bind(sequence,func,add)
+    def focus_set(self): return self.entry.focus_set()
+
+
+class AuraCombo(tk.Frame):
+    """Закруглённая оболочка вокруг ttk.Combobox."""
+
+    def __init__(self, master=None, **kw):
+        try: frame_bg = master.cget("bg")
+        except (AttributeError, tk.TclError): frame_bg = SIDE_BG
+        style_name = kw.pop("style","Aura.Inner.TCombobox")
+        chars = int(kw.get("width",20))
+        super().__init__(master,bg=frame_bg,bd=0,highlightthickness=0,
+                         height=38,width=max(130,chars*9+28))
+        self.pack_propagate(False)
+        self.surface=tk.Canvas(self,bg=frame_bg,bd=0,highlightthickness=0)
+        self.surface.place(x=0,y=0,relwidth=1,relheight=1)
+        self.combo=ttk.Combobox(self,style=style_name,**kw)
+        self.combo.place(x=7,y=3,relwidth=1,relheight=1,width=-14,height=-6)
+        tk.Frame.bind(self,"<Configure>",self._redraw)
+        self.combo.bind("<FocusIn>",lambda _e:self._redraw("#8B5CF6"))
+        self.combo.bind("<FocusOut>",lambda _e:self._redraw())
+
+    def _redraw(self,color="#39285F"):
+        w,h=max(2,self.winfo_width()),max(2,self.winfo_height())
+        r=min(11,h//3,w//5)
+        pts=[r,1,w-r,1,w-1,r,w-1,h-r,w-r,h-1,r,h-1,1,h-r,1,r]
+        self.surface.delete("field")
+        self.surface.create_polygon(pts,smooth=True,splinesteps=20,fill="#0B0E15",
+                                    outline=color,width=1,tags="field")
+
+    def bind(self,sequence=None,func=None,add=None): return self.combo.bind(sequence,func,add)
+    def configure(self,cnf=None,**kw): return self.combo.configure(cnf,**kw)
+    config=configure
+    def cget(self,key): return self.combo.cget(key)
+    def get(self): return self.combo.get()
+    def set(self,value): return self.combo.set(value)
+    def current(self,newindex=None): return self.combo.current(newindex)
+
+
+Button = AuraButton
 
 
 def open_folder(path):
@@ -3574,8 +3721,16 @@ class AuraLauncher:
         style.configure("TCombobox", fieldbackground="#0B0E15", background="#1E2133", foreground="#FFFFFF",
                         arrowcolor="#A5B4FC", bordercolor="#2A2147", lightcolor="#0B0E15", darkcolor="#0B0E15",
                         selectbackground="#0B0E15", selectforeground="#FFFFFF", padding=6)
+        style.configure("Aura.Inner.TCombobox", fieldbackground="#0B0E15", background="#0B0E15",
+                        foreground="#FFFFFF", arrowcolor="#C4A5FF", borderwidth=0, relief="flat",
+                        padding=5, arrowsize=13)
+        style.map("Aura.Inner.TCombobox",
+                  fieldbackground=[("readonly", "#0B0E15"), ("disabled", "#151229")],
+                  foreground=[("readonly", "#FFFFFF"), ("disabled", "#777184")],
+                  selectbackground=[("readonly", "#0B0E15")],
+                  selectforeground=[("readonly", "#FFFFFF")])
         style.configure("Aura.Treeview", background="#0B0E15", fieldbackground="#0B0E15", foreground="#FFFFFF",
-                        rowheight=26, borderwidth=0, font=("Segoe UI", 10))
+                        rowheight=48, borderwidth=0, font=("Segoe UI", 10))
         style.configure("Aura.Treeview.Heading", background="#1E2133", foreground="#A5B4FC", relief="flat",
                         font=("Segoe UI", 9, "bold"))
         style.map("Aura.Treeview", background=[("selected", "#6B32E8")], foreground=[("selected", "#FFFFFF")])
@@ -3586,33 +3741,40 @@ class AuraLauncher:
         self.root.option_add("*TCombobox*Listbox.selectBackground", "#6B32E8")
         self.root.option_add("*TCombobox*Listbox.selectForeground", "#FFFFFF")
 
-    def _card(self, parent):
-        # Рисуем фон карточки на Canvas: скругление остаётся видимым по краям,
-        # а обычные Tk-виджеты внутри продолжают работать без изменения логики.
-        card = tk.Frame(parent, bg=PAGE_BG, bd=0, highlightthickness=0)
+    def _rounded_surface(self,parent,fill=CARD_BG,outline="#35265A",base=None,radius=18):
+        """Контейнер с округлённым фоном."""
+        if base is None:
+            try: base=parent.cget("bg")
+            except (AttributeError,tk.TclError): base=PAGE_BG
+        surface=tk.Frame(parent,bg=base,bd=0,highlightthickness=0)
+        def redraw(_event=None):
+            w,h=max(2,surface.winfo_width()),max(2,surface.winfo_height())
+            r=min(radius,max(5,h//3),max(5,w//5))
+            pts=[r,1,w-r,1,w-1,r,w-1,h-r,w-r,h-1,r,h-1,1,h-r,1,r]
+            canvas.delete("rounded-surface")
+            canvas.create_polygon(pts,smooth=True,splinesteps=24,fill=fill,
+                                  outline=outline,width=1,tags="rounded-surface")
+        canvas=tk.Canvas(surface,bg=base,bd=0,highlightthickness=0)
+        canvas.place(x=0,y=0,relwidth=1,relheight=1)
+        surface.bind("<Configure>",redraw)
+        surface._aura_background=canvas
+        return surface
 
-        def redraw(event=None):
-            width = max(2, card.winfo_width())
-            height = max(2, card.winfo_height())
-            canvas.delete("rounded-card")
-            radius = min(18, width // 5, height // 5)
-            points = [
-                radius, 1, width-radius, 1, width-1, radius,
-                width-1, height-radius, width-radius, height-1,
-                radius, height-1, 1, height-radius, 1, radius
-            ]
-            canvas.create_polygon(
-                points, smooth=True, splinesteps=24,
-                fill=CARD_BG, outline="#35265A", width=1,
-                tags="rounded-card"
-            )
-            canvas.tag_lower("rounded-card")
+    def _card(self,parent):
+        return self._rounded_surface(parent,fill=CARD_BG,outline="#35265A",base=PAGE_BG,radius=18)
 
-        canvas = tk.Canvas(card, bg=PAGE_BG, bd=0, highlightthickness=0)
-        canvas.place(x=0, y=0, relwidth=1, relheight=1)
-        card.bind("<Configure>", redraw)
-        card._aura_background = canvas
-        return card
+    @staticmethod
+    def _rounded_nav_surface(row,color):
+        canvas=getattr(row,"_aura_bg_canvas",None)
+        if canvas is None: return
+        row._aura_bg_fill=color
+        w,h=max(2,row.winfo_width()),max(2,row.winfo_height())
+        r=min(12,max(5,h//3),max(5,w//5))
+        pts=[r,1,w-r,1,w-1,r,w-1,h-r,w-r,h-1,r,h-1,1,h-r,1,r]
+        canvas.delete("nav-surface")
+        canvas.create_polygon(pts,smooth=True,splinesteps=18,fill=color,
+                              outline="#493477" if color!=SIDE_BG else "",width=1,
+                              tags="nav-surface")
 
     @staticmethod
     def _small_button(parent, text, command, bg="#262B45", fg=TEXT_COLOR, **extra):
@@ -3676,6 +3838,11 @@ class AuraLauncher:
         for key, glyph, title in entries:
             row = tk.Frame(side, bg=SIDE_BG, cursor="hand2")
             row.pack(fill="x", padx=11, pady=3)
+            row_bg=tk.Canvas(row,bg=SIDE_BG,bd=0,highlightthickness=0)
+            row_bg.place(x=0,y=0,relwidth=1,relheight=1)
+            row._aura_bg_canvas=row_bg
+            row._aura_bg_fill=SIDE_BG
+            row.bind("<Configure>",lambda _e,r=row:self._rounded_nav_surface(r,r._aura_bg_fill))
             bar = tk.Frame(row, bg=SIDE_BG, width=3)
             bar.pack(side="left", fill="y", padx=(5, 8), pady=7)
             icon = tk.Label(row, text=glyph, font=("Segoe UI Symbol", 17, "bold"),
@@ -3698,8 +3865,8 @@ class AuraLauncher:
             return
         row, bar, icon, label = self.nav_items[key]
         color = "#14102A" if inside else SIDE_BG
-        for widget in (row, bar, icon, label):
-            widget.config(bg=color)
+        self._rounded_nav_surface(row,color)
+        for widget in (bar,icon,label): widget.config(bg=color)
 
     def _nav(self, key):
         if key == "profile":
@@ -3707,7 +3874,8 @@ class AuraLauncher:
             for name, (row, bar, icon, label) in self.nav_items.items():
                 active = name == key
                 bg = "#1A1530" if active else SIDE_BG
-                row.config(bg=bg); bar.config(bg=ACCENT_HEX if active else SIDE_BG)
+                self._rounded_nav_surface(row,bg)
+                bar.config(bg=ACCENT_HEX if active else SIDE_BG)
                 icon.config(bg=bg, fg="#E4D3FF" if active else "#B995FF")
                 label.config(bg=bg, fg=TEXT_COLOR if active else SUBTEXT_COLOR)
             return
@@ -3735,7 +3903,7 @@ class AuraLauncher:
         for name, (row, bar, icon, label) in self.nav_items.items():
             active = name == key
             bg = "#241442" if active else SIDE_BG
-            row.config(bg=bg)
+            self._rounded_nav_surface(row,bg)
             bar.config(bg="#A56BFF" if active else SIDE_BG)
             icon.config(bg=bg, fg="#F0E5FF" if active else "#B995FF")
             label.config(bg=bg, fg=TEXT_COLOR if active else SUBTEXT_COLOR)
@@ -3805,7 +3973,7 @@ class AuraLauncher:
         self._set_performance_mode()
 
     def _build_about(self):
-        page = tk.Frame(self.root, bg=PAGE_BG, highlightthickness=1, highlightbackground="#2A2147")
+        page = tk.Frame(self.root, bg=PAGE_BG, highlightthickness=0)
         card = self._card(page)
         card.pack(fill="x", padx=22, pady=22)
         self._caption(card, "AURA LAUNCHER").pack(anchor="w", padx=18, pady=(18, 8))
@@ -3897,7 +4065,7 @@ class AuraLauncher:
         version_row.pack(fill="x", padx=24, pady=(0, 10))
         tk.Label(version_row, text="🟩  MINECRAFT  ·  ВЕРСИЯ", font=("Segoe UI", 9, "bold"),
                  fg="#C7A9FF", bg=PAGE_BG).pack(side="left")
-        self.home_version_combo = ttk.Combobox(
+        self.home_version_combo = AuraCombo(
             version_row, textvariable=self.mc_ver_var, values=MC_VERSIONS,
             state="readonly", width=13, font=("Segoe UI", 10))
         self.home_version_combo.pack(side="right", ipady=3)
@@ -3913,21 +4081,19 @@ class AuraLauncher:
         profile.grid(row=0, column=0, sticky="nsew", padx=(0, 6))
         tk.Label(profile, text="♙  АККАУНТ И ПРОФИЛЬ", font=("Segoe UI", 9, "bold"),
                  fg="#B99BFF", bg=CARD_BG).pack(anchor="w", padx=16, pady=(13, 8))
-        self.nick_entry = tk.Entry(profile, font=("Segoe UI", 11), bg="#0B0E15",
+        self.nick_entry = AuraEntry(profile, font=("Segoe UI", 11), bg="#0B0E15",
                                    fg=TEXT_COLOR, insertbackground=TEXT_COLOR,
                                    relief="flat", bd=7)
         self.nick_entry.insert(0, "Player")
         self.nick_entry.pack(fill="x", padx=16, pady=(0, 7))
-        self.account_combo = ttk.Combobox(profile, state="readonly", font=("Segoe UI", 9))
+        self.account_combo = AuraCombo(profile, state="readonly", font=("Segoe UI", 9))
         self.account_combo.pack(fill="x", padx=16, pady=(0, 7), ipady=2)
         self.account_combo.bind("<<ComboboxSelected>>", self._on_account_selected)
         account_actions = tk.Frame(profile, bg=CARD_BG)
         account_actions.pack(fill="x", padx=16, pady=(0, 13))
-        type_menu = tk.OptionMenu(account_actions, self.account_type_var, "Офлайн", "Ely.by")
-        type_menu.config(bg="#24203A", fg=TEXT_COLOR, activebackground="#332A50",
-                         activeforeground=TEXT_COLOR, relief="flat",
-                         highlightthickness=0, font=("Segoe UI", 8, "bold"))
-        type_menu["menu"].config(bg="#0B0E15", fg=TEXT_COLOR)
+        type_menu = AuraCombo(account_actions,textvariable=self.account_type_var,
+                              values=("Офлайн","Ely.by"),state="readonly",
+                              width=9,font=("Segoe UI",8,"bold"))
         type_menu.pack(side="left")
         self._small_button(account_actions, "＋ Добавить",
                            self.add_or_login_account, bg="#302052").pack(side="left", padx=6)
@@ -3963,8 +4129,7 @@ class AuraLauncher:
         # Fabric и открытия папки игры остаются во вкладке «Версии».
         bottom = tk.Frame(page, bg=PAGE_BG)
         bottom.pack(fill="x", padx=24, pady=(0, 8))
-        news = tk.Frame(bottom, bg="#17102A", highlightthickness=1,
-                        highlightbackground="#56358C")
+        news = self._rounded_surface(bottom,fill="#17102A",outline="#56358C",base=PAGE_BG,radius=16)
         news.pack(fill="both", expand=True)
         news_head = tk.Frame(news, bg="#17102A")
         news_head.pack(fill="x", padx=14, pady=(10, 5))
@@ -3979,8 +4144,7 @@ class AuraLauncher:
             ("Каталог Modrinth", "Моды, ресурспаки и шейдеры по отдельным разделам."),
             ("Производительность", "Четыре режима настройки графики и ресурсов."),
         ):
-            item = tk.Frame(news_cards, bg="#211638", highlightthickness=1,
-                            highlightbackground="#39265E")
+            item = self._rounded_surface(news_cards,fill="#211638",outline="#39265E",base="#17102A",radius=13)
             item.pack(side="left", fill="both", expand=True, padx=3)
             tk.Label(item, text="✦", font=("Segoe UI", 16, "bold"),
                      fg="#B995FF", bg="#211638").pack(anchor="w", padx=10, pady=(7, 0))
@@ -4008,16 +4172,16 @@ class AuraLauncher:
         return page
 
     def _build_versions(self):
-        page = tk.Frame(self.root, bg=PAGE_BG, highlightthickness=1, highlightbackground="#2A2147")
+        page = tk.Frame(self.root, bg=PAGE_BG, highlightthickness=0)
         card = self._card(page)
         card.pack(fill="x", padx=22, pady=22)
         self._caption(card, "ВЕРСИЯ MINECRAFT").pack(anchor="w", padx=18, pady=(16, 6))
-        mc_box = ttk.Combobox(card, textvariable=self.mc_ver_var, values=MC_VERSIONS, state="readonly",
+        mc_box = AuraCombo(card, textvariable=self.mc_ver_var, values=MC_VERSIONS, state="readonly",
                               font=("Segoe UI", 10))
         mc_box.pack(fill="x", padx=18)
         mc_box.bind("<<ComboboxSelected>>", self._change_mc_version)
         self._caption(card, "УСТАНОВЛЕННАЯ ВЕРСИЯ").pack(anchor="w", padx=18, pady=(14, 6))
-        self.version_combo = ttk.Combobox(card, textvariable=self.version_var, state="readonly",
+        self.version_combo = AuraCombo(card, textvariable=self.version_var, state="readonly",
                                           font=("Segoe UI", 10))
         self.version_combo.pack(fill="x", padx=18)
         buttons = tk.Frame(card, bg=CARD_BG)
@@ -4040,7 +4204,7 @@ class AuraLauncher:
         self.mod_category = "mod"
         self.mod_page_busy = False
         self.mod_request_id = 0
-        page = tk.Frame(self.root, bg=PAGE_BG, highlightthickness=1, highlightbackground="#2A2147")
+        page = tk.Frame(self.root, bg=PAGE_BG, highlightthickness=0)
         card = self._card(page)
         card.pack(fill="both", expand=True, padx=22, pady=22)
         self.mod_title_label = self._caption(card, "МОДЫ")
@@ -4052,12 +4216,12 @@ class AuraLauncher:
         self.mod_sort_var = tk.StringVar(value="Популярные")
         self.mod_sort_values = {"По релевантности": "relevance", "Популярные": "downloads",
                                 "Новые": "newest", "По подпискам": "follows"}
-        entry = tk.Entry(bar, textvariable=self.mod_query, bg="#0B0E15", fg=TEXT_COLOR, insertbackground=TEXT_COLOR,
+        entry = AuraEntry(bar, textvariable=self.mod_query, bg="#0B0E15", fg=TEXT_COLOR, insertbackground=TEXT_COLOR,
                          relief="flat", font=("Segoe UI", 10))
         entry.pack(side="left", fill="x", expand=True, ipady=6)
         entry.bind("<Return>", lambda _e: self._search_mods(reset=True))
         self._small_button(bar, "Найти", lambda: self._search_mods(reset=True), bg="#6B32E8").pack(side="left", padx=(8, 0))
-        sort_box = ttk.Combobox(bar, textvariable=self.mod_sort_var, values=list(self.mod_sort_values),
+        sort_box = AuraCombo(bar, textvariable=self.mod_sort_var, values=list(self.mod_sort_values),
                                 state="readonly", width=17, font=("Segoe UI", 9))
         sort_box.pack(side="left", padx=(8, 0))
         sort_box.bind("<<ComboboxSelected>>", lambda _e: self._search_mods(reset=True))
@@ -4065,16 +4229,18 @@ class AuraLauncher:
         self.mod_icon_cache = {}
         self.mod_icon_pending = set()
         self.mod_icon_refs = {}
+        self.mod_icon_placeholders = {}
         self.mod_icons_dir = os.path.join(DATA_DIR, "modrinth_icons")
         os.makedirs(self.mod_icons_dir, exist_ok=True)
 
         tree = ttk.Treeview(card, columns=("name", "author", "downloads"), show="tree headings", height=10,
                             style="Aura.Treeview", selectmode="browse")
         tree.heading("#0", text="", anchor="center")
-        tree.column("#0", width=42, minwidth=42, stretch=False, anchor="center")
-        for key, title, width in (("name", "Проект", 260), ("author", "Автор", 140), ("downloads", "Скачиваний", 110)):
-            tree.heading(key, text=title)
-            tree.column(key, width=width, anchor="w")
+        tree.column("#0",width=52,minwidth=52,stretch=False,anchor="center")
+        for key,title,width in (("name","Проект",330),("author","Автор",150),("downloads","Скачиваний",115)):
+            tree.heading(key,text=title)
+            tree.column(key,width=width,minwidth=90 if key=="name" else 70,
+                        stretch=(key=="name"),anchor="w")
         tree.pack(fill="both", expand=True, padx=18, pady=(10, 0))
         tree.bind("<<TreeviewSelect>>", self._show_mod_desc)
         self.mod_tree = tree
@@ -4133,6 +4299,7 @@ class AuraLauncher:
             facet_options = [[[f"versions:{mc}"], *base_facets], base_facets]
             hits, total, error = [], 0, None
             last_error = None
+            response_succeeded = False
             for facets in facet_options:
                 params = {
                     "query": query,
@@ -4148,11 +4315,12 @@ class AuraLauncher:
                         payload = json.loads(resp.read().decode("utf-8"))
                     hits = payload.get("hits", [])
                     total = int(payload.get("total", 0))
+                    response_succeeded = True
                     if hits or facets is facet_options[-1]:
                         break
                 except Exception as exc:
                     last_error = exc
-            if last_error and not hits:
+            if not response_succeeded and last_error:
                 error = last_error
             try:
                 self.root.after(0, lambda rid=request_id: self._fill_mods(
@@ -4171,9 +4339,10 @@ class AuraLauncher:
         self.mod_info = {}
         if error:
             message = f"Не удалось загрузить каталог: {error}"
-            self.mod_tree.insert("", "end", iid="__error__", values=(message, "", ""))
-            self.mod_desc.config(text=message)
-            self.mod_prev_btn.config(state="normal" if offset > 0 else "disabled")
+            self.mod_tree.insert("", "end", iid="__error__",values=("Ошибка загрузки",str(error),""))
+            self.mod_page_label.config(text="Каталог недоступен")
+            self.mod_desc.config(text=message+" Проверь подключение к интернету и повтори поиск.")
+            self.mod_prev_btn.config(state="normal" if offset>0 else "disabled")
             self.mod_next_btn.config(state="disabled")
             return
         self.mod_total = total
@@ -4183,11 +4352,17 @@ class AuraLauncher:
             if not slug:
                 continue
             self.mod_info[slug] = hit
-            downloads = f"{int(hit.get('downloads', 0)):,}".replace(",", " ")
-            icon = self.mod_icon_refs.get(slug)
-            self.mod_tree.insert("", "end", iid=slug, image=icon,
-                                 values=(hit.get("title", slug), hit.get("author", ""), downloads))
-            icon_url = hit.get("icon_url")
+            downloads=f"{int(hit.get('downloads',0)):,}".replace(","," ")
+            icon=self.mod_icon_refs.get(slug)
+            if icon is None:
+                icon=self.mod_icon_placeholders.get(slug)
+                if icon is None:
+                    icon=self._make_mod_placeholder()
+                    self.mod_icon_placeholders[slug]=icon
+            title=str(hit.get("title") or slug)
+            author=str(hit.get("author") or "Автор неизвестен")
+            self.mod_tree.insert("", "end", iid=slug,image=icon,values=(title,author,downloads))
+            icon_url=hit.get("icon_url")
             if icon_url:
                 self._queue_mod_icon(slug, icon_url)
         page_number = offset // self.mod_limit + 1
@@ -4205,6 +4380,17 @@ class AuraLauncher:
                  "datapack": "датапаков", "plugin": "плагинов", "modpack": "сборок"}
         self.mod_desc.config(text=f"Найдено {names.get(category, 'проектов')} для Minecraft {mc}: "
                                   f"{len(hits)} на этой странице. Выбери проект для описания.")
+
+    @staticmethod
+    def _make_mod_placeholder():
+        """Фирменная заглушка для проекта, пока не загрузилась его обложка."""
+        photo=tk.PhotoImage(width=36,height=36)
+        photo.put("#24183B",to=(0,0,36,36))
+        photo.put("#62439A",to=(2,2,34,4))
+        photo.put("#39265F",to=(2,32,34,34))
+        photo.put("#8B5CF6",to=(5,9,31,27))
+        photo.put("#C4A5FF",to=(9,13,27,23))
+        return photo
 
     def _queue_mod_icon(self, slug, icon_url):
         """Загружает миниатюру Modrinth в фоне; Tk/Pillow-объект создаётся только в GUI-потоке."""
@@ -4230,27 +4416,33 @@ class AuraLauncher:
 
         threading.Thread(target=worker, daemon=True).start()
 
-    def _apply_mod_icon(self, slug, cache_path, raw):
+    def _apply_mod_icon(self,slug,cache_path,raw):
         self.mod_icon_pending.discard(slug)
-        if Image is None or ImageTk is None:
-            return
         try:
-            image = Image.open(io.BytesIO(raw)).convert("RGBA")
-            image.thumbnail((28, 28), Image.Resampling.LANCZOS)
-            photo = ImageTk.PhotoImage(image)
-            if not os.path.isfile(cache_path):
-                image.save(cache_path, format="PNG")
-            self.mod_icon_refs[slug] = photo
-            self.mod_tree.item(slug, image=photo)
+            if Image is not None and ImageTk is not None:
+                image=Image.open(io.BytesIO(raw)).convert("RGBA")
+                image.thumbnail((36,36),Image.Resampling.LANCZOS)
+                photo=ImageTk.PhotoImage(image)
+                if not os.path.isfile(cache_path): image.save(cache_path,format="PNG")
+            else:
+                photo=tk.PhotoImage(data=base64.b64encode(raw))
+                while photo.width()>36 or photo.height()>36: photo=photo.subsample(2,2)
+                if not os.path.isfile(cache_path):
+                    with open(cache_path,"wb") as icon_file: icon_file.write(raw)
+            self.mod_icon_refs[slug]=photo
+            if self.mod_tree.exists(slug): self.mod_tree.item(slug,image=photo)
         except Exception:
+            # Заглушка остаётся на месте, если конкретная миниатюра не прочиталась.
             return
 
-    def _show_mod_desc(self, _event=None):
-        selected = self.mod_tree.selection()
+    def _show_mod_desc(self,_event=None):
+        selected=self.mod_tree.selection()
         if selected:
-            hit = self.mod_info.get(selected[0], {})
-            description = hit.get("description", "")
-            self.mod_desc.config(text=description or "У проекта нет описания.")
+            hit=self.mod_info.get(selected[0],{})
+            title=hit.get("title") or hit.get("slug") or "Проект"
+            author=hit.get("author") or "Автор неизвестен"
+            description=hit.get("description","")
+            self.mod_desc.config(text=f"{title} · {author}\n{description or 'У проекта нет описания.'}")
 
     def _choose_datapack_world(self):
         """Выбирает существующий мир, не позволяя установить датапак в случайную папку."""
@@ -4506,7 +4698,7 @@ class AuraLauncher:
         self._start_task(f"Скачиваю {slug}...", task)
 
     def _build_gfx(self):
-        page = tk.Frame(self.root, bg=PAGE_BG, highlightthickness=1, highlightbackground="#2A2147")
+        page = tk.Frame(self.root, bg=PAGE_BG, highlightthickness=0)
         card = self._card(page)
         card.pack(fill="x", padx=22, pady=22)
         self._caption(card, "ГРАФИКА И FPS").pack(anchor="w", padx=18, pady=(16, 0))
@@ -4553,7 +4745,7 @@ class AuraLauncher:
             self._save_settings()
 
     def _build_settings(self):
-        page = tk.Frame(self.root, bg=PAGE_BG, highlightthickness=1, highlightbackground="#2A2147")
+        page = tk.Frame(self.root, bg=PAGE_BG, highlightthickness=0)
         shell = tk.Frame(page, bg=PAGE_BG)
         shell.pack(fill="both", expand=True, padx=10, pady=10)
         canvas = tk.Canvas(shell, bg=PAGE_BG, highlightthickness=0, height=560)
@@ -4627,7 +4819,7 @@ class AuraLauncher:
                        "battery": "Экономия ресурсов", "strong": "Производительная",
                        "custom": "Пользовательский"}
         self.performance_mode_var = tk.StringVar(value=mode_labels[self.performance_mode])
-        mode_box = ttk.Combobox(card, textvariable=self.performance_mode_var, values=list(mode_labels.values()),
+        mode_box = AuraCombo(card, textvariable=self.performance_mode_var, values=list(mode_labels.values()),
                                 state="readonly", font=("Segoe UI", 10))
         mode_box.pack(anchor="w", padx=18, pady=(0, 6))
         mode_box.bind("<<ComboboxSelected>>", self._set_performance_mode)
@@ -4636,7 +4828,7 @@ class AuraLauncher:
         self._caption(card, "УРОВЕНЬ НАСТРОЕК ИГРЫ").pack(anchor="w", padx=18, pady=(10, 4))
         labels = {"auto": "Авто", "weak": "Слабый ПК", "mid": "Средний ПК", "strong": "Мощный ПК"}
         self.preset_var = tk.StringVar(value=labels[self.perf_preset])
-        preset_box = ttk.Combobox(card, textvariable=self.preset_var, values=list(labels.values()), state="readonly",
+        preset_box = AuraCombo(card, textvariable=self.preset_var, values=list(labels.values()), state="readonly",
                                   font=("Segoe UI", 10))
         preset_box.pack(anchor="w", padx=18)
         preset_box.bind("<<ComboboxSelected>>", self._set_preset)
@@ -4645,7 +4837,7 @@ class AuraLauncher:
         tk.Checkbutton(card, text="Слабый ПК (без анимации кнопки)", variable=self.is_low_pc_mode,
                        command=self._save_settings, **style).pack(anchor="w", padx=14, pady=(4, 0))
         self._caption(card, "РЕСУРСПАК").pack(anchor="w", padx=18, pady=(14, 4))
-        pack_box = ttk.Combobox(card, textvariable=self.pack_var, values=PACK_CHOICES, state="readonly")
+        pack_box = AuraCombo(card, textvariable=self.pack_var, values=PACK_CHOICES, state="readonly")
         pack_box.pack(fill="x", padx=18, pady=(0, 12))
         pack_box.bind("<<ComboboxSelected>>", lambda _event: self._toggle_weapons())
 
@@ -4832,7 +5024,7 @@ class AuraLauncher:
         self.journal_label.config(text=text)
 
     def _build_journal(self):
-        page = tk.Frame(self.root, bg=PAGE_BG, highlightthickness=1, highlightbackground="#2A2147")
+        page = tk.Frame(self.root, bg=PAGE_BG, highlightthickness=0)
         card = self._card(page)
         card.pack(fill="x", padx=22, pady=22)
         self._caption(card, "ЖУРНАЛ ЗАПУСКОВ").pack(anchor="w", padx=18, pady=(16, 6))
@@ -4843,9 +5035,9 @@ class AuraLauncher:
         row.pack(fill="x", padx=18, pady=(12, 16), anchor="w")
         btn = dict(font=("Segoe UI", 10, "bold"), bg=ACCENT_HEX, fg="#FFFFFF", relief="flat", padx=12, pady=6,
                    cursor="hand2", activebackground="#6B32E8", activeforeground="#FFFFFF")
-        tk.Button(row, text="Экспорт настроек", command=self._export_settings, **btn).pack(side="left")
-        tk.Button(row, text="Импорт настроек", command=self._import_settings, **btn).pack(side="left", padx=(10, 0))
-        tk.Button(row, text="Очистить журнал", command=self._journal_clear, **btn).pack(side="left", padx=(10, 0))
+        Button(row, text="Экспорт настроек", command=self._export_settings, **btn).pack(side="left")
+        Button(row, text="Импорт настроек", command=self._import_settings, **btn).pack(side="left", padx=(10, 0))
+        Button(row, text="Очистить журнал", command=self._journal_clear, **btn).pack(side="left", padx=(10, 0))
         return page
 
     def _journal_clear(self):
