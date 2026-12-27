@@ -15,6 +15,10 @@ public final class World {
             client.world.setRainGradient(c.weather == 1 ? 0f : 1f);
             client.world.setThunderGradient(c.weather == 3 ? 1f : 0f);
         }
+        // Локальное время суток применяется только к клиентскому миру.
+        if (c.timeOfDay >= 0) {
+            client.world.setTimeOfDay(c.timeOfDay);
+        }
         boolean onGround = client.player.isOnGround();
         if (c.jumpRing && wasOnGround && !onGround && client.player.getVelocity().y > 0) {
             for (int i = 0; i < 24; i++) {
