@@ -2583,8 +2583,8 @@ class AuraLauncher:
                   "Производительная": "strong"}
         self.performance_mode = labels.get(self.performance_mode_var.get(), "balanced")
         if self.performance_mode == "maximum":
-            self.perf_preset = "weak"
-            self.preset_var.set("Слабый ПК")
+            self.perf_preset = "strong"
+            self.preset_var.set("Мощный ПК")
             self.is_low_pc_mode.set(False)
         elif self.performance_mode == "balanced":
             self.perf_preset = "auto"
@@ -2595,8 +2595,8 @@ class AuraLauncher:
             self.preset_var.set("Слабый ПК")
             self.is_low_pc_mode.set(True)
         elif self.performance_mode == "strong":
-            self.perf_preset = "strong"
-            self.preset_var.set("Мощный ПК")
+            self.perf_preset = "mid"
+            self.preset_var.set("Средний ПК")
             self.is_low_pc_mode.set(False)
         self._save_settings()
         self._show_hw()
@@ -4573,8 +4573,9 @@ class AuraLauncher:
                                  justify="left", anchor="w", wraplength=560)
         self.hw_label.pack(anchor="w", padx=18, pady=(8, 0))
         self._caption(card, "РЕЖИМ ПРОИЗВОДИТЕЛЬНОСТИ").pack(anchor="w", padx=18, pady=(10, 4))
-        mode_labels = {"maximum": "Максимальная производительность", "balanced": "Сбалансированный",
-                       "battery": "Экономия ресурсов", "custom": "Пользовательский"}
+        mode_labels = {"maximum": "Максимальная", "balanced": "Стабильная",
+                       "battery": "Экономия ресурсов", "strong": "Производительная",
+                       "custom": "Пользовательский"}
         self.performance_mode_var = tk.StringVar(value=mode_labels[self.performance_mode])
         mode_box = ttk.Combobox(card, textvariable=self.performance_mode_var, values=list(mode_labels.values()),
                                 state="readonly", font=("Segoe UI", 10))
