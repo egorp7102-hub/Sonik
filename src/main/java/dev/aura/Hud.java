@@ -110,7 +110,28 @@ public final class Hud {
         minimapCacheWorldTime = worldTime;
     }
 
-    /** Мини-карта местности с понятными значками игроков, мобов и меток. */
+    /** Возвращает ванильную иконку-голову для мини-карты. */
+    private static ItemStack minimapHead(net.minecraft.entity.Entity entity) {
+        ItemStack head;
+        if (entity instanceof PlayerEntity player) {
+            head = new ItemStack(Items.PLAYER_HEAD);
+            head.set(DataComponentTypes.PROFILE,
+                    net.minecraft.component.type.ProfileComponent.ofStatic(player.getGameProfile()));
+            return head;
+        }
+
+        String type = entity.getType().toString().toLowerCase();
+        if (type.contains("creeper")) head = new ItemStack(Items.CREEPER_HEAD);
+        else if (type.contains("wither_skeleton")) head = new ItemStack(Items.WITHER_SKELETON_SKULL);
+        else if (type.contains("skeleton")) head = new ItemStack(Items.SKELETON_SKULL);
+        else if (type.contains("zombie")) head = new ItemStack(Items.ZOMBIE_HEAD);
+        else if (type.contains("piglin")) head = new ItemStack(Items.PIGLIN_HEAD);
+        else if (type.contains("ender_dragon")) head = new ItemStack(Items.DRAGON_HEAD);
+        else head = new ItemStack(Items.ZOMBIE_HEAD);
+        return head;
+    }
+
+    /** Мини-карта местности с головами игроков и существ. */
     private static void minimap(DrawContext context, MinecraftClient client, Config config) {
         if (!config.minimap || client.world == null || client.player == null || client.currentScreen != null) return;
         int size = switch (Math.floorMod(config.minimapSize, 3)) { case 0 -> 112; case 2 -> 164; default -> 136; };
@@ -156,15 +177,9 @@ public final class Hud {
                 double forward = -dx * sin + dz * cos, side = dx * cos + dz * sin;
                 int px = cx + (int)Math.round(side / range * (mapSize / 2.0 - 4));
                 int py = cy - (int)Math.round(forward / range * (mapSize / 2.0 - 4));
-                String icon; int color;
-                if (entity instanceof PlayerEntity) { icon = "P"; color = 0xFFFF6A9B; }
-                else if (entity instanceof net.minecraft.entity.mob.HostileEntity) {
-                    String type = entity.getType().toString().toLowerCase();
-                    icon = type.contains("creeper") ? "C" : type.contains("skeleton") ? "S" : type.contains("zombie") ? "Z" : "!";
-                    color = 0xFFFFA34A;
-                } else { icon = "•"; color = 0xFF72D99A; }
-                context.fill(px - 5, py - 5, px + 6, py + 6, 0xD9000000);
-                context.drawCenteredTextWithShadow(client.textRenderer, icon, px, py - 4, color);
+                ItemStack head = minimapHead(entity);
+                context.fill(px - 7, py - 7, px + 9, py + 9, 0xD9000000);
+                context.drawItem(head, px - 8, py - 8);
             }
         }
         context.fill(cx - 2, cy - 6, cx + 3, cy + 5, 0xFFFFFFFF);
