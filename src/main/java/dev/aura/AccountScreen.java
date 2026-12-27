@@ -75,20 +75,27 @@ public final class AccountScreen extends Screen {
     private void loadAccounts() {
         try {
             Path gameDir = FabricLoader.getInstance().getGameDir().toAbsolutePath().normalize();
-            Path dataDir = gameDir;
-            // Launcher stores accounts.json beside its executable. Versioned instances may be
-            // nested under clean_minecraft/instances/<version>, so search parent folders too.
-            for (int i = 0; i < 4 && dataDir != null; i++) {
-                Path candidate = dataDir.resolve("accounts.json");
-                if (Files.isRegularFile(candidate)) {
-                    dataDir = dataDir;
+            Path dataDir = null;
+            // Launcher stores accounts.json beside its executable. Search upward so
+            // instances/<version> still shares the same profiles as the launcher.
+            Path cursor = gameDir;
+            for (int i = 0; i < 4 && cursor != null; i++, cursor = cursor.getParent()) {
+                if (Files.isRegularFile(cursor.resolve("accounts.json"))) {
+                    dataDir = cursor;
                     break;
                 }
-                Path parentDir = dataDir.getParent();
-                if (parentDir == null) break;
-                dataDir = parentDir;
             }
-            if (dataDir == null) dataDir = FabricLoader.getInstance().getConfigDir();
+            if (dataDir == null) {
+                Path parentDir = gameDir.getParent();
+                if (parentDir != null && "instances".equals(parentDir.getFileName().toString())
+                        && parentDir.getParent() != null && parentDir.getParent().getParent() != null) {
+                    dataDir = parentDir.getParent().getParent();
+                } else if (parentDir != null) {
+                    dataDir = parentDir;
+                } else {
+                    dataDir = FabricLoader.getInstance().getConfigDir();
+                }
+            }
             accountsFile = dataDir.resolve("accounts.json");
             if (Files.isRegularFile(accountsFile)) {
                 root = JsonParser.parseString(Files.readString(accountsFile)).getAsJsonObject();
