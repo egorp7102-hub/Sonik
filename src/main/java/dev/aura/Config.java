@@ -78,6 +78,11 @@ public class Config {
     public int killFx = 0;            // 0 тело, 1 чёрная дыра, 2 шарик, 3 заморозка, 4 вспышка частиц
     public boolean itemPhysics = true;
     public int crosshairColor = 0;
+    public int crosshairSize = 6;
+    public int crosshairThickness = 2;
+    public int crosshairGap = 3;
+    public int crosshairOpacity = 100;
+    public boolean crosshairOutline = false;
     public int[] crosshairRows = defaultCrosshair();
     public int back = 0;              // 0 нет, 1 рюкзак, 2 меч, 3 ракетный ранец
     public int tail = 0;              // 0 нет, 1 дьявольский, 2 лисий
