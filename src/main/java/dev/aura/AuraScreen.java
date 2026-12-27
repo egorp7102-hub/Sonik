@@ -19,7 +19,7 @@ import java.util.function.Supplier;
 
 /** Меню по правому Shift: вкладки сверху, карточки модулей с переключателями, поиск. */
 public class AuraScreen extends Screen {
-    private static final String[] TABS = {"Бой", "Игрок / косметика", "Мир", "Визуалы", "HUD", "Звуки", "Настройки"};
+    private static final String[] TABS = {"Бой", "Косметика", "Мир", "Визуалы", "HUD", "Звуки", "Движение", "Игрок", "Аккаунты", "Настройки"};
     private static final String[] CROSSHAIRS = {"обычный", "точка", "крест", "квадрат", "свой"};
     static final String[] PARTICLES = {"нет", "нимб", "аура", "след"};
     private static final String[] HITS = {"нет", "сердца", "искры", "криты"};
@@ -119,26 +119,27 @@ public class AuraScreen extends Screen {
     protected void init() {
         applyTheme();
         panelW = Math.min(width - 16, 600);
-        panelH = Math.min(height - 16, 330);
+        panelH = Math.min(height - 16, 360);
         left = (width - panelW) / 2;
         top = (height - panelH) / 2;
         cardW = (panelW - 24 - GAP * 2) / 3;
-        visibleRows = Math.max(1, (panelH - 92) / (CARD_H + GAP));
+        visibleRows = Math.max(1, (panelH - 132) / (CARD_H + GAP));
 
-        int tabX = left + 40;
         for (int i = 0; i < TABS.length; i++) {
             int index = i;
-            int w = textRenderer.getWidth(TABS[i]) + 14;
+            int col = i % 5;
+            int row = i / 5;
+            int tabX = left + 40 + col * 82;
+            int w = 78;
             ButtonWidget button = ButtonWidget.builder(Text.empty(), pressed -> {
                 tab = index;
                 scroll = 0;
                 rebuild();
-            }).dimensions(tabX, top + 8, w, 18).build();
+            }).dimensions(tabX, top + 8 + row * 20, w, 18).build();
             button.setAlpha(0f);
             addDrawableChild(button);
-            tabX += w + 4;
         }
-        search = new TextFieldWidget(textRenderer, left + panelW - 132, top + 8, 124, 18, Text.literal("Поиск"));
+        search = new TextFieldWidget(textRenderer, left + 12, top + 50, panelW - 24, 18, Text.literal("Поиск"));
         search.setPlaceholder(Text.literal("Поиск..."));
         search.setText(query);
         search.setChangedListener(text -> {
@@ -187,7 +188,7 @@ public class AuraScreen extends Screen {
             if (row < 0 || row >= visibleRows) continue;
             Mod mod = shown.get(i);
             int x = left + 12 + (i % 3) * (cardW + GAP);
-            int y = top + 38 + row * (CARD_H + GAP);
+            int y = top + 76 + row * (CARD_H + GAP);
             ButtonWidget button = ButtonWidget.builder(Text.empty(), pressed -> {
                 mod.action.run();
                 AuraClient.config.save();
@@ -219,14 +220,9 @@ public class AuraScreen extends Screen {
                 list(out, "Тотем", "Анимация тотема бессмертия", TOTEM, () -> c.totemMode, v -> c.totemMode = v);
                 toggle(out, "Hitstop", "Короткий толчок камеры при ударе", () -> c.hitstop, () -> c.hitstop = !c.hitstop);
                 toggle(out, "Красные края", "Края экрана краснеют при уроне", () -> c.hurtEdge, () -> c.hurtEdge = !c.hurtEdge);
-                toggle(out, "Низкий огонь", "Огонь на экране ниже", () -> c.lowFire, () -> c.lowFire = !c.lowFire);
-                toggle(out, "Низкий щит", "Щит в руке опущен ниже", () -> c.lowShield, () -> c.lowShield = !c.lowShield);
                 toggle(out, "Траектория", "Линия полёта лука, жемчуга, снежка", () -> c.trajectory, () -> c.trajectory = !c.trajectory);
                 list(out, "Хитбоксы (H)", "Коробки вокруг игроков и мобов", BOXES, () -> c.hitboxes, v -> c.hitboxes = v);
                 list(out, "Цвет хитбоксов", "Цвет линий хитбокса", BOX_COLORS, () -> c.hitboxColor, v -> c.hitboxColor = v);
-                toggle(out, "Прочность у прицела", "Проценты прочности предмета и брони", () -> c.durability, () -> c.durability = !c.durability);
-                toggle(out, "Тотемы, яблоки, стрелы", "Счётчик нужных предметов", () -> c.items, () -> c.items = !c.items);
-                toggle(out, "Таймеры эффектов", "Сколько осталось у зелий", () -> c.effects, () -> c.effects = !c.effects);
             }
             case 1 -> {
                 list(out, "Шляпа", "Объёмные шляпы: китайская, ёлочка, олень, эльф", HATS, () -> c.hat, v -> c.hat = v);
@@ -284,7 +280,6 @@ public class AuraScreen extends Screen {
                     return 2;
                 }, v -> c.petSize = PET_SIZE_VALUES[v]);
                 list(out, "Тема меню", "Аура, Ember, Rose, Midnight, Emerald", THEMES, () -> c.menuTheme, v -> { c.menuTheme = v; applyTheme(); });
-                toggle(out, "Здоровье под ником", "Сколько сердец у игрока рядом", () -> c.nameHealth, () -> c.nameHealth = !c.nameHealth);
                 open(out, "Двигать HUD", "Перетащи элементы и поменяй размер 10-100%", () -> client.setScreen(new HudEditScreen()));
                 toggle(out, "Кто рядом", "Список игроков рядом с расстоянием", () -> c.nearby, () -> c.nearby = !c.nearby);
                 list(out, "Дистанция «Кто рядом»", "До скольки блоков показывать", RANGES, () -> {
@@ -300,6 +295,25 @@ public class AuraScreen extends Screen {
                 toggle(out, "Друзья", "Кто из друзей на сервере", () -> c.friends, () -> c.friends = !c.friends);
                 toggle(out, "Полоска насыщения", "Насыщение под едой", () -> c.saturation, () -> c.saturation = !c.saturation);
                 toggle(out, "Что даст еда", "Подсказка по еде в руке", () -> c.foodPreview, () -> c.foodPreview = !c.foodPreview);
+            }
+            case 6 -> {
+                toggle(out, "Свободная камера", "Left Alt: осматривать мир, не поворачивая персонажа", () -> c.freelookEnabled, () -> c.freelookEnabled = !c.freelookEnabled);
+                open(out, "Управление клавишами", "Изменить Left Alt, C, Right Shift и другие клавиши Minecraft", () -> client.setScreen(new net.minecraft.client.gui.screen.option.ControlsScreen(this, client.options)));
+            }
+            case 7 -> {
+                toggle(out, "Низкий огонь", "Огонь на экране ниже", () -> c.lowFire, () -> c.lowFire = !c.lowFire);
+                toggle(out, "Низкий щит", "Щит в руке опущен ниже", () -> c.lowShield, () -> c.lowShield = !c.lowShield);
+                toggle(out, "Прочность у прицела", "Проценты прочности предмета и брони", () -> c.durability, () -> c.durability = !c.durability);
+                toggle(out, "Тотемы, яблоки, стрелы", "Счётчик нужных предметов", () -> c.items, () -> c.items = !c.items);
+                toggle(out, "Таймеры эффектов", "Сколько осталось у зелий", () -> c.effects, () -> c.effects = !c.effects);
+                toggle(out, "Здоровье под ником", "Сколько сердец у игрока рядом", () -> c.nameHealth, () -> c.nameHealth = !c.nameHealth);
+            }
+            case 8 -> {
+                open(out, "Показать активный аккаунт", "Имя текущей игровой сессии", () -> {
+                    if (client.inGameHud != null) client.inGameHud.getChatHud().addMessage(
+                            Text.literal("Aura: активный аккаунт — " + client.getSession().getUsername()
+                                    + ". Для смены профиля выйди из игры и выбери аккаунт в Aura Launcher."));
+                });
             }
             case 5 -> {
                 volume(out, "Общая громкость", SoundCategory.MASTER);
@@ -373,19 +387,21 @@ public class AuraScreen extends Screen {
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         Island.pill(context, left - 2, top - 2, panelW + 4, panelH + 4, 0x667A5CFF);
         Island.pill(context, left, top, panelW, panelH, PANEL);
-        context.fill(left + 8, top + 30, left + panelW - 8, top + 31, 0xFF3B3267);
+        context.fill(left + 8, top + 70, left + panelW - 8, top + 71, 0xFF3B3267);
         Island.pill(context, left + 8, top + 7, 24, 20, ACCENT);
         context.drawCenteredTextWithShadow(textRenderer, "A", left + 20, top + 13, 0xFFFFFFFF);
 
-        int tabX = left + 40;
-        for (int i = 0; i < TABS.length; i++) {
-            int w = textRenderer.getWidth(TABS[i]) + 14;
+                for (int i = 0; i < TABS.length; i++) {
+            int col = i % 5;
+            int row = i / 5;
+            int tabX = left + 40 + col * 82;
+            int tabY = top + 8 + row * 20;
+            int w = 78;
             boolean active = query.isEmpty() && tab == i;
-            boolean hover = mouseX >= tabX && mouseX < tabX + w && mouseY >= top + 8 && mouseY < top + 26;
-            if (active) Island.pill(context, tabX, top + 8, w, 18, ACCENT);
-            else if (hover) Island.pill(context, tabX, top + 8, w, 18, CARD_HOVER);
-            context.drawTextWithShadow(textRenderer, TABS[i], tabX + 7, top + 13, active ? 0xFFFFFFFF : MUTED);
-            tabX += w + 4;
+            boolean hover = mouseX >= tabX && mouseX < tabX + w && mouseY >= tabY && mouseY < tabY + 18;
+            if (active) Island.pill(context, tabX, tabY, w, 18, ACCENT);
+            else if (hover) Island.pill(context, tabX, tabY, w, 18, CARD_HOVER);
+            context.drawCenteredTextWithShadow(textRenderer, TABS[i], tabX + w / 2, tabY + 5, active ? 0xFFFFFFFF : MUTED);
         }
 
         for (int i = 0; i < shown.size(); i++) {
@@ -393,7 +409,7 @@ public class AuraScreen extends Screen {
             if (row < 0 || row >= visibleRows) continue;
             Mod mod = shown.get(i);
             int x = left + 12 + (i % 3) * (cardW + GAP);
-            int y = top + 38 + row * (CARD_H + GAP);
+            int y = top + 76 + row * (CARD_H + GAP);
             boolean hover = mouseX >= x && mouseX < x + cardW && mouseY >= y && mouseY < y + CARD_H;
             boolean on = mod.on != null && mod.on.get();
             Island.pill(context, x, y, cardW, CARD_H, hover ? CARD_HOVER : CARD);
@@ -476,7 +492,7 @@ public class AuraScreen extends Screen {
                 if (row < 0 || row >= visibleRows) continue;
                 Mod mod = shown.get(i);
                 int x = left + 12 + (i % 3) * (cardW + GAP);
-                int y = top + 38 + row * (CARD_H + GAP);
+                int y = top + 76 + row * (CARD_H + GAP);
                 boolean inside = mx >= x && mx < x + cardW && my >= y && my < y + CARD_H;
                 if (inside && (mod.options != null || mod.on != null)) {
                     popup = mod;
