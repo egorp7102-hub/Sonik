@@ -77,6 +77,71 @@ public final class Hud {
         }
     }
 
+
+    /** Компактный радар вокруг игрока: сущности и сохранённые метки. */
+    private static void minimap(DrawContext context, MinecraftClient client, Config config) {
+        if (!config.minimap || client.world == null || client.player == null || client.currentScreen != null) return;
+        int size = switch (Math.floorMod(config.minimapSize, 3)) {
+            case 0 -> 86;
+            case 2 -> 142;
+            default -> 112;
+        };
+        int x = context.getScaledWindowWidth() - size - 12;
+        int y = 12;
+        int cx = x + size / 2;
+        int cy = y + size / 2;
+        double range = switch (Math.floorMod(config.minimapSize, 3)) {
+            case 0 -> 24.0;
+            case 2 -> 64.0;
+            default -> 40.0;
+        };
+        Hud.pill(context, x - 2, y - 2, size + 4, size + 4, 0xD0100B20);
+        context.fill(x, y, x + size, y + size, 0xB918142B);
+        context.fill(cx, y + 5, cx + 1, y + size - 5, 0x554B4270);
+        context.fill(x + 5, cy, x + size - 5, cy + 1, 0x554B4270);
+        // Северная отметка и шкала дальности.
+        context.drawCenteredTextWithShadow(client.textRenderer, "N", cx, y + 3, 0xFFE0D4FF);
+        context.drawCenteredTextWithShadow(client.textRenderer, Math.round(range) + "m", cx, y + size - 11, 0xFFB8A9D8);
+
+        double yaw = Math.toRadians(client.player.getYaw());
+        double sin = Math.sin(yaw);
+        double cos = Math.cos(yaw);
+        for (net.minecraft.entity.Entity entity : client.world.getEntities()) {
+            if (entity == client.player || entity.isRemoved()) continue;
+            double dx = entity.getX() - client.player.getX();
+            double dz = entity.getZ() - client.player.getZ();
+            double dist = Math.sqrt(dx * dx + dz * dz);
+            if (dist > range) continue;
+            int dotColor;
+            if (entity instanceof PlayerEntity) dotColor = 0xFFFF6A86;
+            else if (entity instanceof net.minecraft.entity.mob.HostileEntity) dotColor = 0xFFFFA34A;
+            else if (entity instanceof net.minecraft.entity.LivingEntity) dotColor = 0xFF72D99A;
+            else continue;
+            if (!config.minimapEntities) continue;
+            double forward = -dx * sin + dz * cos;
+            double side = dx * cos + dz * sin;
+            int px = cx + (int) Math.round(side / range * (size / 2.0 - 8));
+            int py = cy - (int) Math.round(forward / range * (size / 2.0 - 8));
+            context.fill(px - 2, py - 2, px + 3, py + 3, dotColor);
+        }
+        if (config.marks && config.markList != null) {
+            for (Config.Mark mark : config.markList) {
+                double dx = mark.x - client.player.getX();
+                double dz = mark.z - client.player.getZ();
+                double dist = Math.sqrt(dx * dx + dz * dz);
+                if (dist > range) continue;
+                double forward = -dx * sin + dz * cos;
+                double side = dx * cos + dz * sin;
+                int px = cx + (int) Math.round(side / range * (size / 2.0 - 8));
+                int py = cy - (int) Math.round(forward / range * (size / 2.0 - 8));
+                context.fill(px - 2, py - 2, px + 3, py + 3, 0xFFFFD45C);
+            }
+        }
+        // Стрелка игрока всегда в центре и направлена вверх карты.
+        context.fill(cx - 1, cy - 5, cx + 2, cy + 4, 0xFFFFFFFF);
+        context.fill(cx - 4, cy - 1, cx + 5, cy + 2, 0xFFFFFFFF);
+    }
+
     public static void render(DrawContext context) {
         MinecraftClient client = MinecraftClient.getInstance();
         if (client.player == null || client.options.hudHidden) return;
@@ -105,6 +170,7 @@ public final class Hud {
             BOUNDS.put(id, new int[]{x, y, Math.max(8, (int) (size[0] * scale)), Math.max(size[1] > 0 ? 4 : 0, (int) (size[1] * scale))});
         }
         center(context, client, config);
+        minimap(context, client, config);
     }
 
     private static int[] info(DrawContext context, MinecraftClient client, Config config) {
