@@ -149,6 +149,7 @@ public class Config {
     public boolean menuAnimations = true;
     public int animationSpeed = 1; // 0 медленно, 1 обычно, 2 быстро
     public boolean notifications = true; // уведомления Aura при изменении настроек
+    public int notificationDuration = 1; // 0 коротко, 1 обычно, 2 долго
     public boolean nameHealth = true; // здоровье у ника игроков рядом
     public boolean nearby = false;     // список игроков рядом
     public int nearbyRange = 70;
