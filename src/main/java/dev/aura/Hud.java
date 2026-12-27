@@ -182,6 +182,14 @@ public final class Hud {
                 context.fill(px - 9, py - 9, px + 9, py + 9, 0xFF9B70FF);
                 context.fill(px - 8, py - 8, px + 8, py + 8, 0xF0181028);
                 context.drawItem(head, px - 8, py - 8);
+
+                // Показываем вертикальное положение существа относительно игрока.
+                double heightDifference = entity.getY() - client.player.getY();
+                if (heightDifference > 2.0) {
+                    context.drawText(client.textRenderer, "↑", px + 7, py - 9, 0xFF8CFFB0, true);
+                } else if (heightDifference < -2.0) {
+                    context.drawText(client.textRenderer, "↓", px + 7, py - 9, 0xFFFFC078, true);
+                }
             }
         }
         context.fill(cx - 2, cy - 6, cx + 3, cy + 5, 0xFFFFFFFF);
