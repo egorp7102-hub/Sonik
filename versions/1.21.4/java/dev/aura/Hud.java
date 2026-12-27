@@ -15,6 +15,8 @@ import net.minecraft.world.LightType;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.HashMap;
+import java.util.Map;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 
@@ -30,6 +32,8 @@ public final class Hud {
     }
 
     public static final String[] ELEMENTS = {"info", "keys", "armor", "items", "effects"};
+    public static final Map<String, int[]> BOUNDS = new HashMap<>();
+    public static boolean editing;
     private static final float[][] DEFAULTS = {{0.01f, 0.02f}, {0.01f, 0.32f}, {0.01f, 0.62f}, {0.90f, 0.62f}, {0.74f, 0.30f}};
 
     public static Config.Pos position(String id) {
@@ -97,9 +101,31 @@ public final class Hud {
                 case "items" -> items(context, client, config);
                 default -> effects(context, client, config);
             }
+            int[] size = elementSize(id, client, config);
+            if (editing && size[1] == 0) {
+                size = new int[]{70, 16};
+                pill(context, 0, 0, 70, 16, panelColor());
+                context.drawTextWithShadow(client.textRenderer, id, 4, 4, WHITE);
+            }
             matrices.pop();
+            BOUNDS.put(id, new int[]{x, y, Math.max(8, (int) (size[0] * scale)),
+                    Math.max(size[1] > 0 ? 4 : 0, (int) (size[1] * scale))});
         }
         center(context, client, config);
+    }
+
+    private static int[] elementSize(String id, MinecraftClient client, Config config) {
+        return switch (id) {
+            case "info" -> {
+                int lines = (config.fps ? 1 : 0) + (config.coords ? 1 : 0) + (config.ping ? 1 : 0)
+                        + (config.lightLevel ? 2 : 0);
+                yield new int[]{Math.max(70, client.textRenderer.getWidth("XYZ: -000 -000 -000") + 8), lines * 14};
+            }
+            case "keys" -> config.keys ? new int[]{74, 58} : new int[]{0, 0};
+            case "armor" -> config.armor ? new int[]{44, 72} : new int[]{0, 0};
+            case "items" -> config.items ? new int[]{44, 90} : new int[]{0, 0};
+            default -> config.effects ? new int[]{140, Math.max(14, client.player.getStatusEffects().size() * 14)} : new int[]{0, 0};
+        };
     }
 
     public static int[] topBarBounds(MinecraftClient client, int screenWidth) {
