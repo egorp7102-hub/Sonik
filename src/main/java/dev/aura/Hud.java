@@ -141,8 +141,14 @@ public final class Hud {
         if (config.minimapEntities) {
             for (net.minecraft.entity.Entity entity : client.world.getEntities()) {
                 if (entity == client.player || entity.isRemoved()) continue;
+                if (!(entity instanceof net.minecraft.entity.LivingEntity)) continue;
+                if (entity instanceof PlayerEntity && !config.minimapPlayers) continue;
+                if (entity instanceof net.minecraft.entity.mob.HostileEntity && !config.minimapHostile) continue;
+                if (!(entity instanceof PlayerEntity)
+                        && !(entity instanceof net.minecraft.entity.mob.HostileEntity)
+                        && !config.minimapPassive) continue;
                 double dx = entity.getX() - client.player.getX(), dz = entity.getZ() - client.player.getZ();
-                if (Math.sqrt(dx * dx + dz * dz) <= range && entity instanceof net.minecraft.entity.LivingEntity) nearby.add(entity);
+                if (Math.sqrt(dx * dx + dz * dz) <= range) nearby.add(entity);
             }
             nearby.sort((a, b) -> Double.compare(a.squaredDistanceTo(client.player), b.squaredDistanceTo(client.player)));
             for (net.minecraft.entity.Entity entity : nearby) {
