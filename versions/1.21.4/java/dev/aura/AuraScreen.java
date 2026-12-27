@@ -42,7 +42,7 @@ public class AuraScreen extends Screen {
     private static int ACCENT = 0xFF7A5CFF;
     private static final int TEXT = 0xFFEDEBFF;
     private static final int MUTED = 0xFF9A96BE;
-    private static final int CARD_H = 38;
+    private static final int CARD_H = 46;
     private static final int GAP = 6;
 
     private static int tab;
