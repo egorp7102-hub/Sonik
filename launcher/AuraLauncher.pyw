@@ -4568,35 +4568,65 @@ class AuraLauncher:
                                             filetypes=[("JSON", "*.json")])
         if not path:
             return
-        options = ""
-        opt_path = os.path.join(self.game_dir, "options.txt")
-        if os.path.isfile(opt_path):
-            with open(opt_path, "r", encoding="utf-8") as f:
-                options = f.read()
-        data = {"launcher": self._gfx_and_settings_snapshot(), "options_txt": options}
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump(data, f, ensure_ascii=False, indent=1)
-        self._set_status("Настройки сохранены в файл", "#4ADE80")
+        try:
+            options = ""
+            opt_path = os.path.join(self.game_dir, "options.txt")
+            if os.path.isfile(opt_path):
+                with open(opt_path, "r", encoding="utf-8") as f:
+                    options = f.read()
+            data = {"launcher": self._gfx_and_settings_snapshot(), "options_txt": options}
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(data, f, ensure_ascii=False, indent=2)
+            self._set_status("Настройки сохранены в файл", "#4ADE80")
+        except (OSError, ValueError) as exc:
+            messagebox.showerror("Экспорт", f"Не удалось сохранить настройки: {exc}")
 
     def _import_settings(self):
         path = filedialog.askopenfilename(filetypes=[("JSON", "*.json")])
         if not path:
             return
         try:
+            if os.path.getsize(path) > 2 * 1024 * 1024:
+                raise ValueError("file too large")
             with open(path, "r", encoding="utf-8") as f:
                 data = json.load(f)
+            if not isinstance(data, dict):
+                raise ValueError("root")
             launcher = data.get("launcher", {})
-            if not isinstance(launcher, dict):
-                raise ValueError("launcher")
+            options_txt = data.get("options_txt", "")
+            if not isinstance(launcher, dict) or not isinstance(options_txt, str):
+                raise ValueError("invalid fields")
+            if len(options_txt) > 1024 * 1024:
+                raise ValueError("options too large")
+
             os.makedirs(DATA_DIR, exist_ok=True)
-            with open(SETTINGS_FILE, "w", encoding="utf-8") as f:
-                json.dump({**self._load_settings_file(), **launcher}, f, ensure_ascii=False, indent=2)
-            if isinstance(data.get("options_txt"), str) and data["options_txt"]:
-                os.makedirs(self.game_dir, exist_ok=True)
-                with open(os.path.join(self.game_dir, "options.txt"), "w", encoding="utf-8") as f:
-                    f.write(data["options_txt"])
-        except (OSError, ValueError):
-            messagebox.showerror("Импорт", "Файл настроек не читается. Выбери файл, сохранённый этой кнопкой.")
+            os.makedirs(self.game_dir, exist_ok=True)
+            merged = {**self._load_settings_file(), **launcher}
+            settings_tmp = SETTINGS_FILE + ".import.tmp"
+            options_path = os.path.join(self.game_dir, "options.txt")
+            options_tmp = options_path + ".import.tmp"
+
+            # Сохраняем текущие файлы перед заменой и используем временные файлы,
+            # чтобы прерванный импорт не оставил пустые или частично записанные настройки.
+            if os.path.isfile(SETTINGS_FILE):
+                shutil.copy2(SETTINGS_FILE, SETTINGS_FILE + ".bak")
+            if options_txt and os.path.isfile(options_path):
+                shutil.copy2(options_path, options_path + ".bak")
+            with open(settings_tmp, "w", encoding="utf-8") as f:
+                json.dump(merged, f, ensure_ascii=False, indent=2)
+            os.replace(settings_tmp, SETTINGS_FILE)
+            if options_txt:
+                with open(options_tmp, "w", encoding="utf-8") as f:
+                    f.write(options_txt)
+                os.replace(options_tmp, options_path)
+        except (OSError, ValueError, TypeError) as exc:
+            for temp_path in (locals().get("settings_tmp"), locals().get("options_tmp")):
+                if temp_path and os.path.isfile(temp_path):
+                    try:
+                        os.remove(temp_path)
+                    except OSError:
+                        pass
+            messagebox.showerror("Импорт", f"Файл не удалось импортировать: {exc}")
             return
         messagebox.showinfo("Импорт", "Настройки загружены. Перезапусти лаунчер, чтобы всё применилось.")
 
