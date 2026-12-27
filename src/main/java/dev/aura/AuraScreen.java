@@ -281,6 +281,7 @@ public class AuraScreen extends Screen {
             }
             case 3 -> {
                 toggle(out, "Цвет брони HUD", "Включает выбранный цвет полос прочности брони", () -> c.armorColorOn, () -> c.armorColorOn = !c.armorColorOn);
+                toggle(out, "Цвет 3D-брони", "Перекрашивает окрашиваемые слои кожаной брони", () -> c.armorModelColorOn, () -> c.armorModelColorOn = !c.armorModelColorOn);
                 list(out, "Основной цвет брони", "Цвет полосы прочности", new String[]{"фиолетовый", "красный", "синий", "зелёный", "золотой", "розовый"}, () -> c.armorColor, v -> c.armorColor = v);
                 list(out, "Второй цвет брони", "Второй оттенок для градиента", new String[]{"фиолетовый", "красный", "синий", "зелёный", "золотой", "розовый"}, () -> c.armorColor2, v -> c.armorColor2 = v);
                 toggle(out, "Градиент брони", "Плавный переход между двумя выбранными цветами", () -> c.armorGradient, () -> c.armorGradient = !c.armorGradient);
