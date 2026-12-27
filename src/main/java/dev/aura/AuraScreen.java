@@ -267,6 +267,7 @@ public class AuraScreen extends Screen {
                 toggle(out, "Враждебные мобы", "Показывать зомби, скелетов, криперов и других врагов", () -> c.minimapHostile, () -> c.minimapHostile = !c.minimapHostile);
                 toggle(out, "Мирные существа", "Показывать животных и других мирных существ", () -> c.minimapPassive, () -> c.minimapPassive = !c.minimapPassive);
                 list(out, "Размер мини-карты", "Компактная, обычная или большая", new String[]{"компактная", "обычная", "большая"}, () -> c.minimapSize, v -> c.minimapSize = v);
+                list(out, "Приближение карты", "Меняет дальность обзора: ближе или дальше", new String[]{"16 м", "24 м", "32 м", "40 м", "52 м", "64 м", "80 м"}, () -> c.minimapZoom, v -> c.minimapZoom = v);
                 toggle(out, "Метки", "Метки в мире с именем и расстоянием", () -> c.marks, () -> c.marks = !c.marks);
                 open(out, "Поставить метку (M)", "Метка на блоке под прицелом или под ногами", () -> Marks.add(client));
                 open(out, "Переименовать метки", "Выбери точку и дай ей имя: Дом, Шахта, Деревня", () -> client.setScreen(new WaypointScreen(this)));
