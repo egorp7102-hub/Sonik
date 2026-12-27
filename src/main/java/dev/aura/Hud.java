@@ -168,6 +168,31 @@ public final class Hud {
         context.fill(mapX, cy, mapX + mapSize, cy + 1, 0x554B4270);
 
         double yaw = Math.toRadians(client.player.getYaw()), sin = Math.sin(yaw), cos = Math.cos(yaw);
+
+        // Пользовательские метки: отображаем только те, что попадают в радиус мини-карты.
+        if (config.marks && config.markList != null) {
+            for (Config.Mark mark : config.markList) {
+                if (mark == null) continue;
+                double dx = mark.x - client.player.getX();
+                double dz = mark.z - client.player.getZ();
+                if (Math.hypot(dx, dz) > range) continue;
+                double forward = -dx * sin + dz * cos;
+                double side = dx * cos + dz * sin;
+                int markX = cx + (int)Math.round(side / range * (mapSize / 2.0 - 4));
+                int markY = cy - (int)Math.round(forward / range * (mapSize / 2.0 - 4));
+                // Золотой ромб отличает собственные метки от голов игроков и мобов.
+                context.fill(markX - 4, markY - 4, markX + 5, markY + 5, 0xFFFFD45C);
+                context.fill(markX - 2, markY - 2, markX + 3, markY + 3, 0xFF3A2448);
+                String markName = mark.name == null || mark.name.isBlank() ? "Метка" : mark.name;
+                if (markName.length() > 12) markName = markName.substring(0, 12);
+                int labelWidth = client.textRenderer.getWidth(markName);
+                int labelX = Math.max(mapX + 2, Math.min(mapX + mapSize - labelWidth - 2, markX + 6));
+                int labelY = Math.max(mapY + 1, Math.min(mapY + mapSize - 9, markY - 4));
+                context.fill(labelX - 1, labelY - 1, labelX + labelWidth + 1, labelY + 8, 0xC0181028);
+                context.drawText(client.textRenderer, markName, labelX, labelY, 0xFFFFE6A3, true);
+            }
+        }
+
         List<net.minecraft.entity.Entity> nearby = new ArrayList<>();
         if (config.minimapEntities) {
             List<int[]> minimapLabelBounds = new ArrayList<>();
