@@ -10,20 +10,20 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 
 public class Config {
-    public boolean fps = true;
-    public boolean coords = true;
-    public boolean ping = true;
-    public boolean keys = true;
-    public boolean armor = true;
+    public boolean fps = false;
+    public boolean coords = false;
+    public boolean ping = false;
+    public boolean keys = false;
+    public boolean armor = false;
     public int crosshair = 0;   // 0 обычный, 1 точка, 2 крест, 3 квадрат
     public int hat = 0;        // 0 нет, 1 цилиндр, 2 корона, 3 колпак мага, 4 кошачьи уши, 5 рога
     public int wings = 0;      // 0 нет, 1 ангел, 2 демон, 3 аура
     public boolean marker = true;      // рамка вокруг игрока, которого ударил
     public boolean targetHud = true;
-    public boolean items = true;       // счётчик тотемов, яблок, стрел
-    public boolean effects = true;
-    public boolean saturation = true;
-    public boolean foodPreview = true;
+    public boolean items = false;       // счётчик тотемов, яблок, стрел
+    public boolean effects = false;
+    public boolean saturation = false;
+    public boolean foodPreview = false;
     public int markerColor = 0;
     public int hitParticles = 0;       // 0 нет, 1 сердца, 2 искры, 3 криты
     public int screenTone = 0;        // 0 обычный, 1 тёплый, 2 холодный, 3 фиолетовый, 4 закат
@@ -105,8 +105,12 @@ public class Config {
     public int hitAnim = 1;           // 0 нет, 1 кольцо, 2 осколки, 3 разрез, 4 звезда, 5 спираль, 6 сердечки, 7 молния
     public int petType = 0;           // 0 нет, см. Pets.NAMES
     public boolean snowCloud = false; // новогоднее облако со снегом над головой
-    public boolean targetCard = true; // карточка с именем и сердцами того, кого бьёшь
-    public boolean topBar = true;     // верхняя плашка: название, пинг, FPS, время
+    public boolean targetCard = false; // карточка с именем и сердцами того, кого бьёшь
+    public boolean topBar = true;     // верхняя плашка
+    public boolean topBarName = true;
+    public boolean topBarPing = true;
+    public boolean topBarFps = true;
+    public boolean topBarTime = true;
     public boolean durability = true; // прочность предмета и брони у прицела
     public boolean keySounds = false; // звуки нажатия клавиш и мыши
     public int keySoundVolume = 3;    // 1..5
@@ -117,7 +121,7 @@ public class Config {
     public boolean marks = true;
     public java.util.List<Mark> markList = new java.util.ArrayList<>();
     public boolean customTitle = true; // главное меню Aura вместо ванильного
-    public boolean potionsHud = true;  // список эффектов слева
+    public boolean potionsHud = false;  // список эффектов слева
     public boolean hotkeysHud = false; // список клавиш Aura слева
     public boolean noFireOverlay = false;
     public int petSize = 100;
@@ -128,7 +132,7 @@ public class Config {
     public int customHudColor = -1;   // пользовательский RGB цвет HUD, -1 = цвет темы
     public boolean notifications = true; // уведомления Aura при изменении настроек
     public boolean nameHealth = true; // здоровье у ника игроков рядом
-    public boolean nearby = true;     // список игроков рядом
+    public boolean nearby = false;     // список игроков рядом
     public int nearbyRange = 70;
 
     public static class Mark {
