@@ -139,7 +139,7 @@ def open_folder(path):
         subprocess.Popen(["xdg-open", path])
 
 MC_VERSION = "1.21.11"
-MC_VERSIONS = ["1.21.11", "1.21.6", "1.21.4", "1.21.1"]  # версии, которые можно поставить
+MC_VERSIONS = ["1.21.11", "1.21.4"]  # версии Aura, для которых есть исходники и сборки
 ELY_URL = "https://authserver.ely.by/auth/"
 INJECTOR_META_URL = "https://authlib-injector.yushi.moe/artifact/latest.json"
 USER_AGENT = "AuraLauncher/5.0"
