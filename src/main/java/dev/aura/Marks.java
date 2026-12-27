@@ -9,6 +9,22 @@ import net.minecraft.util.math.Vec3d;
 /** Метки: ставишь точку в мире, видишь в небе ромб, а на экране имя и расстояние. */
 public final class Marks {
     private static final int MAX = 24;
+    private static final int[] COLORS = {0xFFFFD45C, 0xFF55DFFF, 0xFFFF6B8A, 0xFF8FE36A, 0xFFB78CFF, 0xFFFFA64D};
+
+    public static int color(Config.Mark mark) {
+        int index = mark == null ? 0 : Math.floorMod(mark.colorIndex, COLORS.length);
+        return COLORS[index];
+    }
+
+    public static String colorName(Config.Mark mark) {
+        String[] names = {"Золотой", "Голубой", "Розовый", "Зелёный", "Фиолетовый", "Оранжевый"};
+        int index = mark == null ? 0 : Math.floorMod(mark.colorIndex, names.length);
+        return names[index];
+    }
+
+    public static void nextColor(Config.Mark mark) {
+        if (mark != null) mark.colorIndex = Math.floorMod(mark.colorIndex + 1, COLORS.length);
+    }
 
     public static void add(MinecraftClient client) {
         if (client.player == null) return;
@@ -49,12 +65,13 @@ public final class Marks {
             double dist = Math.sqrt(client.player.squaredDistanceTo(mark.x, mark.y, mark.z));
             if (dist > 300) continue;
             float bob = (float) Math.sin(now * 0.003 + mark.x) * 0.12f;
+            int markColor = color(mark);
             Draw3D diamond = new Draw3D(mark.x, mark.y + 1.5 + bob, mark.z, now * 0.08f);
             diamond.rotX(45f).rotZ(45f);
-            diamond.cube(-2.4f, -2.4f, -2.4f, 2.4f, 2.4f, 2.4f, 0xFFB78CFF);
+            diamond.cube(-2.4f, -2.4f, -2.4f, 2.4f, 2.4f, 2.4f, markColor);
             Draw3D base = new Draw3D(mark.x, mark.y + 0.03, mark.z, 0);
-            base.ring(0.35f, 0.5f, 0f, 20, 0xFFB78CFF);
-            base.line(0, 0, 0, 0, 1.2, 0, 0xAAB78CFF, 4f);
+            base.ring(0.35f, 0.5f, 0f, 20, markColor);
+            base.line(0, 0, 0, 0, 1.2, 0, (markColor & 0x00FFFFFF) | 0xAA000000, 4f);
         }
     }
 
