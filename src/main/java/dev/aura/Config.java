@@ -178,6 +178,7 @@ public class Config {
     public static class Mark {
         public String name = "Метка";
         public int colorIndex = 0;
+        public int iconIndex = 0; // 0 метка, 1 дом, 2 шахта, 3 деревня, 4 портал
         public double x;
         public double y;
         public double z;
