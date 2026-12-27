@@ -33,6 +33,8 @@ public class Config {
     public int screenTone = 0;        // 0 обычный, 1 тёплый, 2 холодный, 3 фиолетовый, 4 закат
     public int toneStrength = 1;
     public boolean vignette = false;
+    public boolean auraPulse = false; // мягкое пульсирующее кольцо вокруг прицела
+    public int auraPulseStrength = 1; // 1..3
     public int weather = 0;           // 0 как на сервере, 1 ясно, 2 дождь, 3 гроза
     public boolean jumpRing = false;
     public int cape = 0;
