@@ -288,6 +288,15 @@ public final class Hud {
         Hud.pill(context, x - 3, y - 3, size + 6, size + 19, 0xE0180D2B);
         Hud.pill(context, x - 1, y - 1, size + 2, size + 15, 0xFF7650D8);
         context.fill(x, y, x + size, y + size + 13, 0xF0181428);
+        // Неоновая рамка Aura: тонкий верхний блик и угловые акценты.
+        context.fill(x + 5, y, x + size - 5, y + 1, 0xBFAF8CFF);
+        context.fill(x + 5, y + size + 12, x + size - 5, y + size + 13, 0x806F4ACB);
+        context.fill(x, y + 5, x + 1, y + size + 8, 0x806F4ACB);
+        context.fill(x + size - 1, y + 5, x + size, y + size + 8, 0x806F4ACB);
+        context.fill(x + 2, y + 2, x + 9, y + 3, 0xFFFFC6F5);
+        context.fill(x + 2, y + 2, x + 3, y + 9, 0xFFFFC6F5);
+        context.fill(x + size - 9, y + 2, x + size - 2, y + 3, 0xFF9B7BFF);
+        context.fill(x + size - 3, y + 2, x + size - 2, y + 9, 0xFF9B7BFF);
         context.drawTextWithShadow(client.textRenderer, "AURA MAP", x + 7, y + 5, 0xFFE5D8FF);
         context.drawTextWithShadow(client.textRenderer, Math.round(range) + "m", x + size - 29, y + 5, 0xFFBFADEB);
         // Компас показывает направление взгляда игрока относительно сторон света.
