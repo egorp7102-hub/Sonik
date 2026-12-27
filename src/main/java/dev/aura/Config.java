@@ -143,6 +143,8 @@ public class Config {
     public int hudColor = 0;          // цвет панелей HUD
     public int customMenuColor = -1;  // пользовательский RGB цвет меню, -1 = цвет темы
     public int customHudColor = -1;   // пользовательский RGB цвет HUD, -1 = цвет темы
+    public boolean menuAnimations = true;
+    public int animationSpeed = 1; // 0 медленно, 1 обычно, 2 быстро
     public boolean notifications = true; // уведомления Aura при изменении настроек
     public boolean nameHealth = true; // здоровье у ника игроков рядом
     public boolean nearby = false;     // список игроков рядом
