@@ -121,13 +121,23 @@ public final class Hud {
         }
 
         String type = entity.getType().toString().toLowerCase();
-        if (type.contains("creeper")) head = new ItemStack(Items.CREEPER_HEAD);
-        else if (type.contains("wither_skeleton")) head = new ItemStack(Items.WITHER_SKELETON_SKULL);
-        else if (type.contains("skeleton")) head = new ItemStack(Items.SKELETON_SKULL);
-        else if (type.contains("zombie")) head = new ItemStack(Items.ZOMBIE_HEAD);
-        else if (type.contains("piglin")) head = new ItemStack(Items.PIGLIN_HEAD);
-        else if (type.contains("ender_dragon")) head = new ItemStack(Items.DRAGON_HEAD);
-        else head = new ItemStack(Items.ZOMBIE_HEAD);
+        // Используем настоящие ванильные черепа там, где Minecraft предоставляет их.
+        if (type.contains("creeper")) {
+            head = new ItemStack(Items.CREEPER_HEAD);
+        } else if (type.contains("wither_skeleton")) {
+            head = new ItemStack(Items.WITHER_SKELETON_SKULL);
+        } else if (type.contains("skeleton") || type.contains("stray") || type.contains("bogged")) {
+            head = new ItemStack(Items.SKELETON_SKULL);
+        } else if (type.contains("zombie") || type.contains("husk") || type.contains("drowned")) {
+            head = new ItemStack(Items.ZOMBIE_HEAD);
+        } else if (type.contains("piglin")) {
+            head = new ItemStack(Items.PIGLIN_HEAD);
+        } else if (type.contains("ender_dragon")) {
+            head = new ItemStack(Items.DRAGON_HEAD);
+        } else {
+            // Для мобов без отдельного ванильного черепа пока используем нейтральную заглушку.
+            head = new ItemStack(Items.ZOMBIE_HEAD);
+        }
         return head;
     }
 
