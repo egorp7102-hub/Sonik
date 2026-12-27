@@ -259,7 +259,10 @@ public class AuraScreen extends Screen {
                 toggle(out, "Кольцо при прыжке", "Анимированное кольцо частиц при отрыве от земли", () -> c.jumpRing, () -> c.jumpRing = !c.jumpRing);
                 list(out, "Цвет кольца прыжка", "Фиолетовый, белый или золотой", new String[]{"фиолетовый", "белый", "золотой"}, () -> Math.floorMod(c.jumpRingColor, 3), v -> c.jumpRingColor = v);
                 toggle(out, "Мини-карта Aura", "Радар в правом верхнем углу: игроки, мобы и метки", () -> c.minimap, () -> c.minimap = !c.minimap);
-                toggle(out, "Сущности на карте", "Показывать игроков и мобов на мини-карте", () -> c.minimapEntities, () -> c.minimapEntities = !c.minimapEntities);
+                toggle(out, "Сущности на карте", "Показывать отметки существ на мини-карте", () -> c.minimapEntities, () -> c.minimapEntities = !c.minimapEntities);
+                toggle(out, "Игроки на карте", "Отдельно показывать других игроков", () -> c.minimapPlayers, () -> c.minimapPlayers = !c.minimapPlayers);
+                toggle(out, "Враждебные мобы", "Показывать зомби, скелетов, криперов и других врагов", () -> c.minimapHostile, () -> c.minimapHostile = !c.minimapHostile);
+                toggle(out, "Мирные существа", "Показывать животных и других мирных существ", () -> c.minimapPassive, () -> c.minimapPassive = !c.minimapPassive);
                 list(out, "Размер мини-карты", "Компактная, обычная или большая", new String[]{"компактная", "обычная", "большая"}, () -> c.minimapSize, v -> c.minimapSize = v);
                 toggle(out, "Метки", "Метки в мире с именем и расстоянием", () -> c.marks, () -> c.marks = !c.marks);
                 open(out, "Поставить метку (M)", "Метка на блоке под прицелом или под ногами", () -> Marks.add(client));
