@@ -185,38 +185,8 @@ public final class Hud {
         context.fill(cx - 2, cy - 6, cx + 3, cy + 5, 0xFFFFFFFF);
         context.fill(cx - 5, cy - 1, cx + 6, cy + 2, 0xFFFFFFFF);
 
-        int legendY = y + size - 13;
-        context.drawTextWithShadow(client.textRenderer, "P игрок", x + 6, legendY, 0xFFFF8FB4);
-        context.drawTextWithShadow(client.textRenderer, "! моб", x + 48, legendY, 0xFFFFB36A);
-        context.drawTextWithShadow(client.textRenderer, "• мирный", x + 83, legendY, 0xFF83E5AC);
-        if (config.minimapEntities && !nearby.isEmpty()) {
-            int labelY = y + size + 3;
-            for (int i = 0; i < Math.min(3, nearby.size()); i++) {
-                net.minecraft.entity.Entity entity = nearby.get(i);
-                String name = entity.getName().getString();
-                if (name.length() > 9) name = name.substring(0, 8) + "…";
-                String category;
-                int labelColor;
-                if (entity instanceof PlayerEntity) {
-                    category = "ИГРОК";
-                    labelColor = 0xFFFF8FB4;
-                } else if (entity instanceof net.minecraft.entity.mob.HostileEntity) {
-                    category = "МОБ";
-                    labelColor = 0xFFFFB36A;
-                } else {
-                    category = "МИРНЫЙ";
-                    labelColor = 0xFF83E5AC;
-                }
-                String line = category + "  " + name + "  "
-                        + Math.round(Math.sqrt(entity.squaredDistanceTo(client.player))) + "м";
-                int width = Math.min(size, client.textRenderer.getWidth(line) + 10);
-                Hud.pill(context, x, labelY, width, 12, 0xD0181028);
-                context.drawTextWithShadow(client.textRenderer, category, x + 4, labelY + 2, labelColor);
-                int nameX = x + 4 + client.textRenderer.getWidth(category + "  ");
-                context.drawTextWithShadow(client.textRenderer, name, nameX, labelY + 2, 0xFFE9E0FF);
-                labelY += 13;
-            }
-        }
+        // Мини-карта показывает сами головы; старую текстовую легенду и список имён убрали,
+        // чтобы они не закрывали карту и не дублировали изображения сущностей.
     }
 
     public static void render(DrawContext context) {
