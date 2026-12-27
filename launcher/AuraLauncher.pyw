@@ -3238,9 +3238,18 @@ class AuraLauncher:
         # Скрытое внутреннее поле хранит выбранный ник для команды запуска Minecraft.
         self.nick_entry = tk.Entry(self.root)
         self.nick_entry.insert(0, "Player")
-        self.account_combo = AuraCombo(card, state="readonly", font=("Segoe UI", 10), width=36)
-        self.account_combo.pack(fill="x", padx=18, pady=(0, 10), ipady=3)
+        account_select_row = tk.Frame(card, bg=CARD_BG)
+        account_select_row.pack(fill="x", padx=18, pady=(0, 10))
+        self.account_avatar_label = tk.Label(
+            account_select_row, text="A", width=3, height=2,
+            font=("Segoe UI", 12, "bold"), fg="#D8C8FF", bg="#302052")
+        self.account_avatar_label.pack(side="left", padx=(0, 10))
+        self.account_combo = AuraCombo(
+            account_select_row, state="readonly", font=("Segoe UI", 10), width=36)
+        self.account_combo.pack(side="left", fill="x", expand=True, ipady=3)
         self.account_combo.bind("<<ComboboxSelected>>", self._on_account_selected)
+        self._account_avatar_request = 0
+        self._account_avatar_image = None
 
         actions = tk.Frame(card, bg=CARD_BG)
         actions.pack(fill="x", padx=18, pady=(0, 8))
@@ -3772,6 +3781,7 @@ class AuraLauncher:
             self.account_type_var.set(acc_type)
             self.nick_entry.delete(0, tk.END)
             self.nick_entry.insert(0, nickname)
+            self._refresh_account_avatar(nickname)
             if hasattr(self, "profile_account_note") and self.profile_account_note.winfo_exists():
                 self.profile_account_note.config(text=f"Выбран аккаунт: {nickname}  ·  {acc_type}")
             if (self.accounts.get("selectedNickname") != nickname
@@ -3779,6 +3789,50 @@ class AuraLauncher:
                 self.accounts["selectedNickname"] = nickname
                 self.accounts["selectedType"] = acc_type
                 self._save_accounts()
+
+    def _refresh_account_avatar(self, nickname):
+        """Асинхронно загружает голову игрока; интерфейс Tk обновляется только в главном потоке."""
+        if not hasattr(self, "account_avatar_label") or not self.account_avatar_label.winfo_exists():
+            return
+        self._account_avatar_request += 1
+        request_id = self._account_avatar_request
+        self._account_avatar_image = None
+        self.account_avatar_label.config(image="", text=(nickname[:1] or "A").upper())
+        cache_dir = os.path.join(DATA_DIR, "avatar_cache")
+        os.makedirs(cache_dir, exist_ok=True)
+        cache_path = os.path.join(cache_dir, hashlib.sha256(nickname.lower().encode("utf-8")).hexdigest() + ".png")
+
+        def worker():
+            try:
+                if not os.path.isfile(cache_path):
+                    url = "https://mc-heads.net/avatar/" + urllib.parse.quote(nickname) + "/48"
+                    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+                    with urllib.request.urlopen(request, timeout=12) as response:
+                        raw = response.read(256 * 1024)
+                    if not raw.startswith(b"\\x89PNG\\r\\n\\x1a\\n"):
+                        raise ValueError("Сервис вернул не PNG")
+                    temp_path = cache_path + ".tmp"
+                    with open(temp_path, "wb") as image_file:
+                        image_file.write(raw)
+                    os.replace(temp_path, cache_path)
+
+                def apply_image():
+                    if request_id != self._account_avatar_request:
+                        return
+                    if not self.account_avatar_label.winfo_exists():
+                        return
+                    try:
+                        avatar = tk.PhotoImage(file=cache_path)
+                        self._account_avatar_image = avatar
+                        self.account_avatar_label.config(image=avatar, text="")
+                    except Exception:
+                        self.account_avatar_label.config(image="")
+                self.root.after(0, apply_image)
+            except Exception:
+                # При недоступности сети остаётся аккуратная буквенная заглушка.
+                pass
+
+        threading.Thread(target=worker, daemon=True).start()
 
     def add_or_login_account(self):
         if self.account_type_var.get() == "Офлайн":
