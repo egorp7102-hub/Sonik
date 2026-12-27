@@ -209,7 +209,7 @@ public class AuraScreen extends Screen {
                 toggle(out, "Уведомления Aura", "Показывать сообщения при изменении настроек и профилей", () -> c.notifications, () -> c.notifications = !c.notifications);
                 list(out, "Цвет меню", "Цвет акцента меню Aura", MENU_ACCENTS, () -> c.menuAccent, v -> { c.menuAccent = v; applyTheme(); });
                 list(out, "Цвет HUD", "Цвет фона панелей HUD", HUD_COLORS, () -> c.hudColor, v -> c.hudColor = v);
-                open(out, "Настройка клавиш", "Открой управление Minecraft и измени клавиши Aura", () -> client.setScreen(new net.minecraft.client.gui.screen.option.ControlsOptionsScreen(this, client.options)));
+                open(out, "Клавиши Aura", "Посмотреть стандартные клавиши и открыть их переназначение", () -> client.setScreen(new AuraKeybindScreen(this)));
                 open(out, "Пользовательские цвета", "Введи собственные HEX-цвета меню и HUD", () -> client.setScreen(new ColorEditorScreen(this)));
                 open(out, "Обновления Aura", "Открыть страницу релизов проекта и проверить новую версию", () -> Util.getOperatingSystem().open("https://github.com/egorp7102-hub/Sonik/releases"));
                 open(out, "Сбросить всё", "Вернуть все настройки по умолчанию", () -> {
