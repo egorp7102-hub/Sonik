@@ -650,13 +650,27 @@ public final class Hud {
         int y = 2;
         int width = 0;
         for (String text : lines) {
-            int w = client.textRenderer.getWidth(text) + 6;
-            hudPanel(context, 0, y - 2, w, 12, panelColor());
-            context.drawTextWithShadow(client.textRenderer, text, 3, y, WHITE);
+            int separator = text.indexOf(':');
+            String label = separator >= 0 ? text.substring(0, separator + 1) : text;
+            String value = separator >= 0 ? text.substring(separator + 1).trim() : "";
+            int labelWidth = client.textRenderer.getWidth(label);
+            int valueWidth = value.isEmpty() ? 0 : client.textRenderer.getWidth(value);
+            int w = labelWidth + valueWidth + (value.isEmpty() ? 10 : 13);
+            hudPanel(context, 0, y - 2, w, 13, panelColor());
+            int accent = text.startsWith("Здоровье") ? 0xFFFF7777
+                    : text.startsWith("Голод") ? 0xFFFFB45E
+                    : text.startsWith("Пинг") ? 0xFF65DFA5
+                    : text.startsWith("FPS") ? 0xFF75D9FF
+                    : 0xFFAA8BFF;
+            context.fill(2, y + 2, 4, y + 8, accent);
+            context.drawTextWithShadow(client.textRenderer, label, 7, y, WHITE);
+            if (!value.isEmpty()) {
+                context.drawTextWithShadow(client.textRenderer, value, 7 + labelWidth + 4, y, accent);
+            }
             width = Math.max(width, w);
-            y += 14;
+            y += 15;
         }
-        return new int[]{width, lines.isEmpty() ? 0 : y - 4};
+        return new int[]{width, lines.isEmpty() ? 0 : y - 5};
     }
 
     private static int[] keys(DrawContext context, MinecraftClient client, Config config) {
