@@ -4778,6 +4778,35 @@ class AuraLauncher:
         sort_box.pack(side="left", padx=(8, 0))
         sort_box.bind("<<ComboboxSelected>>", lambda _e: self._search_mods(reset=True))
 
+        # Фильтры каталога: версия игры, загрузчик и порядок выдачи.
+        filters = tk.Frame(card, bg=CARD_BG)
+        filters.pack(fill="x", padx=18, pady=(8, 0))
+        tk.Label(filters, text="Minecraft:", font=("Segoe UI", 8, "bold"),
+                 fg="#A99BCB", bg=CARD_BG).pack(side="left", padx=(0, 5))
+        self.mod_version_var = tk.StringVar(value=self.mc_ver)
+        version_values = list(dict.fromkeys([
+            self.mc_ver, "Все версии", "1.21.11", "1.21.10", "1.21.9", "1.21.8",
+            "1.21.7", "1.21.6", "1.21.5", "1.21.4", "1.20.6", "1.20.4",
+            "1.20.1", "1.19.4", "1.18.2", "1.16.5"
+        ]))
+        self.mod_version_box = AuraCombo(filters, textvariable=self.mod_version_var,
+                                         values=version_values, state="readonly",
+                                         width=12, font=("Segoe UI", 8))
+        self.mod_version_box.pack(side="left")
+        self.mod_version_box.bind("<<ComboboxSelected>>",
+                                  lambda _e: self._search_mods(reset=True))
+        tk.Label(filters, text="Загрузчик:", font=("Segoe UI", 8, "bold"),
+                 fg="#A99BCB", bg=CARD_BG).pack(side="left", padx=(12, 5))
+        self.mod_loader_var = tk.StringVar(value="Fabric")
+        self.mod_loader_box = AuraCombo(filters, textvariable=self.mod_loader_var,
+                                        values=("Любой", "Fabric", "Forge", "NeoForge"),
+                                        state="readonly", width=11, font=("Segoe UI", 8))
+        self.mod_loader_box.pack(side="left")
+        self.mod_loader_box.bind("<<ComboboxSelected>>",
+                                 lambda _e: self._search_mods(reset=True))
+        self._small_button(filters, "Сбросить фильтры",
+                           self._reset_mod_filters).pack(side="left", padx=(10, 0))
+
         self.mod_icon_cache = {}
         self.mod_icon_pending = set()
         self.mod_icon_refs = {}
@@ -4998,6 +5027,13 @@ class AuraLauncher:
             return
         self._search_mods(reset=False, direction=direction)
 
+    def _reset_mod_filters(self):
+        """Возвращает каталог к текущей версии, Fabric и сортировке по популярности."""
+        self.mod_version_var.set(self.mc_ver)
+        self.mod_loader_var.set("Fabric")
+        self.mod_sort_var.set("Популярные")
+        self._search_mods(reset=True)
+
     def _search_mods(self, reset=True, direction=0, append=False):
         # Сначала вычисляем новую страницу, затем запускаем запрос.
         # При переключении нельзя менять offset, пока предыдущая страница загружается.
@@ -5016,11 +5052,13 @@ class AuraLauncher:
         self.mod_request_id += 1
         request_id = self.mod_request_id
         query = self.mod_query.get().strip()
-        mc = self.mc_ver
+        selected_version = self.mod_version_var.get() if hasattr(self, "mod_version_var") else self.mc_ver
+        mc = self.mc_ver if selected_version == "Все версии" else selected_version
         category = self.mod_category
+        selected_loader = self.mod_loader_var.get() if hasattr(self, "mod_loader_var") else "Fabric"
         offset = self.mod_offset
         # Tkinter variables читаем только в главном GUI-потоке.
-        # Фоновый поток получает уже готовое значение сортировки.
+        # Фоновый поток получает готовые значения фильтров.
         sort_index = self.mod_sort_values.get(self.mod_sort_var.get(), "downloads")
         mod_limit = self.mod_limit
         self.mod_page_busy = True
@@ -5039,9 +5077,15 @@ class AuraLauncher:
 
         def work():
             base_facets = [[f"project_type:{category}"]]
-            if category == "mod":
-                base_facets.append(["categories:fabric"])
-            facet_options = [[[f"versions:{mc}"], *base_facets], base_facets]
+            loader_facets = []
+            if category == "mod" and selected_loader != "Любой":
+                loader_tag = {"Fabric": "fabric", "Forge": "forge",
+                              "NeoForge": "neoforge"}.get(selected_loader)
+                if loader_tag:
+                    loader_facets.append([f"categories:{loader_tag}"])
+            base_facets.extend(loader_facets)
+            facet_options = ([[[f"versions:{mc}"], *base_facets], base_facets]
+                             if selected_version != "Все версии" else [base_facets])
             hits, total, error = [], 0, None
             last_error = None
             response_succeeded = False
