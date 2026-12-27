@@ -178,7 +178,9 @@ public final class Hud {
                 int px = cx + (int)Math.round(side / range * (mapSize / 2.0 - 4));
                 int py = cy - (int)Math.round(forward / range * (mapSize / 2.0 - 4));
                 ItemStack head = minimapHead(entity);
-                context.fill(px - 7, py - 7, px + 9, py + 9, 0xD9000000);
+                // Неоновая рамка Aura вокруг каждой головы.
+                context.fill(px - 9, py - 9, px + 9, py + 9, 0xFF9B70FF);
+                context.fill(px - 8, py - 8, px + 8, py + 8, 0xF0181028);
                 context.drawItem(head, px - 8, py - 8);
             }
         }
