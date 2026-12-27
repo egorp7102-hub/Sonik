@@ -249,35 +249,79 @@ public final class Hud {
     }
 
     public static int crosshairColor() {
-        int[] colors = {0xFFB48CFF, 0xFFFFFFFF, 0xFFFF3040, 0xFF40FF60, 0xFFFFE040, 0xFF40E0FF};
+        int[] colors = {0xFFB48CFF, 0xFFFFFFFF, 0xFFFF3040, 0xFF40FF60,
+                0xFFFFE040, 0xFF40E0FF, 0xFFFFA040, 0xFFFF70C8};
         return colors[Math.floorMod(AuraClient.config.crosshairColor, colors.length)];
     }
 
+    private static int crosshairPaintColor() {
+        Config c = AuraClient.config;
+        int alpha = Math.max(20, Math.min(100, c.crosshairOpacity)) * 255 / 100;
+        return (alpha << 24) | (crosshairColor() & 0x00FFFFFF);
+    }
+
+    private static void crosshairRect(DrawContext context, int x1, int y1, int x2, int y2, int color) {
+        if (x2 <= x1 || y2 <= y1) return;
+        Config c = AuraClient.config;
+        if (c.crosshairOutline) {
+            int alpha = (color >>> 24) & 255;
+            int outline = (alpha << 24) | 0x000000;
+            context.fill(x1 - 1, y1 - 1, x2 + 1, y2 + 1, outline);
+        }
+        context.fill(x1, y1, x2, y2, color);
+    }
+
     public static void crosshair(DrawContext context, int style) {
-        int x = context.getScaledWindowWidth() / 2;
-        int y = context.getScaledWindowHeight() / 2;
-        int color = 0xFFB48CFF;
-        if (style == 4) {
-            int[] rows = AuraClient.config.crosshairRows;
-            for (int row = 0; row < rows.length; row++) {
+        drawCrosshairAt(context, context.getScaledWindowWidth() / 2,
+                context.getScaledWindowHeight() / 2, style);
+    }
+
+    /** Общий рендер прицела для игрового экрана и предпросмотра редактора. */
+    public static void drawCrosshairAt(DrawContext context, int x, int y, int style) {
+        Config c = AuraClient.config;
+        int color = crosshairPaintColor();
+        int size = Math.max(3, Math.min(12, c.crosshairSize));
+        int thickness = Math.max(1, Math.min(5, c.crosshairThickness));
+        int gap = Math.max(0, Math.min(8, c.crosshairGap));
+
+        if (style == 0) return;
+        if (style == 1) {
+            crosshairRect(context, x - thickness, y - thickness, x + thickness + 1, y + thickness + 1, color);
+        } else if (style == 2) {
+            crosshairRect(context, x - size - gap, y - thickness / 2, x - gap, y - thickness / 2 + thickness, color);
+            crosshairRect(context, x + gap + 1, y - thickness / 2, x + size + gap + 1, y - thickness / 2 + thickness, color);
+            crosshairRect(context, x - thickness / 2, y - size - gap, x - thickness / 2 + thickness, y - gap, color);
+            crosshairRect(context, x - thickness / 2, y + gap + 1, x - thickness / 2 + thickness, y + size + gap + 1, color);
+        } else if (style == 3) {
+            int outer = size;
+            int inner = Math.max(1, thickness);
+            crosshairRect(context, x - outer, y - outer, x + outer + 1, y - outer + inner, color);
+            crosshairRect(context, x - outer, y + outer - inner + 1, x + outer + 1, y + outer + 1, color);
+            crosshairRect(context, x - outer, y - outer + inner, x - outer + inner, y + outer - inner + 1, color);
+            crosshairRect(context, x + outer - inner + 1, y - outer + inner, x + outer + 1, y + outer - inner + 1, color);
+        } else if (style == 4) {
+            int scale = Math.max(1, size / 6);
+            int[] rows = c.crosshairRows == null || c.crosshairRows.length != 15
+                    ? Config.defaultCrosshair() : c.crosshairRows;
+            for (int row = 0; row < 15; row++) {
                 for (int col = 0; col < 15; col++) {
                     if ((rows[row] & (1 << col)) != 0) {
-                        context.fill(x - 7 + col, y - 7 + row, x - 6 + col, y - 6 + row, crosshairColor());
+                        int left = x - (15 * scale) / 2 + col * scale;
+                        int top = y - (15 * scale) / 2 + row * scale;
+                        crosshairRect(context, left, top, left + scale, top + scale, color);
                     }
                 }
             }
-        } else if (style == 1) {
-            context.fill(x - 1, y - 1, x + 1, y + 1, color);
-        } else if (style == 2) {
-            context.fill(x - 6, y, x - 2, y + 1, color);
-            context.fill(x + 3, y, x + 7, y + 1, color);
-            context.fill(x, y - 6, x + 1, y - 2, color);
-            context.fill(x, y + 3, x + 1, y + 7, color);
-        } else {
-            context.fill(x - 4, y - 4, x + 5, y - 3, color);
-            context.fill(x - 4, y + 4, x + 5, y + 5, color);
-            context.fill(x - 4, y - 3, x - 3, y + 4, color);
-            context.fill(x + 4, y - 3, x + 5, y + 4, color);
+        } else if (style == 5) {
+            int radius = size;
+            for (int dy = -radius; dy <= radius; dy++) {
+                for (int dx = -radius; dx <= radius; dx++) {
+                    double distance = Math.sqrt(dx * dx + dy * dy);
+                    if (distance <= radius && distance >= radius - thickness) {
+                        crosshairRect(context, x + dx, y + dy, x + dx + 1, y + dy + 1, color);
+                    }
+                }
+            }
         }
     }
 }
