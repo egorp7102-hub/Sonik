@@ -319,6 +319,7 @@ public class AuraScreen extends Screen {
                 toggle(out, "Здоровье под ником", "Сколько сердец у игрока рядом", () -> c.nameHealth, () -> c.nameHealth = !c.nameHealth);
             }
             case 8 -> {
+                open(out, "Менеджер аккаунтов", "Добавляй офлайн-профили и выбирай сохранённый аккаунт для следующего запуска", () -> client.setScreen(new AccountScreen(this)));
                 open(out, "Показать активный аккаунт", "Имя текущей игровой сессии", () -> {
                     if (client.inGameHud != null) client.inGameHud.getChatHud().addMessage(
                             Text.literal("Aura: активный аккаунт — " + client.getSession().getUsername()
