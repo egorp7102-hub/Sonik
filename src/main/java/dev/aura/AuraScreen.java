@@ -361,6 +361,7 @@ public class AuraScreen extends Screen {
                 open(out, "Клавиши Aura", "Посмотреть стандартные клавиши и открыть их переназначение", () -> client.setScreen(new AuraKeybindScreen(this)));
                 open(out, "Пользовательские цвета", "Введи собственные HEX-цвета меню и HUD", () -> client.setScreen(new ColorEditorScreen(this)));
                 open(out, "Обновления Aura", "Проверить версию, прочитать изменения и открыть скачивание", () -> client.setScreen(new UpdateScreen(this)));
+                open(out, "Галерея скриншотов", "Просмотр, открытие папки и удаление снимков Minecraft", () -> client.setScreen(new ScreenshotGalleryScreen(this)));
                 open(out, "Сбросить всё", "Вернуть все настройки по умолчанию", () -> {
                     AuraClient.config = new Config();
                     AuraClient.config.save();
