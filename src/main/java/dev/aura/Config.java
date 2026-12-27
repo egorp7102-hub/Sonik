@@ -177,6 +177,7 @@ public class Config {
 
     public static class Mark {
         public String name = "Метка";
+        public int colorIndex = 0;
         public double x;
         public double y;
         public double z;
