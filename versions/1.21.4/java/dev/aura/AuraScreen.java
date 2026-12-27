@@ -26,7 +26,7 @@ public class AuraScreen extends Screen {
     private static final String[] PARTICLE_LEVELS = {"все", "меньше", "минимум"};
     public static final String[] THEMES = {"Аура", "Ember", "Rose", "Midnight", "Emerald"};
     private static final String[] MENU_ACCENTS = {"фиолетовый", "синий", "розовый", "зелёный", "золотой"};
-    private static final int[] MENU_ACCENT_COLORS = {0xFF7A5CFF, 0xFF4C8CFF, 0xFFFF5C9A, 0xFF2EE08A, 0xFFFFC04C};
+    private static final int[] MENU_ACCENT_COLORS = {0xFF7A5CFF, 0xFF4C8CFF, 0xFFFF5C9A, 0xFF2EE08A, 0xFFFFC04C};\n    private static final String[] HUD_COLORS = {"фиолетовый", "синий", "розовый", "зелёный", "золотой"};
     private static final int[][] THEME_COLORS = {
             {0xF2101020, 0xFF1A1830, 0xFF25224A, 0xFF7A5CFF},
             {0xF2181008, 0xFF2A1A10, 0xFF3C2616, 0xFFFF8A3C},
@@ -197,7 +197,7 @@ public class AuraScreen extends Screen {
                             option.setValue(levels[Math.floorMod(v, levels.length)]);
                         });
                 open(out, "Буст FPS", "Дальность прорисовки, облака, тени", this::boost);
-                open(out, "Профили настроек", "Сохраняй до четырёх наборов и возвращайся к ним позже", () -> client.setScreen(new ProfileScreen(this)));\n                toggle(out, "Уведомления Aura", "Показывать сообщения при изменении настроек и профилей", () -> c.notifications, () -> c.notifications = !c.notifications);\n                list(out, "Цвет меню", "Цвет акцента меню Aura", MENU_ACCENTS, () -> c.menuAccent, v -> { c.menuAccent = v; applyTheme(); });\n                open(out, "Настройка клавиш", "Открой управление Minecraft и измени клавиши Aura", () -> client.setScreen(new net.minecraft.client.gui.screen.option.ControlsOptionsScreen(this, client.options)));\n                open(out, "Обновления Aura", "Открыть страницу релизов проекта и проверить новую версию", () -> Util.getOperatingSystem().open("https://github.com/egorp7102-hub/Sonik/releases"));\n                open(out, "Сбросить всё", "Вернуть все настройки по умолчанию", () -> {
+                open(out, "Профили настроек", "Сохраняй до четырёх наборов и возвращайся к ним позже", () -> client.setScreen(new ProfileScreen(this)));\n                toggle(out, "Уведомления Aura", "Показывать сообщения при изменении настроек и профилей", () -> c.notifications, () -> c.notifications = !c.notifications);\n                list(out, "Цвет меню", "Цвет акцента меню Aura", MENU_ACCENTS, () -> c.menuAccent, v -> { c.menuAccent = v; applyTheme(); });\n                list(out, "Цвет HUD", "Цвет фона панелей HUD", HUD_COLORS, () -> c.hudColor, v -> c.hudColor = v);\n                open(out, "Настройка клавиш", "Открой управление Minecraft и измени клавиши Aura", () -> client.setScreen(new net.minecraft.client.gui.screen.option.ControlsOptionsScreen(this, client.options)));\n                open(out, "Обновления Aura", "Открыть страницу релизов проекта и проверить новую версию", () -> Util.getOperatingSystem().open("https://github.com/egorp7102-hub/Sonik/releases"));\n                open(out, "Сбросить всё", "Вернуть все настройки по умолчанию", () -> {
                     AuraClient.config = new Config();
                     AuraClient.config.save();
                     applyTheme();
