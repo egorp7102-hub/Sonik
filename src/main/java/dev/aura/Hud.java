@@ -78,68 +78,80 @@ public final class Hud {
     }
 
 
-    /** Компактный радар вокруг игрока: сущности и сохранённые метки. */
+    /** Мини-карта местности с понятными значками игроков, мобов и меток. */
     private static void minimap(DrawContext context, MinecraftClient client, Config config) {
         if (!config.minimap || client.world == null || client.player == null || client.currentScreen != null) return;
-        int size = switch (Math.floorMod(config.minimapSize, 3)) {
-            case 0 -> 86;
-            case 2 -> 142;
-            default -> 112;
-        };
-        int x = context.getScaledWindowWidth() - size - 12;
-        int y = 12;
-        int cx = x + size / 2;
-        int cy = y + size / 2;
-        double range = switch (Math.floorMod(config.minimapSize, 3)) {
-            case 0 -> 24.0;
-            case 2 -> 64.0;
-            default -> 40.0;
-        };
-        Hud.pill(context, x - 2, y - 2, size + 4, size + 4, 0xD0100B20);
-        context.fill(x, y, x + size, y + size, 0xB918142B);
-        context.fill(cx, y + 5, cx + 1, y + size - 5, 0x554B4270);
-        context.fill(x + 5, cy, x + size - 5, cy + 1, 0x554B4270);
-        // Северная отметка и шкала дальности.
-        context.drawCenteredTextWithShadow(client.textRenderer, "N", cx, y + 3, 0xFFE0D4FF);
-        context.drawCenteredTextWithShadow(client.textRenderer, Math.round(range) + "m", cx, y + size - 11, 0xFFB8A9D8);
+        int size = switch (Math.floorMod(config.minimapSize, 3)) { case 0 -> 112; case 2 -> 164; default -> 136; };
+        int x = context.getScaledWindowWidth() - size - 12, y = 12;
+        int cx = x + size / 2, cy = y + size / 2;
+        double range = switch (Math.floorMod(config.minimapSize, 3)) { case 0 -> 24.0; case 2 -> 64.0; default -> 40.0; };
+        int mapSize = size - 26, mapX = cx - mapSize / 2, mapY = y + 18;
+        Hud.pill(context, x - 3, y - 3, size + 6, size + 6, 0xE0180D2B);
+        Hud.pill(context, x - 1, y - 1, size + 2, size + 2, 0xFF7650D8);
+        context.fill(x, y, x + size, y + size, 0xF0181428);
+        context.drawTextWithShadow(client.textRenderer, "AURA MAP", x + 7, y + 5, 0xFFE5D8FF);
+        context.drawTextWithShadow(client.textRenderer, Math.round(range) + "m", x + size - 29, y + 5, 0xFFBFADEB);
 
-        double yaw = Math.toRadians(client.player.getYaw());
-        double sin = Math.sin(yaw);
-        double cos = Math.cos(yaw);
-        for (net.minecraft.entity.Entity entity : client.world.getEntities()) {
-            if (entity == client.player || entity.isRemoved()) continue;
-            double dx = entity.getX() - client.player.getX();
-            double dz = entity.getZ() - client.player.getZ();
-            double dist = Math.sqrt(dx * dx + dz * dz);
-            if (dist > range) continue;
-            int dotColor;
-            if (entity instanceof PlayerEntity) dotColor = 0xFFFF6A86;
-            else if (entity instanceof net.minecraft.entity.mob.HostileEntity) dotColor = 0xFFFFA34A;
-            else if (entity instanceof net.minecraft.entity.LivingEntity) dotColor = 0xFF72D99A;
-            else continue;
-            if (!config.minimapEntities) continue;
-            double forward = -dx * sin + dz * cos;
-            double side = dx * cos + dz * sin;
-            int px = cx + (int) Math.round(side / range * (size / 2.0 - 8));
-            int py = cy - (int) Math.round(forward / range * (size / 2.0 - 8));
-            context.fill(px - 2, py - 2, px + 3, py + 3, dotColor);
+        // Вид поверхности вокруг игрока, окрашенный по цветам карты Minecraft.
+        int cells = 25, cell = Math.max(2, mapSize / cells);
+        for (int gx = 0; gx < cells; gx++) for (int gz = 0; gz < cells; gz++) {
+            int bx = (int)Math.floor(client.player.getX() + (gx - cells / 2.0) * (range * 2 / cells));
+            int bz = (int)Math.floor(client.player.getZ() + (gz - cells / 2.0) * (range * 2 / cells));
+            int topY = client.world.getTopY(net.minecraft.world.Heightmap.Type.WORLD_SURFACE, bx, bz);
+            net.minecraft.util.math.BlockPos pos = new net.minecraft.util.math.BlockPos(bx, Math.max(client.world.getBottomY(), topY - 1), bz);
+            int rgb = client.world.getBlockState(pos).getMapColor(client.world, pos).color;
+            if (rgb == 0) rgb = 0x403B50;
+            int px = mapX + gx * mapSize / cells, py = mapY + gz * mapSize / cells;
+            context.fill(px, py, px + cell, py + cell, 0xFF000000 | (rgb & 0xFFFFFF));
         }
-        if (config.marks && config.markList != null) {
-            for (Config.Mark mark : config.markList) {
-                double dx = mark.x - client.player.getX();
-                double dz = mark.z - client.player.getZ();
-                double dist = Math.sqrt(dx * dx + dz * dz);
-                if (dist > range) continue;
-                double forward = -dx * sin + dz * cos;
-                double side = dx * cos + dz * sin;
-                int px = cx + (int) Math.round(side / range * (size / 2.0 - 8));
-                int py = cy - (int) Math.round(forward / range * (size / 2.0 - 8));
-                context.fill(px - 2, py - 2, px + 3, py + 3, 0xFFFFD45C);
+        context.fill(cx, mapY, cx + 1, mapY + mapSize, 0x554B4270);
+        context.fill(mapX, cy, mapX + mapSize, cy + 1, 0x554B4270);
+
+        double yaw = Math.toRadians(client.player.getYaw()), sin = Math.sin(yaw), cos = Math.cos(yaw);
+        List<net.minecraft.entity.Entity> nearby = new ArrayList<>();
+        if (config.minimapEntities) {
+            for (net.minecraft.entity.Entity entity : client.world.getEntities()) {
+                if (entity == client.player || entity.isRemoved()) continue;
+                double dx = entity.getX() - client.player.getX(), dz = entity.getZ() - client.player.getZ();
+                if (Math.sqrt(dx * dx + dz * dz) <= range && entity instanceof net.minecraft.entity.LivingEntity) nearby.add(entity);
+            }
+            nearby.sort((a, b) -> Double.compare(a.squaredDistanceTo(client.player), b.squaredDistanceTo(client.player)));
+            for (net.minecraft.entity.Entity entity : nearby) {
+                double dx = entity.getX() - client.player.getX(), dz = entity.getZ() - client.player.getZ();
+                double forward = -dx * sin + dz * cos, side = dx * cos + dz * sin;
+                int px = cx + (int)Math.round(side / range * (mapSize / 2.0 - 4));
+                int py = cy - (int)Math.round(forward / range * (mapSize / 2.0 - 4));
+                String icon; int color;
+                if (entity instanceof PlayerEntity) { icon = "P"; color = 0xFFFF6A9B; }
+                else if (entity instanceof net.minecraft.entity.mob.HostileEntity) {
+                    String type = entity.getType().toString().toLowerCase();
+                    icon = type.contains("creeper") ? "C" : type.contains("skeleton") ? "S" : type.contains("zombie") ? "Z" : "!";
+                    color = 0xFFFFA34A;
+                } else { icon = "•"; color = 0xFF72D99A; }
+                context.fill(px - 5, py - 5, px + 6, py + 6, 0xD9000000);
+                context.drawCenteredTextWithShadow(client.textRenderer, icon, px, py - 4, color);
             }
         }
-        // Стрелка игрока всегда в центре и направлена вверх карты.
-        context.fill(cx - 1, cy - 5, cx + 2, cy + 4, 0xFFFFFFFF);
-        context.fill(cx - 4, cy - 1, cx + 5, cy + 2, 0xFFFFFFFF);
+        context.fill(cx - 2, cy - 6, cx + 3, cy + 5, 0xFFFFFFFF);
+        context.fill(cx - 5, cy - 1, cx + 6, cy + 2, 0xFFFFFFFF);
+
+        int legendY = y + size - 13;
+        context.drawTextWithShadow(client.textRenderer, "P игрок", x + 6, legendY, 0xFFFF8FB4);
+        context.drawTextWithShadow(client.textRenderer, "! моб", x + 48, legendY, 0xFFFFB36A);
+        context.drawTextWithShadow(client.textRenderer, "• мирный", x + 83, legendY, 0xFF83E5AC);
+        if (config.minimapEntities && !nearby.isEmpty()) {
+            int labelY = y + size + 3;
+            for (int i = 0; i < Math.min(3, nearby.size()); i++) {
+                net.minecraft.entity.Entity entity = nearby.get(i);
+                String name = entity.getName().getString();
+                if (name.length() > 13) name = name.substring(0, 12) + "…";
+                String line = name + " " + Math.round(Math.sqrt(entity.squaredDistanceTo(client.player))) + "m";
+                int width = Math.min(size, client.textRenderer.getWidth(line) + 10);
+                Hud.pill(context, x, labelY, width, 12, 0xD0181028);
+                context.drawTextWithShadow(client.textRenderer, line, x + 4, labelY + 2, 0xFFE9E0FF);
+                labelY += 13;
+            }
+        }
     }
 
     public static void render(DrawContext context) {
