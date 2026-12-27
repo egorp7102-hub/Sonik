@@ -3257,7 +3257,11 @@ class AuraLauncher:
         self.profile_account_note = tk.Label(
             card, text="Аккаунты сохраняются на этом компьютере.",
             font=("Segoe UI", 8), fg="#8F86B8", bg=CARD_BG)
-        self.profile_account_note.pack(anchor="w", padx=18, pady=(2, 10))
+        self.profile_account_note.pack(anchor="w", padx=18, pady=(2, 4))
+        self.account_count_label = tk.Label(
+            card, text="Сохранено аккаунтов: 0",
+            font=("Segoe UI", 8), fg="#8F86B8", bg=CARD_BG)
+        self.account_count_label.pack(anchor="w", padx=18, pady=(0, 10))
         shortcuts = tk.Frame(card, bg=CARD_BG)
         shortcuts.pack(fill="x", padx=18, pady=(0, 16))
         self._small_button(shortcuts, "Открыть скины",
@@ -3732,6 +3736,10 @@ class AuraLauncher:
 
     def _refresh_account_dropdown(self):
         profiles = self.accounts.get("profiles", [])
+        if hasattr(self, "account_count_label") and self.account_count_label.winfo_exists():
+            count = len(profiles)
+            self.account_count_label.config(
+                text=f"Сохранено аккаунтов: {count}")
         labels = [
             f"{p.get('nickname', 'Player')}  ·  {p.get('type', 'Офлайн')}"
             for p in profiles
@@ -3888,13 +3896,27 @@ class AuraLauncher:
     def delete_selected_account(self):
         idx = self.account_combo.current()
         profiles = self.accounts.get("profiles", [])
-        if 0 <= idx < len(profiles):
-            removed = profiles.pop(idx)
-            self.accounts["profiles"] = profiles
-            self._save_accounts()
-            self.account_combo.set("")
-            self._refresh_account_dropdown()
-            self._set_status(f"Удалён аккаунт: {removed.get('nickname')}", SUBTEXT_COLOR)
+        if not (0 <= idx < len(profiles)):
+            messagebox.showinfo("Аккаунты", "Сначала выбери аккаунт, который нужно удалить.",
+                                parent=self.root)
+            return
+        selected = profiles[idx]
+        nickname = selected.get("nickname", "Player")
+        if not messagebox.askyesno(
+                "Удалить аккаунт",
+                f"Удалить аккаунт «{nickname}» из списка Aura?",
+                parent=self.root):
+            return
+        profiles.pop(idx)
+        self.accounts["profiles"] = profiles
+        if (self.accounts.get("selectedNickname") == nickname
+                and self.accounts.get("selectedType") == selected.get("type", "Офлайн")):
+            self.accounts["selectedNickname"] = ""
+            self.accounts["selectedType"] = ""
+        self._save_accounts()
+        self.account_combo.set("")
+        self._refresh_account_dropdown()
+        self._set_status(f"Удалён аккаунт: {nickname}", SUBTEXT_COLOR)
 
     def open_mods_folder(self):
         mods_dir = os.path.join(self.game_dir, "mods")
