@@ -180,8 +180,9 @@ public final class Hud {
                 double side = dx * cos + dz * sin;
                 int markX = cx + (int)Math.round(side / range * (mapSize / 2.0 - 4));
                 int markY = cy - (int)Math.round(forward / range * (mapSize / 2.0 - 4));
-                // Золотой ромб отличает собственные метки от голов игроков и мобов.
-                context.fill(markX - 4, markY - 4, markX + 5, markY + 5, 0xFFFFD45C);
+                // Цветной ромб помогает различать сохранённые точки.
+                int markColor = Marks.color(mark);
+                context.fill(markX - 4, markY - 4, markX + 5, markY + 5, markColor);
                 context.fill(markX - 2, markY - 2, markX + 3, markY + 3, 0xFF3A2448);
                 String markName = mark.name == null || mark.name.isBlank() ? "Метка" : mark.name;
                 if (markName.length() > 12) markName = markName.substring(0, 12);
@@ -189,7 +190,7 @@ public final class Hud {
                 int labelX = Math.max(mapX + 2, Math.min(mapX + mapSize - labelWidth - 2, markX + 6));
                 int labelY = Math.max(mapY + 1, Math.min(mapY + mapSize - 9, markY - 4));
                 context.fill(labelX - 1, labelY - 1, labelX + labelWidth + 1, labelY + 8, 0xC0181028);
-                context.drawText(client.textRenderer, markName, labelX, labelY, 0xFFFFE6A3, true);
+                context.drawText(client.textRenderer, markName, labelX, labelY, markColor, true);
             }
         }
 
