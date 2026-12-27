@@ -18,7 +18,7 @@ import java.util.function.Supplier;
 
 /** Меню по правому Shift для 1.21.4: вкладки сверху, карточки модулей, поиск. */
 public class AuraScreen extends Screen {
-    private static final String[] TABS = {"Экран", "HUD", "Прочее"};
+    private static final String[] TABS = {"Экран", "HUD", "Мир", "Движение", "Настройки"};
     private static final String[] CROSSHAIRS = {"обычный", "точка", "крест", "квадрат", "свой"};
     private static final String[] TONES = {"обычный", "тёплый", "холодный", "фиолетовый", "закат", "нуар", "dreamcore", "film"};
     private static final String[] STRENGTH = {"слабо", "средне", "сильно"};
@@ -173,6 +173,8 @@ public class AuraScreen extends Screen {
                 toggle(out, "Тёмные края", "Виньетка по краям", () -> c.vignette, () -> c.vignette = !c.vignette);
                 toggle(out, "Уровень освещения", "Показывает свет блоков и неба", () -> c.lightLevel, () -> c.lightLevel = !c.lightLevel);
                 list(out, "Прицел", "Стиль прицела", CROSSHAIRS, () -> c.crosshair, v -> c.crosshair = v);
+                open(out, "Нарисовать свой прицел", "Редактор прицела 15 на 15 клеток", () -> client.setScreen(new CrosshairScreen()));
+                toggle(out, "Полная яркость", "Ночное зрение только на твоём клиенте", () -> c.fullBright, () -> c.fullBright = !c.fullBright);
             }
             case 1 -> {
                 toggle(out, "FPS", "Счётчик кадров", () -> c.fps, () -> c.fps = !c.fps);
@@ -184,11 +186,35 @@ public class AuraScreen extends Screen {
                 toggle(out, "Таймеры эффектов", "Сколько осталось у зелий", () -> c.effects, () -> c.effects = !c.effects);
                 toggle(out, "Полоска насыщения", "Насыщение под едой", () -> c.saturation, () -> c.saturation = !c.saturation);
                 toggle(out, "Что даст еда", "Подсказка по еде в руке", () -> c.foodPreview, () -> c.foodPreview = !c.foodPreview);
+                toggle(out, "Верхняя панель", "Aura, FPS, пинг и время над экраном", () -> c.topBar, () -> c.topBar = !c.topBar);
+                open(out, "Настроить верхнюю панель", "Выбери, что показывать сверху", () -> client.setScreen(new TopBarSettingsScreen()));
                 list(out, "Тема меню", "Аура, Ember, Rose, Midnight, Emerald", THEMES, () -> c.menuTheme, v -> {
                     c.menuTheme = v;
                     applyTheme();
                 });
                 open(out, "Двигать HUD", "Перетаскивай элементы и меняй размер от 10 до 100%", () -> client.setScreen(new HudEditScreen()));
+            }
+            case 2 -> {
+                toggle(out, "Светлячки", "Небольшие частицы ночью", () -> c.fireflies, () -> c.fireflies = !c.fireflies);
+                toggle(out, "Пыль в пещерах", "Лёгкие частицы в тёмных местах", () -> c.caveDust, () -> c.caveDust = !c.caveDust);
+                toggle(out, "Падающие листья", "Частицы под листвой деревьев", () -> c.fallingLeaves, () -> c.fallingLeaves = !c.fallingLeaves);
+                toggle(out, "Брызги воды", "Частицы при движении в воде", () -> c.waterSplashes, () -> c.waterSplashes = !c.waterSplashes);
+                toggle(out, "Авто-FPS", "Временно отключает частицы при просадке FPS", () -> c.autoFps, () -> c.autoFps = !c.autoFps);
+                list(out, "Порог авто-FPS", "Ниже этого FPS включается облегчение", new String[]{"30 FPS", "45 FPS", "60 FPS", "90 FPS"},
+                        () -> c.autoFpsLimit, v -> c.autoFpsLimit = v);
+                list(out, "Частицы Minecraft", "Все, меньше или минимум", PARTICLE_LEVELS,
+                        () -> client.options.getParticles().getValue().ordinal(),
+                        v -> {
+                            var option = client.options.getParticles();
+                            var levels = option.getValue().getDeclaringClass().getEnumConstants();
+                            option.setValue(levels[Math.floorMod(v, levels.length)]);
+                        });
+                open(out, "Буст FPS", "Уменьшает дальность, облака и тени", this::boost);
+            }
+            case 3 -> {
+                toggle(out, "Свободная камера", "Удерживай Left Alt для осмотра вокруг", () -> c.freelookEnabled,
+                        () -> c.freelookEnabled = !c.freelookEnabled);
+                open(out, "Клавиши Aura", "Посмотреть и переназначить клавиши", () -> client.setScreen(new AuraKeybindScreen(this)));
             }
             default -> {
                 volume(out, "Общая громкость", SoundCategory.MASTER);
@@ -196,22 +222,13 @@ public class AuraScreen extends Screen {
                 volume(out, "Блоки", SoundCategory.BLOCKS);
                 volume(out, "Враждебные существа", SoundCategory.HOSTILE);
                 volume(out, "Игроки", SoundCategory.PLAYERS);
-                list(out, "Частицы игры", "Все, меньше или минимум: поднимает FPS", PARTICLE_LEVELS,
-                        () -> client.options.getParticles().getValue().ordinal(),
-                        v -> {
-                            var option = client.options.getParticles();
-                            var levels = option.getValue().getDeclaringClass().getEnumConstants();
-                            option.setValue(levels[Math.floorMod(v, levels.length)]);
-                        });
-                open(out, "Буст FPS", "Дальность прорисовки, облака, тени", this::boost);
                 open(out, "Профили настроек", "Сохраняй до четырёх наборов и возвращайся к ним позже", () -> client.setScreen(new ProfileScreen(this)));
-                open(out, "Менеджер аккаунтов", "Добавляй офлайн-профили и выбирай сохранённый аккаунт для следующего запуска", () -> client.setScreen(new AccountScreen(this)));
+                open(out, "Менеджер аккаунтов", "Добавляй офлайн-профили и выбирай аккаунт для следующего запуска", () -> client.setScreen(new AccountScreen(this)));
                 toggle(out, "Уведомления Aura", "Показывать сообщения при изменении настроек и профилей", () -> c.notifications, () -> c.notifications = !c.notifications);
                 list(out, "Цвет меню", "Цвет акцента меню Aura", MENU_ACCENTS, () -> c.menuAccent, v -> { c.menuAccent = v; applyTheme(); });
                 list(out, "Цвет HUD", "Цвет фона панелей HUD", HUD_COLORS, () -> c.hudColor, v -> c.hudColor = v);
-                open(out, "Клавиши Aura", "Посмотреть стандартные клавиши и открыть их переназначение", () -> client.setScreen(new AuraKeybindScreen(this)));
                 open(out, "Пользовательские цвета", "Введи собственные HEX-цвета меню и HUD", () -> client.setScreen(new ColorEditorScreen(this)));
-                open(out, "Обновления Aura", "Открыть страницу релизов проекта и проверить новую версию", () -> Util.getOperatingSystem().open("https://github.com/egorp7102-hub/Sonik/releases"));
+                open(out, "Обновления Aura", "Открыть страницу релизов проекта", () -> Util.getOperatingSystem().open("https://github.com/egorp7102-hub/Sonik/releases"));
                 open(out, "Сбросить всё", "Вернуть все настройки по умолчанию", () -> {
                     AuraClient.config = new Config();
                     AuraClient.config.save();
@@ -296,7 +313,7 @@ public class AuraScreen extends Screen {
         if (shown.isEmpty()) {
             context.drawCenteredTextWithShadow(textRenderer, "Ничего не найдено", width / 2, top + 80, MUTED);
         }
-        context.drawCenteredTextWithShadow(textRenderer, "Aura Client 1.21.4: HUD, прицел, цвет экрана, зум (C), фрилук (Alt)",
+        context.drawCenteredTextWithShadow(textRenderer, "Aura Client 1.21.4  •  Right Shift: меню  •  C: зум  •  Left Alt: свободная камера",
                 width / 2, top + panelH - 14, MUTED);
     }
 
