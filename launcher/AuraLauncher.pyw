@@ -3809,7 +3809,7 @@ class AuraLauncher:
                     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
                     with urllib.request.urlopen(request, timeout=12) as response:
                         raw = response.read(256 * 1024)
-                    if not raw.startswith(b"\\x89PNG\\r\\n\\x1a\\n"):
+                    if raw[:8] != bytes((137, 80, 78, 71, 13, 10, 26, 10)):
                         raise ValueError("Сервис вернул не PNG")
                     temp_path = cache_path + ".tmp"
                     with open(temp_path, "wb") as image_file:
