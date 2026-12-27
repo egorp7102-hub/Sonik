@@ -70,7 +70,7 @@ public class AuraClient implements ClientModInitializer {
         while (menuKey.wasPressed()) {
             if (client.currentScreen == null) client.setScreen(new AuraScreen());
         }
-        boolean wanted = freelookKey.isPressed() && client.player != null && client.currentScreen == null;
+        boolean wanted = config.freelookEnabled && freelookKey.isPressed() && client.player != null && client.currentScreen == null;
         if (wanted && !freelook) {
             previousPerspective = client.options.getPerspective();
             lookYaw = client.player.getYaw();
