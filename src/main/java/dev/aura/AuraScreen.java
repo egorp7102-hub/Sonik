@@ -8,6 +8,7 @@ import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.client.option.CloudRenderMode;
 import net.minecraft.sound.SoundCategory;
+import net.minecraft.sound.SoundEvents;
 import net.minecraft.text.Text;
 import net.minecraft.util.Util;
 
@@ -126,6 +127,7 @@ public class AuraScreen extends Screen {
 
     @Override
     protected void init() {
+        playUiSound(1.05f);
         applyTheme();
         panelW = Math.min(width - 24, 840);
         panelH = Math.min(height - 24, 500);
@@ -140,6 +142,7 @@ public class AuraScreen extends Screen {
             int tabY = top + 48 + i * 25;
             int w = 106;
             ButtonWidget button = ButtonWidget.builder(Text.empty(), pressed -> {
+                playUiSound(1.2f);
                 tab = index;
                 tabAnimation = 0.0f;
                 scroll = 0;
@@ -599,6 +602,18 @@ public class AuraScreen extends Screen {
             rebuildCards();
         }
         return true;
+    }
+
+    private void playUiSound(float pitch) {
+        if (AuraClient.config != null && AuraClient.config.uiSounds && client != null && client.player != null) {
+            client.player.playSound(SoundEvents.UI_BUTTON_CLICK, 0.4f, pitch);
+        }
+    }
+
+    @Override
+    public void close() {
+        playUiSound(0.85f);
+        super.close();
     }
 
     @Override
