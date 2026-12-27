@@ -468,13 +468,24 @@ public class AuraScreen extends Screen {
             boolean active = query.isEmpty() && tab == i;
             boolean hover = mouseX >= tabX && mouseX < tabX + w && mouseY >= tabY && mouseY < tabY + 21;
             if (active) {
+                // Двойная подложка и тонкая световая полоса выделяют открытую категорию.
+                Island.pill(context, tabX - 1, tabY - 1, w + 2, 23, 0x665A3AA8);
                 Island.pill(context, tabX, tabY, w, 21, ACCENT);
-                context.fill(tabX, tabY + 5, tabX + 2, tabY + 16, 0xFFFFFFFF);
+                context.fill(tabX, tabY + 4, tabX + 2, tabY + 17, 0xFFFFFFFF);
             } else if (hover) {
                 Island.pill(context, tabX, tabY, w, 21, CARD_HOVER);
             }
-            context.drawTextWithShadow(textRenderer, TABS[i], tabX + 9, tabY + 7,
+            // Номер категории помогает быстрее ориентироваться в длинном списке разделов.
+            int badgeColor = active ? 0x55FFFFFF : 0x332D2850;
+            Island.pill(context, tabX + 5, tabY + 3, 19, 15, badgeColor);
+            String tabNumber = String.format(Locale.ROOT, "%02d", i + 1);
+            context.drawCenteredTextWithShadow(textRenderer, tabNumber,
+                    tabX + 14, tabY + 7, active ? 0xFFFFFFFF : 0xFF777293);
+            context.drawTextWithShadow(textRenderer, TABS[i], tabX + 29, tabY + 7,
                     active ? 0xFFFFFFFF : MUTED);
+            if (active) {
+                Island.pill(context, tabX + w - 10, tabY + 8, 4, 5, 0xFFFFFFFF);
+            }
         }
 
         // Две колонки функциональных карточек. Все действия по-прежнему связаны
