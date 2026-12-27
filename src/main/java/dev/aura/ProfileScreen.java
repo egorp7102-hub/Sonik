@@ -49,7 +49,7 @@ public class ProfileScreen extends Screen {
     private void run(IoAction action) {
         try {
             action.run();
-            if (client != null && client.inGameHud != null) {
+            if (client != null && client.inGameHud != null && AuraClient.config.notifications) {
                 client.inGameHud.setOverlayMessage(Text.literal("Aura: " + status), false);
             }
         } catch (IOException | RuntimeException e) {
