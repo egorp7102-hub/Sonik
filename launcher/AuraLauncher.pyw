@@ -3450,10 +3450,10 @@ class AuraLauncher:
                 self.root.after(0, success)
             except Exception as exc:
                 message = f"Ошибка: {exc}"
-                def failure():
+                def failure(error=exc):
                     self._finish_task(message, "#F87171")
                     if on_error:
-                        on_error(exc)
+                        on_error(error)
                 self.root.after(0, failure)
 
         threading.Thread(target=worker, daemon=True).start()
@@ -3693,13 +3693,12 @@ class AuraLauncher:
                 print("Не удалось скачать зависимость", dep_id, exc)
         files = chosen["files"]
         info = next((f for f in files if f.get("primary")), files[0])
-        with urllib.request.urlopen(urllib.request.Request(info["url"], headers=headers), timeout=120) as resp:
-            data = resp.read()
-        if hashlib.sha512(data).hexdigest() != info["hashes"]["sha512"]:
-            raise RuntimeError("файл скачался повреждённым")
         target = os.path.join(mods_dir, os.path.basename(info["filename"]))
         if os.path.isfile(target):
             return os.path.basename(target)
+        data = self._download_project_file(info["url"], f"Скачивание {os.path.basename(info['filename'])}")
+        if hashlib.sha512(data).hexdigest() != info["hashes"]["sha512"]:
+            raise RuntimeError("файл скачался повреждённым")
         with open(target + ".part", "wb") as f:
             f.write(data)
         os.replace(target + ".part", target)
@@ -5403,12 +5402,14 @@ class AuraLauncher:
             return
         self._set_mod_card_status(slug, "Скачивание…", "#38BDF8")
         if category == "plugin":
+            self._set_mod_card_status(slug, "Недоступно", "#FBBF24")
             messagebox.showinfo("Плагины Modrinth",
                                 "Плагины устанавливаются в папку plugins на сервере Minecraft. "
                                 "Этот лаунчер управляет клиентской игрой, поэтому здесь их установка недоступна.",
                                 parent=self.root)
             return
         if category == "modpack":
+            self._set_mod_card_status(slug, "Импорт сборки…", "#38BDF8")
             self._import_selected_modpack(slug, hit)
             return
         if category == "datapack":
