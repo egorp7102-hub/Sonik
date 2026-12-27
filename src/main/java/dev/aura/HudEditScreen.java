@@ -110,8 +110,13 @@ public class HudEditScreen extends Screen {
         }
         if (down && dragged != null) {
             Config.Pos pos = Hud.position(dragged);
-            pos.x = Math.max(0f, Math.min(0.98f, (mouseX - offsetX) / (float) width));
-            pos.y = Math.max(0f, Math.min(0.98f, (mouseY - offsetY) / (float) height));
+            int[] bounds = Hud.BOUNDS.get(dragged);
+            int elementWidth = bounds == null ? 1 : Math.max(1, bounds[2]);
+            int elementHeight = bounds == null ? 1 : Math.max(1, bounds[3]);
+            float maxX = Math.max(0f, (width - elementWidth) / (float) width);
+            float maxY = Math.max(0f, (height - elementHeight) / (float) height);
+            pos.x = Math.max(0f, Math.min(maxX, (mouseX - offsetX) / (float) width));
+            pos.y = Math.max(0f, Math.min(maxY, (mouseY - offsetY) / (float) height));
             changed = true;
         }
         if (!down && wasDown) {
