@@ -1,7 +1,7 @@
 name: Aura Client for Linux
 
 # Собирает лаунчер для Linux.
-# Мод берёт из артефакта AuraMod обычной сборки (той, что делает AuraLauncher.exe для Windows).
+# Мод берёт из артефакта AuraMod основной сборки.
 on:
   push:
     branches: [main]
