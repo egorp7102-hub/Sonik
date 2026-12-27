@@ -298,7 +298,7 @@ public class AuraScreen extends Screen {
             }
             case 6 -> {
                 toggle(out, "Свободная камера", "Left Alt: осматривать мир, не поворачивая персонажа", () -> c.freelookEnabled, () -> c.freelookEnabled = !c.freelookEnabled);
-                open(out, "Управление клавишами", "Изменить Left Alt, C, Right Shift и другие клавиши Minecraft", () -> client.setScreen(new net.minecraft.client.gui.screen.option.ControlsScreen(this, client.options)));
+                open(out, "Настройки Minecraft", "Открой настройки игры, чтобы изменить клавиши Left Alt, C и Right Shift", () -> client.setScreen(new net.minecraft.client.gui.screen.option.OptionsScreen(this, client.options)));
             }
             case 7 -> {
                 toggle(out, "Низкий огонь", "Огонь на экране ниже", () -> c.lowFire, () -> c.lowFire = !c.lowFire);
