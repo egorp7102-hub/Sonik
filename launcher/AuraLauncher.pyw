@@ -5016,15 +5016,46 @@ class AuraLauncher:
             row.pack(fill="x", pady=4)
             info = tk.Frame(row, bg="#171329")
             info.pack(side="left", fill="x", expand=True, padx=12, pady=9)
-            tk.Label(info, text=item.get("title") or item.get("slug", "Проект"),
-                     font=("Segoe UI", 10, "bold"), fg=TEXT_COLOR, bg="#171329",
-                     anchor="w").pack(fill="x")
+            title_label = tk.Label(info, text=item.get("title") or item.get("slug", "Проект"),
+                                    font=("Segoe UI", 10, "bold"), fg=TEXT_COLOR, bg="#171329",
+                                    anchor="w", cursor="hand2")
+            title_label.pack(fill="x")
+            title_label.bind("<Button-1>", lambda _e, saved=dict(item): self._open_favorite(saved))
             meta = f"{labels.get(item.get('category'), 'Проект')} · {item.get('author', 'Автор неизвестен')}"
             tk.Label(info, text=meta, font=("Segoe UI", 8), fg="#A99BCB",
                      bg="#171329", anchor="w").pack(fill="x", pady=(3, 0))
-            self._small_button(row, "Убрать",
+            actions = tk.Frame(row, bg="#171329")
+            actions.pack(side="right", padx=10, pady=8)
+            self._small_button(actions, "Открыть",
+                               lambda saved=dict(item): self._open_favorite(saved),
+                               bg="#39265F").pack(side="left", padx=(0, 6))
+            self._small_button(actions, "Установить",
+                               lambda saved=dict(item): self._open_favorite(saved, install=True),
+                               bg="#6B32E8").pack(side="left", padx=(0, 6))
+            self._small_button(actions, "Убрать",
                                lambda key=item.get("key"): self._remove_favorite(key),
-                               bg="#30204D").pack(side="right", padx=10, pady=8)
+                               bg="#30204D").pack(side="left")
+
+    def _open_favorite(self, item, install=False):
+        """Открывает сохранённый проект в соответствующем каталоге."""
+        category = str(item.get("category") or "mod")
+        page_key = {"mod": "mods", "resourcepack": "resourcepacks",
+                    "shader": "shaders"}.get(category)
+        if not page_key:
+            messagebox.showinfo("Избранное", "Неизвестный тип проекта.", parent=self.root)
+            return
+        slug = str(item.get("slug") or item.get("project_id") or "")
+        if not slug:
+            self._set_status("У избранного проекта нет идентификатора", "#F87171")
+            return
+        self._favorite_open_target = {
+            "slug": slug,
+            "project_id": str(item.get("project_id") or slug),
+            "install": bool(install),
+        }
+        if hasattr(self, "mod_query"):
+            self.mod_query.set(str(item.get("title") or slug))
+        self._nav(page_key)
 
     def _remove_favorite(self, key):
         self.favorites = [item for item in self._load_favorites() if item.get("key") != key]
@@ -5292,6 +5323,18 @@ class AuraLauncher:
         self.mod_desc.config(text=f"Найдено {names.get(category, 'проектов')} для Minecraft {mc}: "
                                   f"{len(hits)} на этой странице. Выбери проект для описания.")
         self._render_mod_cards()
+        pending = getattr(self, "_favorite_open_target", None)
+        if pending:
+            match = next((slug for slug, hit in self.mod_info.items()
+                          if slug == pending.get("slug")
+                          or str(hit.get("project_id") or "") == pending.get("project_id")), None)
+            self._favorite_open_target = None
+            if match:
+                self._select_mod_card(match)
+                if pending.get("install"):
+                    self.root.after(150, self._install_selected_mod)
+            else:
+                self._set_status("Проект не найден в текущей выдаче. Попробуй открыть его по названию.", "#FBBF24")
 
     @staticmethod
     def _make_mod_placeholder():
