@@ -4208,9 +4208,28 @@ class AuraLauncher:
         self._build_sidebar()
         # Создаём строку состояния до построения страниц: некоторые страницы
         # обновляют статус уже во время своей инициализации.
-        self.status_label = tk.Label(self.root, text="Статус: Ожидание запуска", font=("Segoe UI", 9),
-                                     fg=SUBTEXT_COLOR, bg="#0A0712", padx=10, pady=3)
-        self.status_label.place(relx=0.5, x=SIDEBAR_W // 2, rely=1.0, y=-16, anchor="s")
+        self.footer_status = tk.Frame(self.root, bg="#17102A",
+                                       highlightthickness=1, highlightbackground="#493477")
+        self.footer_status.place(relx=0.5, x=SIDEBAR_W // 2, rely=1.0,
+                                 y=-8, anchor="s")
+        self.footer_dot = tk.Label(self.footer_status, text="●",
+                                   font=("Segoe UI", 8, "bold"),
+                                   fg="#A78BFA", bg="#17102A")
+        self.footer_dot.pack(side="left", padx=(11, 6), pady=6)
+        self.status_label = tk.Label(self.footer_status, text="Статус: Ожидание запуска",
+                                     font=("Segoe UI", 9, "bold"),
+                                     fg=SUBTEXT_COLOR, bg="#17102A",
+                                     padx=0, pady=6)
+        self.status_label.pack(side="left")
+        self.footer_version = tk.Label(self.footer_status, text="  •  Minecraft: ",
+                                       font=("Segoe UI", 8), fg="#8F86B8",
+                                       bg="#17102A")
+        self.footer_version.pack(side="left", padx=(8, 0))
+        self.footer_version_value = tk.Label(self.footer_status,
+                                             textvariable=self.version_title,
+                                             font=("Segoe UI", 8, "bold"),
+                                             fg="#D9C8FF", bg="#17102A")
+        self.footer_version_value.pack(side="left", padx=(0, 11), pady=6)
         self.pages = {
             "home": self._build_home(),
             "profile": self._build_profile(),
