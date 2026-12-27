@@ -204,6 +204,7 @@ public class AuraScreen extends Screen {
                         });
                 open(out, "Буст FPS", "Дальность прорисовки, облака, тени", this::boost);
                 open(out, "Профили настроек", "Сохраняй до четырёх наборов и возвращайся к ним позже", () -> client.setScreen(new ProfileScreen(this)));
+                open(out, "Менеджер аккаунтов", "Добавляй офлайн-профили и выбирай сохранённый аккаунт для следующего запуска", () -> client.setScreen(new AccountScreen(this)));
                 toggle(out, "Уведомления Aura", "Показывать сообщения при изменении настроек и профилей", () -> c.notifications, () -> c.notifications = !c.notifications);
                 list(out, "Цвет меню", "Цвет акцента меню Aura", MENU_ACCENTS, () -> c.menuAccent, v -> { c.menuAccent = v; applyTheme(); });
                 list(out, "Цвет HUD", "Цвет фона панелей HUD", HUD_COLORS, () -> c.hudColor, v -> c.hudColor = v);
