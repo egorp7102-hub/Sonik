@@ -131,6 +131,9 @@ public class Config {
     public int menuQuery = 0;
     public int targetSpeed = 3;       // 1..10, скорость вращения формы на цели
     public boolean targetFlash = true; // вспышка формы при ударе
+    public boolean minimap = false;
+    public boolean minimapEntities = true;
+    public int minimapSize = 1; // 0 компактная, 1 обычная, 2 большая
     public boolean marks = true;
     public java.util.List<Mark> markList = new java.util.ArrayList<>();
     public boolean customTitle = true; // главное меню Aura вместо ванильного
