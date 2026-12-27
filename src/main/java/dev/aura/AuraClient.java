@@ -28,6 +28,7 @@ public class AuraClient implements ClientModInitializer {
     private static KeyBinding markKey;
     private static KeyBinding graffitiKey;
     private static Perspective previousPerspective;
+    private boolean rightMouseDown;
 
     @Override
     public void onInitializeClient() {
@@ -67,6 +68,17 @@ public class AuraClient implements ClientModInitializer {
     }
 
     private void tick(MinecraftClient client) {
+        boolean rightDown = GLFW.glfwGetMouseButton(client.getWindow().getHandle(), GLFW.GLFW_MOUSE_BUTTON_RIGHT) == GLFW.GLFW_PRESS;
+        if (rightDown && !rightMouseDown && config.topBar && client.player != null && client.currentScreen == null) {
+            var window = client.getWindow();
+            double mx = client.mouse.getX() * window.getScaledWidth() / (double) window.getWidth();
+            double my = client.mouse.getY() * window.getScaledHeight() / (double) window.getHeight();
+            double center = window.getScaledWidth() / 2.0;
+            if (my >= 0 && my <= 28 && mx >= center - 210 && mx <= center + 210) {
+                client.setScreen(new TopBarSettingsScreen());
+            }
+        }
+        rightMouseDown = rightDown;
         while (menuKey.wasPressed()) {
             if (client.currentScreen == null) client.setScreen(new AuraScreen());
         }
