@@ -233,8 +233,13 @@ public final class Hud {
                 }
             }
         }
-        context.fill(cx - 2, cy - 6, cx + 3, cy + 5, 0xFFFFFFFF);
-        context.fill(cx - 5, cy - 1, cx + 6, cy + 2, 0xFFFFFFFF);
+        // Треугольник игрока: верх карты всегда соответствует направлению взгляда.
+        context.fill(cx, cy - 6, cx + 1, cy - 5, 0xFFFFFFFF);
+        context.fill(cx - 1, cy - 4, cx + 2, cy - 3, 0xFFFFFFFF);
+        context.fill(cx - 2, cy - 2, cx + 3, cy - 1, 0xFFFFFFFF);
+        context.fill(cx - 3, cy, cx + 4, cy + 3, 0xFFFFFFFF);
+        context.fill(cx - 2, cy + 3, cx + 3, cy + 5, 0xFFFFFFFF);
+        context.fill(cx - 1, cy + 5, cx + 2, cy + 6, 0xFFFFFFFF);
 
         // Мини-карта показывает сами головы; старую текстовую легенду и список имён убрали,
         // чтобы они не закрывали карту и не дублировали изображения сущностей.
