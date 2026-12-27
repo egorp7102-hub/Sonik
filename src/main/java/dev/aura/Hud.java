@@ -284,7 +284,12 @@ public final class Hud {
         int thickness = Math.max(1, Math.min(5, c.crosshairThickness));
         int gap = Math.max(0, Math.min(8, c.crosshairGap));
 
-        if (style == 0) return;
+        if (style == 0) {
+            // Упрощённый предпросмотр ванильного прицела внутри редактора.
+            context.fill(x - 5, y, x + 6, y + 1, 0xFFFFFFFF);
+            context.fill(x, y - 5, x + 1, y + 6, 0xFFFFFFFF);
+            return;
+        }
         if (style == 1) {
             crosshairRect(context, x - thickness, y - thickness, x + thickness + 1, y + thickness + 1, color);
         } else if (style == 2) {
