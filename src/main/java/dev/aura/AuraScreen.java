@@ -19,7 +19,7 @@ import java.util.function.Supplier;
 
 /** Меню по правому Shift: вкладки сверху, карточки модулей с переключателями, поиск. */
 public class AuraScreen extends Screen {
-    private static final String[] TABS = {"Бой", "Игрок", "Мир", "Экран", "HUD", "Звуки", "Конфиги"};
+    private static final String[] TABS = {"Бой", "Игрок / косметика", "Мир", "Визуалы", "HUD", "Звуки", "Настройки"};
     private static final String[] CROSSHAIRS = {"обычный", "точка", "крест", "квадрат", "свой"};
     static final String[] PARTICLES = {"нет", "нимб", "аура", "след"};
     private static final String[] HITS = {"нет", "сердца", "искры", "криты"};
@@ -118,8 +118,8 @@ public class AuraScreen extends Screen {
     @Override
     protected void init() {
         applyTheme();
-        panelW = Math.min(width - 16, 430);
-        panelH = Math.min(height - 16, 270);
+        panelW = Math.min(width - 16, 560);
+        panelH = Math.min(height - 16, 330);
         left = (width - panelW) / 2;
         top = (height - panelH) / 2;
         cardW = (panelW - 24 - GAP * 2) / 3;
@@ -138,7 +138,7 @@ public class AuraScreen extends Screen {
             addDrawableChild(button);
             tabX += w + 4;
         }
-        search = new TextFieldWidget(textRenderer, left + panelW - 112, top + 8, 104, 18, Text.literal("Поиск"));
+        search = new TextFieldWidget(textRenderer, left + panelW - 132, top + 8, 124, 18, Text.literal("Поиск"));
         search.setPlaceholder(Text.literal("Поиск..."));
         search.setText(query);
         search.setChangedListener(text -> {
@@ -371,8 +371,10 @@ public class AuraScreen extends Screen {
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
+        Island.pill(context, left - 2, top - 2, panelW + 4, panelH + 4, 0x667A5CFF);
         Island.pill(context, left, top, panelW, panelH, PANEL);
-        context.fill(left + 8, top + 30, left + panelW - 8, top + 31, 0xFF2A2650);
+        context.fill(left + 8, top + 30, left + panelW - 8, top + 31, 0xFF3B3267);
+        context.drawTextWithShadow(textRenderer, "AURA CLIENT  /  RIGHT SHIFT", left + 10, top + panelH - 14, 0xFF8E83B8);
         Island.pill(context, left + 8, top + 7, 24, 20, ACCENT);
         context.drawCenteredTextWithShadow(textRenderer, "A", left + 20, top + 13, 0xFFFFFFFF);
 
