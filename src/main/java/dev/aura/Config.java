@@ -138,6 +138,7 @@ public class Config {
     public boolean minimapHostile = true;
     public boolean minimapPassive = true;
     public int minimapSize = 1; // 0 компактная, 1 обычная, 2 большая
+    public int minimapZoom = 3; // 0 ближе, 3 обычно, 6 дальше
     public boolean marks = true;
     public java.util.List<Mark> markList = new java.util.ArrayList<>();
     public boolean customTitle = true; // главное меню Aura вместо ванильного
