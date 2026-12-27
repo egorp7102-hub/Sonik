@@ -9,6 +9,8 @@ import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.stream.Stream;
 
 /** Профили Aura и резервные копии настроек. */
@@ -17,6 +19,7 @@ public final class ConfigProfiles {
     private static final Path ROOT = FabricLoader.getInstance().getConfigDir();
     private static final Path PROFILES = ROOT.resolve("aura-profiles");
     private static final Path BACKUPS = ROOT.resolve("aura-backups");
+    private static final Path NAMES_FILE = PROFILES.resolve("profile-names.json");
 
     private ConfigProfiles() {}
 
@@ -36,6 +39,33 @@ public final class ConfigProfiles {
         AuraClient.config = loaded;
         AuraClient.config.save();
         return true;
+    }
+
+    public static String getProfileName(int slot) throws IOException {
+        Map<String, String> names = readNames();
+        int safeSlot = normalizeSlot(slot);
+        return names.getOrDefault(String.valueOf(safeSlot), "Профиль " + safeSlot);
+    }
+
+    public static void setProfileName(int slot, String name) throws IOException {
+        Files.createDirectories(PROFILES);
+        Map<String, String> names = readNames();
+        int safeSlot = normalizeSlot(slot);
+        String clean = name == null ? "" : name.trim();
+        if (clean.isEmpty()) clean = "Профиль " + safeSlot;
+        if (clean.length() > 24) clean = clean.substring(0, 24);
+        names.put(String.valueOf(safeSlot), clean);
+        Files.writeString(NAMES_FILE, GSON.toJson(names));
+    }
+
+    private static Map<String, String> readNames() throws IOException {
+        if (!Files.isRegularFile(NAMES_FILE)) return new HashMap<>();
+        Map<String, String> names = GSON.fromJson(Files.readString(NAMES_FILE), Map.class);
+        return names == null ? new HashMap<>() : names;
+    }
+
+    private static int normalizeSlot(int slot) {
+        return Math.max(1, Math.min(4, slot));
     }
 
     public static boolean hasProfile(int slot) {
