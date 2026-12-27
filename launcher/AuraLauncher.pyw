@@ -3736,8 +3736,16 @@ class AuraLauncher:
         hero.pack(fill="x", padx=22, pady=(18, 10))
         hero.create_rectangle(0, 0, 1200, 148, fill="#100B22", outline="")
         hero.create_rectangle(0, 112, 1200, 148, fill="#17102B", outline="")
+        # Pixelated Minecraft-style terrain and floating block highlights.
         for x in range(0, 1200, 48):
             hero.create_rectangle(x, 104, x + 42, 112, fill="#21143B", outline="")
+        for x, y, size in ((180, 24, 18), (225, 74, 14), (610, 18, 12),
+                           (965, 76, 18), (1040, 28, 14), (1120, 62, 12)):
+            hero.create_rectangle(x, y, x + size, y + size, fill="#21183B", outline="#49316F")
+            hero.create_polygon(x, y, x + size // 2, y - 6, x + size + 4, y,
+                                x + size // 2, y + 6, fill="#3A2860", outline="#5A3B8C")
+            hero.create_rectangle(x + 3, y + 3, x + size - 3, y + size - 3,
+                                  fill="#2B2047", outline="")
         # Декоративные фигуры нарисованы простыми примитивами, чтобы баннер не требовал тяжёлых картинок.
         def enderman(x, y, scale=1.0):
             w, h = int(24 * scale), int(34 * scale)
@@ -3767,6 +3775,11 @@ class AuraLauncher:
                          anchor="w", fill="#C4B5FD", font=("Segoe UI", 11))
         hero.create_text(362, 111, text="FABRIC  •  MINECRAFT  •  PERFORMANCE",
                          anchor="w", fill="#8F86B8", font=("Segoe UI", 8, "bold"))
+        hero.create_oval(26, 119, 34, 127, fill="#45D483", outline="")
+        hero.create_text(42, 123, text="ГОТОВО К ЗАПУСКУ", anchor="w",
+                         fill="#C8F7D8", font=("Segoe UI", 8, "bold"))
+        hero.create_text(1170, 123, text="AURA  •  2.1", anchor="e",
+                         fill="#A99ACF", font=("Segoe UI", 8, "bold"))
 
         row = tk.Frame(page, bg=PAGE_BG)
         row.pack(fill="x", padx=22, pady=(4, 8))
