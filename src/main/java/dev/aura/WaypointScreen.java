@@ -48,10 +48,12 @@ public final class WaypointScreen extends Screen {
                 ? AuraClient.config.markList.get(selected) : null;
         addDrawableChild(ButtonWidget.builder(Text.literal("Цвет: " + Marks.colorName(chosen) + "  →"), b -> changeColor())
                 .dimensions(center - 120, fieldY + 24, 240, 20).build());
-        addDrawableChild(ButtonWidget.builder(Text.literal("Сохранить название"), b -> rename())
+        addDrawableChild(ButtonWidget.builder(Text.literal("Тип: " + Marks.iconName(chosen) + "  →"), b -> changeIcon())
                 .dimensions(center - 120, fieldY + 48, 240, 20).build());
-        addDrawableChild(ButtonWidget.builder(Text.literal("Назад"), b -> close())
+        addDrawableChild(ButtonWidget.builder(Text.literal("Сохранить название"), b -> rename())
                 .dimensions(center - 120, fieldY + 72, 240, 20).build());
+        addDrawableChild(ButtonWidget.builder(Text.literal("Назад"), b -> close())
+                .dimensions(center - 120, fieldY + 96, 240, 20).build());
     }
 
     private void refreshWidgets() {
@@ -68,6 +70,18 @@ public final class WaypointScreen extends Screen {
         Marks.nextColor(AuraClient.config.markList.get(selected));
         AuraClient.config.save();
         status = "Цвет метки изменён";
+        refreshWidgets();
+    }
+
+    private void changeIcon() {
+        if (selected < 0 || selected >= AuraClient.config.markList.size()) {
+            status = "Сначала выбери метку";
+            refreshWidgets();
+            return;
+        }
+        Marks.nextIcon(AuraClient.config.markList.get(selected));
+        AuraClient.config.save();
+        status = "Тип метки изменён";
         refreshWidgets();
     }
 
