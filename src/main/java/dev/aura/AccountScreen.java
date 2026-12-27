@@ -51,7 +51,9 @@ public final class AccountScreen extends Screen {
                 String selectedType = string(root, "selectedType", "");
                 String prefix = name.equals(selectedName) && type.equals(selectedType) ? "✓ " : "";
                 addDrawableChild(ButtonWidget.builder(Text.literal(prefix + "[" + type + "] " + name), b -> select(profile))
-                        .dimensions(center - 120, top + i * 22, 240, 20).build());
+                        .dimensions(center - 120, top + i * 22, 188, 20).build());
+                addDrawableChild(ButtonWidget.builder(Text.literal("Удалить"), b -> remove(profile))
+                        .dimensions(center + 72, top + i * 22, 48, 20).build());
             }
         }
         int addY = top + 7 * 22 + 8;
@@ -96,6 +98,25 @@ public final class AccountScreen extends Screen {
         root.addProperty("selectedType", string(profile, "type", "Офлайн"));
         saveAccounts();
         status = "Профиль выбран. Перезапусти лаунчер после выхода из игры.";
+    }
+
+    private void remove(JsonObject profile) {
+        String name = string(profile, "nickname", "Player");
+        String type = string(profile, "type", "Офлайн");
+        for (int i = profiles.size() - 1; i >= 0; i--) {
+            JsonObject item = profiles.get(i).getAsJsonObject();
+            if (name.equals(string(item, "nickname", "")) && type.equals(string(item, "type", ""))) {
+                profiles.remove(i);
+            }
+        }
+        if (name.equals(string(root, "selectedNickname", ""))
+                && type.equals(string(root, "selectedType", ""))) {
+            root.remove("selectedNickname");
+            root.remove("selectedType");
+        }
+        saveAccounts();
+        status = "Профиль " + name + " удалён из списка лаунчера";
+        clearAndRebuild();
     }
 
     private void addOffline() {
