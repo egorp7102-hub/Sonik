@@ -5130,12 +5130,13 @@ class AuraLauncher:
                                tags="holiday")
         # Снежинки движутся независимо и мягко дрейфуют в стороны.
         for p in self._holiday_particles:
+            # Диагональный снег: из правого верхнего угла в левый нижний.
             p[1] += p[2]
-            p[0] += math.sin(self._holiday_tick * 0.035 + p[4]) * 0.0008
-            if p[1] > 1.02:
-                p[1] = -0.03
-                p[0] = random.random()
-            p[0] %= 1.0
+            p[0] -= p[2] * 0.72
+            p[0] += math.sin(self._holiday_tick * 0.035 + p[4]) * 0.00025
+            if p[1] > 1.02 or p[0] < -0.03:
+                p[1] = random.uniform(-0.16, -0.02)
+                p[0] = random.uniform(0.78, 1.04)
             x, y = p[0] * width, p[1] * height
             r = p[3] * (0.85 + 0.15 * math.sin(self._holiday_tick * 0.08 + p[4]))
             canvas.create_oval(x-r, y-r, x+r, y+r, fill="#E9E4FF",
