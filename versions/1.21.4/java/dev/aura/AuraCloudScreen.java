@@ -42,7 +42,7 @@ public final class AuraCloudScreen extends Screen {
         addDrawableChild(ButtonWidget.builder(Text.literal("Открыть папку"), b -> {
             try {
                 Util.getOperatingSystem().open(AuraCloudSync.openFolder().toFile());
-            } catch (IOException e) {
+            } catch (IOException | RuntimeException e) {
                 status = "Не удалось открыть папку: " + e.getMessage();
             }
         }).dimensions(center - 154, y + 30, 150, 22).build());
