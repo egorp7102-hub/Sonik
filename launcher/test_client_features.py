@@ -99,5 +99,34 @@ class AuraClientStructureTests(unittest.TestCase):
         self.assertIn("readConfig(BACKUP_FILE)", self.config)
 
 
+    def test_integrated_visual_modules_are_wired_into_aura(self):
+        inventory = source("InventoryTools.java")
+        addons = source("Addons.java")
+        hand_animation = source("mixin/HeldItemMixin.java")
+        chat_animation = source("mixin/ChatHudMixin.java")
+        for marker in ("dynamicCrosshair", "smoothScrolling", "smoothSwapping", "smoothHud"):
+            self.assertIn(marker, self.config)
+        self.assertIn("InventoryTools.sort(client)", source("AuraInventoryScreen.java"))
+        self.assertIn("InventoryTools.tick(client)", self.client)
+        self.assertIn("Dynamic Crosshair", self.screen)
+        self.assertIn("Smooth Scrolling", self.screen)
+        self.assertIn("Smooth HUD", self.screen)
+        self.assertIn("Smooth Swapping", self.screen)
+        self.assertIn("Chat Animation [Smooth Chat]", self.screen)
+        self.assertIn("ItemTooltipCallback.EVENT.register", addons)
+        self.assertIn("aura$smoothSwap", hand_animation)
+        self.assertIn("aura$animateChat", chat_animation)
+        self.assertIn("dynamicCrosshairSpread", self.hud)
+        self.assertIn("SlotActionType.PICKUP", inventory)
+
+    def test_1214_builtin_feature_ports_are_present(self):
+        legacy = ROOT / "versions" / "1.21.4" / "java" / "dev" / "aura"
+        self.assertIn("InventoryTools.sort(client)", (legacy / "AuraInventoryScreen.java").read_text(encoding="utf-8"))
+        self.assertIn("InventoryTools.tick(client)", (legacy / "AuraClient.java").read_text(encoding="utf-8"))
+        self.assertIn("Dynamic Crosshair", (legacy / "AuraScreen.java").read_text(encoding="utf-8"))
+        self.assertIn("ChatHudMixin", (ROOT / "versions" / "1.21.4" / "resources" / "aura.1.21.4.mixins.json").read_text(encoding="utf-8"))
+        self.assertIn("ItemTooltipCallback.EVENT.register", (legacy / "Addons.java").read_text(encoding="utf-8"))
+
+
 if __name__ == "__main__":
     unittest.main()
