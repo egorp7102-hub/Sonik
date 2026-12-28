@@ -5191,16 +5191,23 @@ class AuraLauncher:
         metadata = None
         metadata_name = None
         names = {relative for _member, relative in file_members}
-        for candidate in ("aura-backup.json", "aura-modpack.json"):
-            if candidate in names:
-                metadata_name = candidate
-                try:
-                    metadata = json.loads(archive.read(candidate).decode("utf-8"))
-                except (ValueError, UnicodeDecodeError) as exc:
-                    raise ValueError(f"Манифест {candidate} повреждён") from exc
-                if not isinstance(metadata, dict):
-                    raise ValueError(f"Манифест {candidate} имеет неверный формат")
-                break
+        metadata_names = names.intersection({"aura-backup.json", "aura-modpack.json"})
+        if len(metadata_names) > 1:
+            raise ValueError("В архиве найдено несколько служебных манифестов")
+        if metadata_names:
+            metadata_name = next(iter(metadata_names))
+            try:
+                if len(archive.read(metadata_name)) > 4 * 1024 * 1024:
+                    raise ValueError("Служебный манифест архива слишком большой")
+                metadata = json.loads(archive.read(metadata_name).decode("utf-8"))
+            except (ValueError, UnicodeDecodeError) as exc:
+                raise ValueError(f"Манифест {metadata_name} повреждён") from exc
+            if not isinstance(metadata, dict):
+                raise ValueError(f"Манифест {metadata_name} имеет неверный формат")
+            if "files" in metadata and not isinstance(metadata["files"], list):
+                raise ValueError("Список файлов в манифесте архива имеет неверный формат")
+            if "format" in metadata and metadata["format"] != 1:
+                raise ValueError("Формат манифеста архива не поддерживается")
 
         if metadata is not None and isinstance(metadata.get("files"), list):
             expected = {}
