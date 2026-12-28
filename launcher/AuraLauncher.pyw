@@ -3619,40 +3619,31 @@ class AuraLauncher:
             pass
         return None
 
-    def _ensure_java_runtime(self, version):
-        """Находит и проверяет Java 21+, нужную поддерживаемым версиям Minecraft."""
-        candidates = []
-        try:
-            info = minecraft_launcher_lib.runtime.get_version_runtime_information(version, self.mc_dir)
-            if info and info.get("name"):
-                runtime_name = info["name"]
-                try:
-                    bundled = minecraft_launcher_lib.runtime.get_executable_path(runtime_name, self.mc_dir)
-                    if bundled:
-                        candidates.append(bundled)
-                except Exception:
-                    pass
-                if not candidates:
-                    try:
-                        callback = self._progress_callback()
-                        minecraft_launcher_lib.runtime.install_jvm_runtime(
-                            runtime_name, self.mc_dir, callback=callback
-                        )
-                        bundled = minecraft_launcher_lib.runtime.get_executable_path(runtime_name, self.mc_dir)
-                        if bundled:
-                            candidates.append(bundled)
-                    except Exception as exc:
-                        print(f"Не удалось восстановить встроенную Java: {exc}")
-        except Exception as exc:
-            print(f"Не удалось определить требуемую Java: {exc}")
 
-        system_java = shutil.which("java")
-        if system_java and system_java not in candidates:
-            candidates.append(system_java)
+    def _ensure_java_runtime(self, version):
+        """Находит, проверяет и при необходимости переустанавливает подходящую Java."""
+        mc_version = str(getattr(self, "mc_ver", "1.21.11"))
+        numbers = tuple(int(part) for part in re.findall(r"\d+", mc_version)[:3])
+        if "26.3" in mc_version:
+            required_major = 25
+        elif numbers and (numbers[0] > 1 or (numbers[0] == 1 and len(numbers) > 1 and numbers[1] >= 20
+                                                   and (numbers[1] > 20 or (len(numbers) > 2 and numbers[2] >= 5))):
+            required_major = 21
+        elif numbers and numbers[0] == 1 and len(numbers) > 1 and numbers[1] >= 18:
+            required_major = 17
+        elif numbers and numbers[0] == 1 and len(numbers) > 1 and numbers[1] >= 17:
+            required_major = 16
+        else:
+            required_major = 8
 
         errors = []
-        for executable in candidates:
+        runtime_name = None
+        bundled = None
+
+        def check_java(executable):
             try:
+                if not executable or not os.path.isfile(executable):
+                    return False, "исполняемый файл отсутствует"
                 result = subprocess.run(
                     [executable, "-version"], stdout=subprocess.PIPE,
                     stderr=subprocess.STDOUT, text=True, timeout=10,
@@ -3660,18 +3651,57 @@ class AuraLauncher:
                 )
                 output = result.stdout or ""
                 match = re.search(r'version\s+"(?:1\.)?(\d+)', output)
-                if result.returncode == 0 and match and int(match.group(1)) >= 21:
-                    return executable
-                errors.append(f"{os.path.basename(executable)}: нужна Java 21 или новее")
+                if result.returncode == 0 and match and int(match.group(1)) >= required_major:
+                    return True, output.splitlines()[0] if output.splitlines() else "OK"
+                actual = int(match.group(1)) if match else "неизвестна"
+                return False, f"обнаружена Java {actual}, требуется Java {required_major}+"
             except (OSError, subprocess.SubprocessError) as exc:
-                errors.append(f"{os.path.basename(executable)}: {exc}")
+                return False, str(exc)
+
+        try:
+            info = minecraft_launcher_lib.runtime.get_version_runtime_information(version, self.mc_dir)
+            if info and info.get("name"):
+                runtime_name = info["name"]
+                try:
+                    bundled = minecraft_launcher_lib.runtime.get_executable_path(runtime_name, self.mc_dir)
+                except Exception as exc:
+                    errors.append(f"встроенная Java: {exc}")
+                if bundled:
+                    valid, details = check_java(bundled)
+                    if valid:
+                        return bundled
+                    errors.append(f"встроенная Java: {details}")
+
+                # Если встроенная Java повреждена или слишком старая, запускаем штатное восстановление.
+                try:
+                    self.root.after(0, lambda: self._set_status(
+                        "Восстановление встроенной Java...", "#38BDF8"
+                    ))
+                    minecraft_launcher_lib.runtime.install_jvm_runtime(
+                        runtime_name, self.mc_dir, callback=self._progress_callback()
+                    )
+                    repaired = minecraft_launcher_lib.runtime.get_executable_path(runtime_name, self.mc_dir)
+                    valid, details = check_java(repaired)
+                    if valid:
+                        return repaired
+                    errors.append(f"после восстановления: {details}")
+                except Exception as exc:
+                    errors.append(f"не удалось переустановить встроенную Java: {exc}")
+        except Exception as exc:
+            errors.append(f"не удалось определить Java для игры: {exc}")
+
+        system_java = shutil.which("java")
+        if system_java:
+            valid, details = check_java(system_java)
+            if valid:
+                return system_java
+            errors.append(f"системная Java: {details}")
 
         details = "; ".join(errors) if errors else "Java не найдена"
         raise RuntimeError(
-            "Для Minecraft 1.21.x нужна Java 21 или новее. "
-            f"Лаунчер не смог найти подходящую Java ({details})."
+            f"Для Minecraft {mc_version} требуется Java {required_major} или новее. "
+            f"Лаунчер не смог подготовить подходящую Java ({details})."
         )
-
     def _verify_base_game_files(self):
         """Проверяет основной client.jar Minecraft по SHA-1 из официального version JSON.
 
@@ -5176,7 +5206,7 @@ class AuraLauncher:
                     raise ValueError(f"Для {relative} указан некорректный размер")
                 expected[relative] = (digest.lower(), size)
             actual = {relative for _member, relative in file_members if relative != metadata_name}
-            if expected and actual != set(expected):
+            if "files" in metadata and actual != set(expected):
                 raise ValueError("Список файлов не совпадает с манифестом архива")
             for member, relative in file_members:
                 if relative == metadata_name:
@@ -6131,13 +6161,13 @@ class AuraLauncher:
             return None
         return os.path.join(saves_dir, name)
 
+
     def _import_selected_modpack(self, slug, hit):
-        """Импортирует клиентскую Fabric-сборку .mrpack в текущую папку игры."""
+        """Скачивает и проверяет Modrinth-пак, затем атомарно применяет его клиентские файлы."""
         if not messagebox.askyesno(
             "Импорт сборки Modrinth",
-            "Сборка будет добавлена в текущий профиль Minecraft. Её моды попадут в mods, "
-            "а клиентские настройки — в папки overrides. Совпадающие файлы могут быть заменены. "
-            "Продолжить?",
+            "Сборка будет добавлена в текущий профиль Minecraft. Моды и клиентские настройки "
+            "будут сначала проверены и подготовлены отдельно. Перед заменой файлов создаётся резервная копия. Продолжить?",
             parent=self.root,
         ):
             return
@@ -6147,171 +6177,207 @@ class AuraLauncher:
             project_id = hit.get("project_id") or slug
             params = urllib.parse.urlencode({"game_versions": json.dumps([self.mc_ver])})
             versions_url = MODRINTH_URL.format(project_id) + params
-            with urllib.request.urlopen(urllib.request.Request(versions_url, headers=headers), timeout=25) as resp:
-                versions = json.loads(resp.read().decode("utf-8"))
-            if not versions:
+            with urllib.request.urlopen(
+                urllib.request.Request(versions_url, headers=headers), timeout=25
+            ) as response:
+                if not response.geturl().startswith("https://"):
+                    raise RuntimeError("Сервер Modrinth перенаправил запрос на небезопасный адрес")
+                versions = json.loads(response.read(10 * 1024 * 1024 + 1).decode("utf-8"))
+            if not isinstance(versions, list) or not versions:
                 raise RuntimeError(f"Нет сборки для Minecraft {self.mc_ver}")
-            releases = [v for v in versions if v.get("version_type") == "release"]
+            releases = [item for item in versions if item.get("version_type") == "release"]
             chosen = (releases or versions)[0]
             files = chosen.get("files", [])
-            info = next((f for f in files if f.get("primary")), files[0] if files else None)
-            if not info:
+            info = next((item for item in files if item.get("primary")), files[0] if files else None)
+            if not isinstance(info, dict) or not isinstance(info.get("url"), str):
                 raise RuntimeError("У сборки нет файла для скачивания")
-            with urllib.request.urlopen(urllib.request.Request(info["url"], headers=headers), timeout=120) as resp:
-                archive_data = resp.read(500 * 1024 * 1024 + 1)
-            if len(archive_data) > 500 * 1024 * 1024:
-                raise RuntimeError("Архив сборки слишком большой (лимит 500 МБ)")
-            hashes = info.get("hashes", {})
-            if hashes.get("sha512") and hashlib.sha512(archive_data).hexdigest() != hashes["sha512"]:
+            archive_data = self._download_project_file(info["url"], "Скачивание архива Modrinth", timeout=120)
+            archive_hashes = info.get("hashes") or {}
+            if archive_hashes.get("sha512") and hashlib.sha512(archive_data).hexdigest().lower() != str(archive_hashes["sha512"]).lower():
                 raise RuntimeError("Архив сборки повреждён (SHA-512 не совпал)")
-            if hashes.get("sha1") and hashlib.sha1(archive_data).hexdigest() != hashes["sha1"]:
+            if archive_hashes.get("sha1") and hashlib.sha1(archive_data).hexdigest().lower() != str(archive_hashes["sha1"]).lower():
                 raise RuntimeError("Архив сборки повреждён (SHA-1 не совпал)")
+            if not archive_hashes.get("sha512") and not archive_hashes.get("sha1"):
+                raise RuntimeError("У Modrinth отсутствует контрольная сумма архива")
 
-            import io
-            with zipfile.ZipFile(io.BytesIO(archive_data)) as pack:
-                if pack.testzip() is not None:
-                    raise RuntimeError("Архив сборки повреждён")
-                # Полная предварительная проверка архива до установки любых файлов.
-                members = pack.infolist()
-                if len(members) > 20000:
-                    raise RuntimeError("В архиве слишком много файлов (лимит 20 000)")
-                total_unpacked = 0
-                seen_paths = set()
-                for member in members:
-                    raw_name = member.filename.replace("\\", "/")
-                    if not raw_name or raw_name.startswith("/") or re.match(r"^[A-Za-z]:", raw_name):
-                        raise RuntimeError("В архиве найден абсолютный или пустой путь")
-                    parts = raw_name.rstrip("/").split("/")
-                    if any(part in ("", ".", "..") for part in parts):
-                        raise RuntimeError("В архиве найден небезопасный путь")
-                    normalized_name = "/".join(parts).casefold()
-                    if normalized_name in seen_paths:
-                        raise RuntimeError("В архиве обнаружены повторяющиеся пути")
-                    seen_paths.add(normalized_name)
-                    if member.flag_bits & 0x1:
-                        raise RuntimeError("Зашифрованные ZIP-файлы не поддерживаются")
-                    mode = (member.external_attr >> 16) & 0o170000
-                    if mode == 0o120000:
-                        raise RuntimeError("Символические ссылки в архиве запрещены")
-                    if member.file_size > 200 * 1024 * 1024:
-                        raise RuntimeError("Один из файлов архива превышает лимит 200 МБ")
-                    total_unpacked += member.file_size
-                    if total_unpacked > 1024 * 1024 * 1024:
-                        raise RuntimeError("Общий размер распаковки превышает лимит 1 ГБ")
-                    if member.file_size and member.compress_size == 0:
-                        raise RuntimeError("В архиве найден подозрительный сжатый файл")
-                    if member.compress_size and member.file_size / member.compress_size > 200:
-                        raise RuntimeError("В архиве обнаружена подозрительная степень сжатия")
-                try:
-                    manifest = json.loads(pack.read("modrinth.index.json").decode("utf-8"))
-                except (KeyError, ValueError) as exc:
-                    raise RuntimeError("В архиве нет корректного modrinth.index.json") from exc
-                if not isinstance(manifest, dict):
-                    raise RuntimeError("Манифест сборки имеет неверный формат")
-                if manifest.get("game") != "minecraft":
-                    raise RuntimeError("Это не сборка Minecraft")
-                if not isinstance(manifest.get("dependencies", {}), dict) or not isinstance(manifest.get("files", []), list):
-                    raise RuntimeError("Манифест сборки содержит некорректные разделы")
-                deps = manifest.get("dependencies", {})
-                if deps.get("minecraft") != self.mc_ver:
-                    raise RuntimeError(f"Сборка рассчитана на Minecraft {deps.get('minecraft')}, выбран {self.mc_ver}")
-                loader_version = deps.get("fabric-loader")
-                if not loader_version:
-                    raise RuntimeError("Поддерживается импорт только сборок Fabric. Forge/NeoForge/Quilt пока не поддерживаются.")
-                if not re.fullmatch(r"[0-9A-Za-z.+-]{1,40}", str(loader_version)):
-                    raise RuntimeError("В манифесте указан некорректный Fabric Loader")
-                # Устанавливаем именно ту версию Fabric Loader, которую требует сборка.
-                minecraft_launcher_lib.fabric.install_fabric(
-                    self.mc_ver, self.mc_dir, loader_version=loader_version,
-                    callback=self._progress_callback(), java=self._find_java(self.mc_ver)
-                )
-                profile_id = f"fabric-loader-{loader_version}-{self.mc_ver}"
-                self.root.after(0, lambda v=profile_id: (self.version_var.set(v), self._refresh_versions()))
-                mod_files = []
-                for entry in manifest.get("files", []):
-                    env = entry.get("env") or {}
-                    if env.get("client") == "unsupported":
-                        continue
-                    rel = entry.get("path", "").replace("\\", "/")
-                    parts = rel.split("/")
-                    if not rel or rel.startswith("/") or any(p in ("", ".", "..") for p in parts):
-                        raise RuntimeError("В манифесте сборки найден небезопасный путь")
-                    urls = entry.get("downloads") or []
-                    if urls and urllib.parse.urlparse(urls[0]).scheme != "https":
-                        raise RuntimeError(f"Небезопасная ссылка для файла сборки: {rel}")
-                    if not urls:
-                        if entry.get("required", True):
-                            raise RuntimeError(f"Нет ссылки для обязательного файла: {rel}")
-                        continue
-                    mod_files.append((rel, urls[0], entry.get("hashes", {}), entry.get("required", True)))
-                game_root = os.path.abspath(self.game_dir)
-                backup_stamp = time.strftime("%Y%m%d-%H%M%S")
-                backup_root = os.path.join(game_root, "aura-import-backups", backup_stamp)
+            game_root = os.path.realpath(os.path.abspath(self.game_dir))
+            stage_root = os.path.join(game_root, ".aura-modpack-stage-" + uuid.uuid4().hex)
+            os.makedirs(stage_root, exist_ok=False)
+            staged_files = []
+            seen_targets = set()
+            warnings = []
+            installed = 0
+            profile_dir = None
+            profile_backup = os.path.join(stage_root, ".fabric-profile-before")
+            profile_existed = False
+            profile_changed = False
+            allowed_targets = {
+                "mods", "config", "resourcepacks", "shaderpacks", "datapacks",
+                "defaultconfigs", "kubejs", "scripts", "global_packs",
+                "options.txt", "servers.dat",
+            }
 
-                def backup_existing_target(target):
-                    """Сохраняет прежний файл до замены; ошибка копирования отменяет запись."""
-                    target_abs = os.path.abspath(target)
-                    if os.path.commonpath((game_root, target_abs)) != game_root:
-                        raise RuntimeError("Путь файла выходит за пределы папки Minecraft")
-                    if not os.path.isfile(target_abs):
-                        if os.path.exists(target_abs):
-                            raise RuntimeError("Нельзя безопасно заменить папку или специальный файл")
-                        return
-                    relative = os.path.relpath(target_abs, game_root)
-                    backup_path = os.path.join(backup_root, *relative.split(os.sep))
-                    os.makedirs(os.path.dirname(backup_path), exist_ok=True)
-                    if not os.path.exists(backup_path):
-                        shutil.copy2(target_abs, backup_path)
+            def stage_bytes(relative, data):
+                normalized = normalize_relative_path(relative, allowed_targets)
+                key = normalized.casefold()
+                if key in seen_targets:
+                    raise RuntimeError(f"В сборке повторяется путь назначения: {normalized}")
+                seen_targets.add(key)
+                destination = os.path.join(stage_root, "payload", *normalized.split("/"))
+                os.makedirs(os.path.dirname(destination), exist_ok=True)
+                with open(destination, "wb") as stream:
+                    stream.write(data)
+                    stream.flush()
+                    os.fsync(stream.fileno())
+                staged_files.append((normalized, destination))
 
-                mods_dir = os.path.join(game_root, "mods")
-                os.makedirs(mods_dir, exist_ok=True)
-                installed = 0
-                for rel, download_url, expected, required in mod_files:
+            try:
+                with zipfile.ZipFile(io.BytesIO(archive_data)) as pack:
+                    members = validate_zip_archive(
+                        pack,
+                        allowed_roots={
+                            "modrinth.index.json", "icon.png", "overrides",
+                            "client-overrides", "server-overrides",
+                        },
+                        max_entries=20000, max_file_size=200 * 1024 * 1024,
+                        max_total_size=1024 * 1024 * 1024, max_ratio=200,
+                    )
                     try:
-                        with urllib.request.urlopen(urllib.request.Request(download_url, headers=headers), timeout=120) as resp:
-                            data = resp.read(200 * 1024 * 1024 + 1)
-                        if len(data) > 200 * 1024 * 1024:
-                            raise RuntimeError("файл больше 200 МБ")
-                        if expected.get("sha512") and hashlib.sha512(data).hexdigest() != expected["sha512"]:
-                            raise RuntimeError("SHA-512 не совпал")
-                        if expected.get("sha1") and hashlib.sha1(data).hexdigest() != expected["sha1"]:
-                            raise RuntimeError("SHA-1 не совпал")
-                        target = os.path.join(game_root, *rel.split("/"))
-                        os.makedirs(os.path.dirname(target), exist_ok=True)
-                        backup_existing_target(target)
-                        with open(target + ".part", "wb") as f:
-                            f.write(data)
-                        os.replace(target + ".part", target)
-                        installed += 1
-                    except Exception:
-                        if required:
-                            raise
-                # Клиентские overrides содержат конфиги и ресурсы. Серверные файлы не извлекаем.
-                extracted_total = 0
-                for prefix in ("overrides/", "client-overrides/"):
-                    for member in pack.infolist():
-                        if not member.filename.startswith(prefix) or member.is_dir():
-                            continue
-                        extracted_total += member.file_size
-                        if member.file_size > 100 * 1024 * 1024 or extracted_total > 500 * 1024 * 1024:
-                            raise RuntimeError("Папка настроек сборки превышает безопасный лимит распаковки")
-                        rel = member.filename[len(prefix):].replace("\\", "/")
-                        parts = rel.split("/")
-                        if not rel or rel.startswith("/") or any(p in ("", ".", "..") for p in parts):
-                            raise RuntimeError("В overrides найден небезопасный путь")
-                        mode = (member.external_attr >> 16) & 0o170000
-                        if mode == 0o120000:
-                            raise RuntimeError("Символические ссылки в сборке запрещены")
-                        target = os.path.join(game_root, *parts)
-                        os.makedirs(os.path.dirname(target), exist_ok=True)
-                        backup_existing_target(target)
-                        data = pack.read(member)
-                        with open(target + ".part", "wb") as f:
-                            f.write(data)
-                        os.replace(target + ".part", target)
-                return f"Сборка «{manifest.get('name') or slug}» импортирована: {installed} файлов. Перезапусти Minecraft."
-        self._start_task(f"Импортирую сборку {slug}...", task)
+                        manifest = json.loads(pack.read("modrinth.index.json").decode("utf-8"))
+                    except (KeyError, ValueError, UnicodeDecodeError) as exc:
+                        raise RuntimeError("В архиве нет корректного modrinth.index.json") from exc
+                    if not isinstance(manifest, dict) or manifest.get("game") != "minecraft":
+                        raise RuntimeError("Манифест сборки имеет неверный формат или это не Minecraft")
+                    deps = manifest.get("dependencies")
+                    entries = manifest.get("files")
+                    if not isinstance(deps, dict) or not isinstance(entries, list):
+                        raise RuntimeError("Манифест сборки содержит некорректные разделы")
+                    if deps.get("minecraft") != self.mc_ver:
+                        raise RuntimeError(
+                            f"Сборка рассчитана на Minecraft {deps.get('minecraft')}, выбран {self.mc_ver}"
+                        )
+                    loader_version = deps.get("fabric-loader")
+                    if not isinstance(loader_version, str) or not re.fullmatch(r"[0-9A-Za-z.+-]{1,40}", loader_version):
+                        raise RuntimeError("Поддерживаются только корректные сборки Fabric")
 
+                    # Сначала валидируем и скачиваем все моды в staging. Папка игры пока не меняется.
+                    for entry in entries:
+                        if not isinstance(entry, dict):
+                            raise RuntimeError("В списке файлов сборки найдена неверная запись")
+                        env = entry.get("env") or {}
+                        if not isinstance(env, dict):
+                            raise RuntimeError("В манифесте неверно заполнено поле env")
+                        if env.get("client") == "unsupported":
+                            continue
+                        relative = normalize_relative_path(entry.get("path"), allowed_targets)
+                        urls = entry.get("downloads") or []
+                        required = entry.get("required", True)
+                        if not isinstance(required, bool):
+                            raise RuntimeError(f"Неверный флаг required для {relative}")
+                        if not urls:
+                            if required:
+                                raise RuntimeError(f"Нет ссылки для обязательного файла: {relative}")
+                            warnings.append(f"необязательный файл пропущен: {relative}")
+                            continue
+                        url = urls[0]
+                        parsed_url = urllib.parse.urlparse(url) if isinstance(url, str) else None
+                        if not parsed_url or parsed_url.scheme != "https" or not parsed_url.netloc:
+                            raise RuntimeError(f"Небезопасная ссылка для файла сборки: {relative}")
+                        expected = entry.get("hashes") or {}
+                        if not isinstance(expected, dict):
+                            raise RuntimeError(f"Некорректные контрольные суммы: {relative}")
+                        checks = {}
+                        for algorithm, length in (("sha512", 128), ("sha1", 40)):
+                            if algorithm in expected:
+                                value = expected[algorithm]
+                                if not isinstance(value, str) or not re.fullmatch(rf"[0-9a-fA-F]{{{length}}}", value):
+                                    raise RuntimeError(f"Некорректная {algorithm.upper()} для {relative}")
+                                checks[algorithm] = value.lower()
+                        if required and not checks:
+                            raise RuntimeError(f"Нет контрольной суммы для обязательного файла: {relative}")
+                        try:
+                            data = self._download_project_file(url, f"Скачивание {os.path.basename(relative)}", timeout=120)
+                            if len(data) > 200 * 1024 * 1024:
+                                raise RuntimeError("файл больше 200 МБ")
+                            if "sha512" in checks and hashlib.sha512(data).hexdigest() != checks["sha512"]:
+                                raise RuntimeError("SHA-512 не совпал")
+                            if "sha1" in checks and hashlib.sha1(data).hexdigest() != checks["sha1"]:
+                                raise RuntimeError("SHA-1 не совпал")
+                            stage_bytes(relative, data)
+                            installed += 1
+                        except Exception as exc:
+                            if required:
+                                raise RuntimeError(f"Не удалось подготовить {relative}: {exc}") from exc
+                            warnings.append(f"{relative}: {exc}")
+
+                    # Извлекаем только overrides и client-overrides; серверную часть игнорируем.
+                    extracted_total = 0
+                    for member, archive_path in members:
+                        if member.is_dir():
+                            continue
+                        if archive_path.startswith("overrides/"):
+                            relative = archive_path[len("overrides/"):]
+                        elif archive_path.startswith("client-overrides/"):
+                            relative = archive_path[len("client-overrides/"):]
+                        else:
+                            continue
+                        if not relative:
+                            continue
+                        relative = normalize_relative_path(relative, allowed_targets)
+                        if member.file_size > 100 * 1024 * 1024:
+                            raise RuntimeError(f"Файл настроек слишком большой: {relative}")
+                        extracted_total += member.file_size
+                        if extracted_total > 500 * 1024 * 1024:
+                            raise RuntimeError("Папка клиентских настроек превышает лимит 500 МБ")
+                        stage_bytes(relative, pack.read(member))
+
+                if not staged_files:
+                    raise RuntimeError("В сборке нет клиентских файлов для установки")
+
+                profile_id = f"fabric-loader-{loader_version}-{self.mc_ver}"
+                profile_dir = os.path.join(self.mc_dir, "versions", profile_id)
+                if os.path.islink(profile_dir):
+                    raise RuntimeError("Папка профиля Fabric является символической ссылкой")
+                profile_existed = os.path.isdir(profile_dir)
+                if profile_existed:
+                    shutil.copytree(profile_dir, profile_backup, symlinks=True)
+
+                try:
+                    minecraft_launcher_lib.fabric.install_fabric(
+                        self.mc_ver, self.mc_dir, loader_version=loader_version,
+                        callback=self._progress_callback(), java=self._find_java(self.mc_ver),
+                    )
+                    profile_changed = True
+                    valid, reason = self._verify_fabric_profile_files(profile_id)
+                    if not valid:
+                        raise RuntimeError(f"Fabric установился неполностью: {reason}")
+
+                    backup_path, applied = apply_file_transaction(
+                        game_root, staged_files, "aura-import-backups", "modpack-import"
+                    )
+                except Exception:
+                    # Не оставляем частичный профиль Fabric, созданный неудачным импортом.
+                    if profile_changed or os.path.exists(profile_dir):
+                        if os.path.isdir(profile_dir) and not os.path.islink(profile_dir):
+                            shutil.rmtree(profile_dir, ignore_errors=True)
+                        elif os.path.exists(profile_dir):
+                            os.remove(profile_dir)
+                        if profile_existed and os.path.isdir(profile_backup):
+                            shutil.copytree(profile_backup, profile_dir, symlinks=True)
+                    raise
+
+                self.root.after(0, lambda v=profile_id: (self.version_var.set(v), self._refresh_versions()))
+                note = f"; резервная копия: {os.path.relpath(backup_path, game_root)}"
+                if warnings:
+                    note += "; пропущено необязательных файлов: " + str(len(warnings))
+                return (
+                    f"Сборка «{manifest.get('name') or slug}» импортирована: {applied} файлов"
+                    f"{note}. Перезапусти Minecraft."
+                )
+            finally:
+                shutil.rmtree(stage_root, ignore_errors=True)
+
+        self._start_task(f"Импортирую сборку {slug}...", task)
     def _install_selected_mod(self):
         selected = self.mod_tree.selection()
         if not selected:
@@ -6689,6 +6755,7 @@ class AuraLauncher:
     def _set_status(self, text, color=SUBTEXT_COLOR):
         self.status_label.config(text=text, fg=color)
 
+
     def launch_game(self):
         acc_type = self.account_type_var.get()
         nick = self.nick_entry.get().strip() or "Player"
@@ -6710,16 +6777,20 @@ class AuraLauncher:
         if acc_type == "Ely.by" and not profile:
             self._set_status("Сначала войди в Ely.by", "#F87171")
             return
+
         def task():
             nonlocal version
             if not version:
                 version = self._install_fabric_files()
-            self._verify_base_game_files()
+            base_repaired = self._verify_base_game_files()
             warnings = []
             if "fabric" in version.lower():
                 if self._loader_too_old(version):
                     version = self._install_fabric_files()
                 version = self._ensure_fabric_profile_files(version)
+                valid, reason = self._verify_fabric_profile_files(version)
+                if not valid:
+                    raise RuntimeError(f"Проверка Fabric перед запуском не пройдена: {reason}")
                 warnings = self._install_mods()
                 self._apply_weapons(self.pack_name != "Выключен")
                 self._export_for_mod()
@@ -6754,21 +6825,53 @@ class AuraLauncher:
             java = self._ensure_java_runtime(version)
             options["executablePath"] = java
 
+            # Последняя проверка всех компонентов перед созданием процесса Minecraft.
+            if not os.path.isfile(java):
+                raise RuntimeError(f"Java не найдена после проверки: {java}")
             command = minecraft_launcher_lib.command.get_minecraft_command(version, self.mc_dir, options)
+            if not isinstance(command, (list, tuple)) or not command:
+                raise RuntimeError("Не удалось сформировать команду запуска Minecraft")
+            if not os.path.isfile(str(command[0])):
+                raise RuntimeError(f"Исполняемый файл Java для запуска не найден: {command[0]}")
+
             with open(LOG_FILE, "w", encoding="utf-8") as log:
-                process = subprocess.Popen(
-                    command, cwd=self.game_dir, stdout=log, stderr=subprocess.STDOUT,
-                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) | (0x00008000 if os.name == "nt" else 0),
+                log.write(
+                    f"Aura startup check: Minecraft={self.mc_ver}; profile={version}; "
+                    f"Java={java}; baseJarRepaired={base_repaired}\n"
                 )
-            self._run_info = {"start": time.time(), "version": version, "nick": nick, "account": acc_type}
-            self.root.after(0, self.root.iconify)  # прячем лаунчер, пока идёт игра
+                log.flush()
+                try:
+                    process = subprocess.Popen(
+                        command, cwd=self.game_dir, stdout=log, stderr=subprocess.STDOUT,
+                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)
+                        | (0x00008000 if os.name == "nt" else 0),
+                    )
+                except OSError as exc:
+                    raise RuntimeError(f"Не удалось запустить Java/Minecraft: {exc}") from exc
+
+            # Если Java завершилась сразу, не прячем лаунчер и сразу показываем диагностику.
+            try:
+                early_code = process.wait(timeout=2.0)
+            except subprocess.TimeoutExpired:
+                early_code = None
+            if early_code is not None:
+                diagnosis = self._diagnose_game_exit(early_code)
+                if not diagnosis:
+                    diagnosis = "Процесс Minecraft завершился сразу после запуска."
+                raise RuntimeError(f"Игра не прошла начальную проверку (код {early_code}). {diagnosis}")
+
+            self._run_info = {
+                "start": time.time(), "version": version, "nick": nick, "account": acc_type,
+            }
+            self.root.after(0, self.root.iconify)
             threading.Thread(target=self._watch_game, args=(process,), daemon=True).start()
-            note = f". Внимание: {', '.join(warnings)}" if warnings else ""
+            notes = list(warnings)
+            if base_repaired:
+                notes.append("повреждённый client.jar был восстановлен")
+            note = ". Внимание: " + ", ".join(notes) if notes else ""
             return f"Игра запущена ({nick} / {acc_type}){note}"
 
         self._start_task(f"Подготовка к запуску для {nick}...", task)
-
-    @staticmethod
     def _journal_load():
         try:
             with open(JOURNAL_FILE, "r", encoding="utf-8") as f:
