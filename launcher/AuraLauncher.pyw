@@ -36,6 +36,9 @@ from version_support import java_major_for_minecraft
 from mod_check import check_mods
 import profiles as game_profiles
 from extras_window import ExtrasWindow
+import achievements
+import fun_window
+import home_page
 
 try:
     from PIL import Image, ImageTk
@@ -68,15 +71,15 @@ except ImportError:
     )
     raise SystemExit(1)
 
-BG_COLOR = "#0A0B14"
-PANEL_COLOR = "#151724"
+BG_COLOR = "#0B0620"
+PANEL_COLOR = "#160C38"
 ACCENT_BASE = (176, 92, 235)
 TEXT_COLOR = "#FFFFFF"
 SUBTEXT_COLOR = "#8A8E9E"
 SIDEBAR_W = 230
-SIDE_BG = "#0E0F1C"
-PAGE_BG = "#0A0B14"
-CARD_BG = "#141626"
+SIDE_BG = "#0D0724"
+PAGE_BG = "#0B0620"
+CARD_BG = "#160C38"
 ACCENT_HEX = "#B05CEB"
 
 # В собранном .exe __file__ указывает во временную папку, поэтому берём папку самого .exe
@@ -2787,7 +2790,10 @@ class AuraLauncher:
         self.mc_ver_var = tk.StringVar(value=settings["mc_version"] if settings["mc_version"] in MC_VERSIONS else MC_VERSION)
         self.mc_ver = self.mc_ver_var.get()
         self.profile = game_profiles.clean_name(settings["profile"]) or ""
+        self.profiles_path = os.path.join(DATA_DIR, "profiles.json")
         self.accounts = self._load_accounts()
+        unlocked = achievements.unlocked_colors(self._journal_load())
+        self.accent = unlocked.get(self._load_extra_settings().get("play_color"), ACCENT_BASE)
 
         self.build_ui()
         self._apply_auto_ram()
@@ -3712,7 +3718,7 @@ class AuraLauncher:
 
     def _set_busy(self, busy):
         state = "disabled" if busy else "normal"
-        for button in (getattr(self, "play_btn", None), getattr(self, "install_btn", None), getattr(self, "login_btn", None)):
+        for button in (getattr(self, "play_btn", None), getattr(self, "home_download_btn", None), getattr(self, "install_btn", None), getattr(self, "login_btn", None)):
             if button is not None:
                 button.config(state=state)
         # Пока идёт установка, блокируем все карточки, чтобы не запустить
@@ -3732,6 +3738,7 @@ class AuraLauncher:
         )
 
     def _refresh_versions(self):
+        home_page.refresh(self)
         versions = self._installed_versions()
         self.version_combo["values"] = versions
         if self.version_var.get() not in versions:
@@ -4232,6 +4239,7 @@ class AuraLauncher:
         self.bg_size = None
         self._redraw_background(event)
         self._set_status(f"Выбрана версия {new}", "#38BDF8")
+        home_page.refresh(self)
 
     def _load_accounts(self):
         """Читает аккаунты; если основной файл повреждён, восстанавливает из копии."""
@@ -4520,6 +4528,13 @@ class AuraLauncher:
         self._refresh_account_dropdown()
         self._set_status(f"Удалён аккаунт: {nickname}", SUBTEXT_COLOR)
 
+    def open_achievements(self):
+        fun_window.show_achievements(self)
+
+    def open_repair(self):
+        # эти моды лаунчер сам возвращает при запуске, поэтому поиск их не трогает
+        fun_window.show_repair(self, PERF_PREFIXES + ("fabric-api", "aura-client"))
+
     def open_extras(self):
         ExtrasWindow(self, APP_VERSION, BASE_DIR, DATA_DIR)
 
@@ -4548,6 +4563,7 @@ class AuraLauncher:
         self._apply_auto_ram()
         self._save_settings()
         self._set_status(f"Профиль: {name}" if name else "Профиль отключён", "#38BDF8")
+        home_page.refresh(self)
 
     def open_error_log(self):
         """Открывает журнал ошибок лаунчера, а если его нет, то лог игры."""
@@ -4694,6 +4710,7 @@ class AuraLauncher:
                                              fg="#D9C8FF", bg="#141626")
         self.pages = {
             "home": self._build_home(),
+            "more": home_page.build_more(self),
             "profile": self._build_profile(),
             "skins": self._build_skins(),
             "friends": self._build_friends(),
@@ -4725,18 +4742,11 @@ class AuraLauncher:
         self.nav_items = {}
         entries = (
             ("home", "⌂", "Главная"),
-            ("profile", "♙", "Профиль"),
-            ("skins", "▣", "Скины"),
-            ("friends", "♧", "Друзья"),
-            ("favorites", "★", "Избранное"),
-            ("modpacks", "▣", "Сборки"),
+            ("versions", "⇩", "Версии"),
             ("mods", "✣", "Моды"),
             ("resourcepacks", "▧", "Ресурспаки"),
-            ("shaders", "☼", "Шейдеры"),
-            ("gfx", "◈", "Графика"),
-            ("journal", "◷", "Журнал"),
-            ("tools", "✦", "Инструменты"),
             ("settings", "⚙", "Настройки"),
+            ("more", "⋯", "Ещё"),
             ("about", "ⓘ", "О программе"),
         )
         for key, glyph, title in entries:
@@ -4806,7 +4816,7 @@ class AuraLauncher:
             self._refresh_skin_page()
         for name, (row, bar, icon, label) in self.nav_items.items():
             active = name == key
-            bg = "#C76DF5" if active else SIDE_BG
+            bg = "#3B1A7A" if active else SIDE_BG
             self._rounded_nav_surface(row, bg)
             bar.config(bg=bg)
             icon.config(bg=bg, fg="#FFFFFF" if active else "#8A8E9E")
@@ -4894,128 +4904,7 @@ class AuraLauncher:
             )
 
     def _build_home(self):
-        page = tk.Frame(self.root, bg=PAGE_BG, highlightthickness=0)
-
-        # нижняя панель: версия и запуск
-        dock = tk.Frame(page, bg="#0E0F1C")
-        dock.pack(side="bottom", fill="x", pady=(0, 40))
-        tk.Label(dock, text="Версия Minecraft", font=("Segoe UI", 8),
-                 fg=SUBTEXT_COLOR, bg="#0E0F1C").pack(side="left", padx=(24, 8))
-        self.home_version_combo = AuraCombo(
-            dock, textvariable=self.mc_ver_var, values=MC_VERSIONS,
-            state="readonly", width=10, font=("Segoe UI", 10))
-        self.home_version_combo.pack(side="left", pady=14)
-        self.home_version_combo.bind("<<ComboboxSelected>>", self._change_mc_version)
-        self.btn_glow = self._rounded_surface(dock, fill="#B05CEB", outline="#D9A6FF",
-                                              base="#0E0F1C", radius=18)
-        self.btn_glow.pack(side="right", padx=24, pady=10)
-        self.play_btn = Button(
-            self.btn_glow, text="▶   Запустить игру", font=("Segoe UI", 13, "bold"),
-            bg="#B05CEB", fg="#FFFFFF", activebackground="#C76DF5",
-            activeforeground="#FFFFFF", relief="flat", padx=36, pady=10,
-            cursor="hand2", command=self.launch_game)
-        self.play_btn.pack(padx=4, pady=4)
-
-        hero = tk.Canvas(page, height=170, bg="#141030", bd=0, highlightthickness=0)
-        hero.pack(fill="x", padx=24, pady=(18, 12))
-
-        def draw_hero(_event=None):
-            hero.delete("all")
-            w = max(hero.winfo_width(), 520)
-            for n, color in enumerate(("#141030", "#1C1442", "#261A55", "#332268")):
-                hero.create_rectangle(0, n * 43, w, n * 43 + 43, fill=color, outline="")
-            rnd = random.Random(7)
-            for _ in range(60):
-                x, y = rnd.randrange(w), rnd.randrange(100)
-                hero.create_rectangle(x, y, x + 2, y + 2, fill="#CFC3FF", outline="")
-            hero.create_rectangle(w - 110, 28, w - 70, 68, fill="#E9DDFF", outline="")
-            for base, color in ((118, "#3A2275"), (142, "#160F2E")):
-                top = base
-                for x in range(0, w, 20):
-                    top = max(base - 30, min(base + 20, top + rnd.choice((-10, 0, 10))))
-                    hero.create_rectangle(x, top, x + 20, 170, fill=color, outline="")
-            hero.create_text(24, 50, anchor="w", text="Твой мир,", fill="#FFFFFF",
-                             font=("Segoe UI", 24, "bold"))
-            hero.create_text(24, 90, anchor="w", text="твои правила.", fill="#FFFFFF",
-                             font=("Segoe UI", 24, "bold"))
-        hero.bind("<Configure>", draw_hero)
-
-        perf_section = tk.Frame(page, bg=PAGE_BG)
-        perf_section.pack(fill="x", padx=24, pady=(0, 8))
-        tk.Label(perf_section, text="РЕЖИМ ПРОИЗВОДИТЕЛЬНОСТИ",
-                 font=("Segoe UI", 9, "bold"), fg="#C7A9FF", bg=PAGE_BG).pack(anchor="w", pady=(0, 5))
-        self.home_perf_buttons = tk.Frame(perf_section, bg=PAGE_BG)
-        self.home_perf_buttons.pack(fill="x")
-        for col in range(4):
-            self.home_perf_buttons.grid_columnconfigure(col, weight=1, uniform="perf")
-        self.home_perf_controls = []
-        perf_choices = (
-            ("🚀  Максимальная", "Максимальная производительность"),
-            ("◆  Стабильная", "Сбалансированный"),
-            ("♧  Экономия ресурсов", "Экономия ресурсов"),
-            ("⚙  Своя настройка", "Пользовательский"),
-        )
-        for index, (title, mode) in enumerate(perf_choices):
-            control = self._small_button(
-                self.home_perf_buttons, title,
-                lambda value=mode: self._choose_home_performance(value),
-                bg="#181A2C", pady=2, font=("Segoe UI", 8)
-            )
-            control.grid(row=0, column=index, sticky="ew", padx=3)
-            self.home_perf_controls.append((control, mode))
-        self._refresh_home_perf_buttons()
-
-        # Компактная карточка новостей и обновлений Aura на главном экране.
-        news = self._rounded_surface(page, fill="#141626", outline="#262941",
-                                     base=PAGE_BG, radius=14)
-        news.pack(fill="x", padx=24, pady=(0, 9))
-        news_row = tk.Frame(news, bg="#141626")
-        news_row.pack(fill="x", padx=14, pady=10)
-        news_text = tk.Frame(news_row, bg="#141626")
-        news_text.pack(side="left", fill="x", expand=True)
-        tk.Label(news_text, text="✦  НОВОСТИ И ОБНОВЛЕНИЯ AURA",
-                 font=("Segoe UI", 9, "bold"), fg="#D4BEFF",
-                 bg="#141626").pack(anchor="w")
-        tk.Label(news_text, text="27.12.2026  •  ОБНОВЛЕНИЕ ЛАУНЧЕРА",
-                 font=("Segoe UI", 7, "bold"), fg="#C76DF5",
-                 bg="#141626").pack(anchor="w", pady=(5, 1))
-        tk.Label(news_text, text="Обновлены карточки аккаунта, версии и режимов производительности.",
-                 font=("Segoe UI", 8), fg="#C4B8DA",
-                 bg="#141626", wraplength=390, justify="left").pack(anchor="w")
-        tk.Label(news_text, text="Следи за новыми версиями и изменениями проекта.",
-                 font=("Segoe UI", 8), fg="#8F86B8",
-                 bg="#141626").pack(anchor="w", pady=(3, 0))
-        self._small_button(news_row, "Проверить", self.check_updates,
-                           bg="#2A2140").pack(side="right", padx=(8, 0))
-
-        # Карточка текущего аккаунта с переходом к существующему менеджеру.
-        account_card = self._rounded_surface(page, fill="#141626", outline="#262941",
-                                             base=PAGE_BG, radius=14)
-        account_card.pack(fill="x", padx=24, pady=(0, 9))
-        account_row = tk.Frame(account_card, bg="#141626")
-        account_row.pack(fill="x", padx=14, pady=10)
-        self.home_account_avatar = tk.Label(
-            account_row, text="A", width=3, height=2,
-            font=("Segoe UI", 12, "bold"), fg="#E4D7FF", bg="#22243A")
-        self.home_account_avatar.pack(side="left", padx=(0, 10))
-        account_info = tk.Frame(account_row, bg="#141626")
-        account_info.pack(side="left", fill="x", expand=True)
-        tk.Label(account_info, text="АКТИВНЫЙ АККАУНТ",
-                 font=("Segoe UI", 8, "bold"), fg="#B99BFF",
-                 bg="#141626").pack(anchor="w")
-        self.home_account_name = tk.Label(
-            account_info, text="Загрузка аккаунта...",
-            font=("Segoe UI", 10, "bold"), fg="#FFFFFF", bg="#141626")
-        self.home_account_name.pack(anchor="w", pady=(2, 0))
-        self.home_account_type = tk.Label(
-            account_info, text="", font=("Segoe UI", 8),
-            fg="#A99BC8", bg="#141626")
-        self.home_account_type.pack(anchor="w")
-        self._small_button(account_row, "Управление",
-                           lambda: self.show_page("profile"),
-                           bg="#2A2140").pack(side="right")
-
-        return page
+        return home_page.build(self, APP_VERSION, MC_VERSIONS, os.path.join(BASE_DIR, "banner.png"), AuraCombo)
 
     # ---------------- дополнительные инструменты Aura ----------------
     def _build_tools(self):
@@ -7077,6 +6966,9 @@ class AuraLauncher:
             side="left", padx=(0, 8))
         self._small_button(card, "Профили и обновления", self.open_extras, bg="#6B32E8").pack(
             anchor="w", padx=18, pady=(0, 10), before=actions)
+        for title, command in (("Починить игру", self.open_repair), ("Ачивки", self.open_achievements)):
+            self._small_button(card, title, command, bg="#6B32E8").pack(
+                anchor="w", padx=18, pady=(0, 10), before=actions)
         self._small_button(actions, "Папка Aura", lambda: open_folder(DATA_DIR)).pack(
             anchor="w", padx=18, pady=(0, 6))
         self._small_button(actions, "Папка Minecraft", lambda: open_folder(self.game_dir)).pack(
@@ -7175,9 +7067,9 @@ class AuraLauncher:
             return
 
         factor = 0.7 + 0.3 * math.sin(self.pulse_phase)
-        r = int(ACCENT_BASE[0] * factor)
-        g = int(ACCENT_BASE[1] * factor)
-        b = int(ACCENT_BASE[2] * factor)
+        r = int(self.accent[0] * factor)
+        g = int(self.accent[1] * factor)
+        b = int(self.accent[2] * factor)
         glow_hex = f"#{r:02x}{g:02x}{b:02x}"
 
         self.btn_glow._aura_set_fill(glow_hex)
@@ -7188,6 +7080,9 @@ class AuraLauncher:
 
     def _set_status(self, text, color=SUBTEXT_COLOR):
         self.status_label.config(text=text, fg=color)
+        home_label = getattr(self, "home_status", None)
+        if home_label is not None:
+            home_label.config(text=f"● {text}", fg=color if color != SUBTEXT_COLOR else "#4ADE80")
         about_label = getattr(self, "about_status_label", None)
         if about_label is not None:
             about_label.config(text=text, fg=color)
