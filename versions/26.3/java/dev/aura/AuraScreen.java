@@ -22,9 +22,16 @@ public final class AuraScreen extends Screen {
                 value -> AuraClient.config.showCoordinates = value, x, y + 26));
         this.addRenderableWidget(toggle("FPS", () -> AuraClient.config.showFps,
                 value -> AuraClient.config.showFps = value, x, y + 52));
+        this.addRenderableWidget(toggle("Аура-частицы", () -> AuraClient.config.auraParticles,
+                value -> AuraClient.config.auraParticles = value, x, y + 78));
+        this.addRenderableWidget(Button.builder(Component.literal("Вариант частиц: " + styleName(AuraClient.config.particleStyle)), button -> {
+            AuraClient.config.particleStyle = (AuraClient.config.particleStyle + 1) % 3;
+            AuraClient.config.save();
+            button.setMessage(Component.literal("Вариант частиц: " + styleName(AuraClient.config.particleStyle)));
+        }).bounds(x, y + 104, 210, 20).build());
         this.addRenderableWidget(Button.builder(Component.literal("Закрыть"),
                 button -> Minecraft.getInstance().gui.setScreen(null))
-                .bounds(x, y + 78, 210, 20).build());
+                .bounds(x, y + 130, 210, 20).build());
     }
 
     private Button toggle(String name, java.util.function.BooleanSupplier getter,
@@ -39,6 +46,15 @@ public final class AuraScreen extends Screen {
 
     private Component label(String name, boolean enabled) {
         return Component.literal(name + ": " + (enabled ? "ВКЛ" : "ВЫКЛ"));
+    }
+
+
+    private static String styleName(int style) {
+        switch (Math.floorMod(style, 3)) {
+            case 1: return "сердца";
+            case 2: return "криты";
+            default: return "искры";
+        }
     }
 
     @Override
