@@ -3,6 +3,7 @@ package dev.aura;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import org.lwjgl.glfw.GLFW;
+import net.minecraft.sound.SoundEvents;
 
 import java.util.ArrayDeque;
 import java.util.HashMap;
@@ -16,6 +17,42 @@ public final class KeyViz {
     private static final ArrayDeque<Long> CLICKS = new ArrayDeque<>();
     private static boolean leftWas;
     private static long last;
+    private static final boolean[] KEY_WAS_DOWN = new boolean[GLFW.GLFW_KEY_LAST + 1];
+    private static final boolean[] MOUSE_WAS_DOWN = new boolean[GLFW.GLFW_MOUSE_BUTTON_LAST + 1];
+
+    /**
+     * Проверяет клавиатуру и мышь независимо от видимости HUD.
+     * Один звук на один тик даже при одновременном нажатии нескольких клавиш.
+     */
+    public static void tick(MinecraftClient client) {
+        if (client == null) return;
+        boolean inGame = client.player != null && client.currentScreen == null;
+        if (!inGame) {
+            java.util.Arrays.fill(KEY_WAS_DOWN, false);
+            java.util.Arrays.fill(MOUSE_WAS_DOWN, false);
+            return;
+        }
+
+        long window = client.getWindow().getHandle();
+        boolean newlyPressed = false;
+        for (int key = 0; key <= GLFW.GLFW_KEY_LAST; key++) {
+            boolean down = GLFW.glfwGetKey(window, key) == GLFW.GLFW_PRESS;
+            if (down && !KEY_WAS_DOWN[key]) newlyPressed = true;
+            KEY_WAS_DOWN[key] = down;
+        }
+        for (int button = 0; button <= GLFW.GLFW_MOUSE_BUTTON_LAST; button++) {
+            boolean down = GLFW.glfwGetMouseButton(window, button) == GLFW.GLFW_PRESS;
+            if (down && !MOUSE_WAS_DOWN[button]) newlyPressed = true;
+            MOUSE_WAS_DOWN[button] = down;
+        }
+
+        Config config = AuraClient.config;
+        if (newlyPressed && config != null && config.keySounds) {
+            int step = Math.max(1, Math.min(5, config.keySoundVolume));
+            float volume = step * 0.1f;
+            client.player.playSound(SoundEvents.UI_BUTTON_CLICK.value(), volume, 1.35f);
+        }
+    }
 
     private static final int[][] ROWS = {
             {GLFW.GLFW_KEY_ESCAPE, GLFW.GLFW_KEY_1, GLFW.GLFW_KEY_2, GLFW.GLFW_KEY_3, GLFW.GLFW_KEY_4, GLFW.GLFW_KEY_5},
