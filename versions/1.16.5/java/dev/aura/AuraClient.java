@@ -38,6 +38,7 @@ public final class AuraClient implements ClientModInitializer {
     private static int targetTicks;
     private static int ticks;
     private static boolean ownNightVision;
+    private float hudFade;
 
     @Override
     public void onInitializeClient() {
@@ -49,6 +50,7 @@ public final class AuraClient implements ClientModInitializer {
         brightKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.aura.brightness", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_G, "key.categories.misc"));
 
+        AppleSkin.register();
         ClientTickEvents.END_CLIENT_TICK.register(this::onTick);
         HudRenderCallback.EVENT.register((matrices, tickDelta) ->
                 renderHud(MinecraftClient.getInstance(), matrices));
@@ -83,6 +85,7 @@ public final class AuraClient implements ClientModInitializer {
 
     private void onTick(MinecraftClient client) {
         ticks++;
+        DynamicLights.tick(client);
         while (menuKey.wasPressed()) {
             if (client.currentScreen instanceof LegacyAuraScreen) {
                 client.openScreen(null);
@@ -141,36 +144,58 @@ public final class AuraClient implements ClientModInitializer {
     }
 
     private void renderHud(MinecraftClient client, MatrixStack matrices) {
-        if (client.player == null || client.currentScreen != null) return;
+        if (client.player == null) { hudFade = 0.0F; return; }
+        float targetFade = client.currentScreen == null ? 1.0F : 0.0F;
+        if (!config.smoothHud) hudFade = targetFade;
+        else hudFade += (targetFade - hudFade) * 0.18F;
+        if (hudFade < 0.01F) return;
         int y = 8;
         if (config.showName) {
-            client.textRenderer.draw(matrices, "Aura · " + client.player.getName().asString(), 8.0F, y, 0xFFE6C7FF);
+            client.textRenderer.draw(matrices, "Aura · " + client.player.getName().asString(), 8.0F, y, fadeColor(0xFFE6C7FF, hudFade));
             y += 11;
         }
         if (config.showCoordinates) {
             String coords = String.format("XYZ: %.1f / %.1f / %.1f",
                     client.player.getX(), client.player.getY(), client.player.getZ());
-            client.textRenderer.draw(matrices, coords, 8.0F, y, 0xFFFFFFFF);
+            client.textRenderer.draw(matrices, coords, 8.0F, y, fadeColor(0xFFFFFFFF, hudFade));
             y += 11;
         }
         if (config.showFps) {
-            client.textRenderer.draw(matrices, client.fpsDebugString, 8.0F, y, 0xFFB9B3D6);
+            client.textRenderer.draw(matrices, client.fpsDebugString, 8.0F, y, fadeColor(0xFFB9B3D6, hudFade));
             y += 11;
         }
         if (config.showKeys) {
             long window = client.getWindow().getHandle();
             String keys = "W " + key(window, GLFW.GLFW_KEY_W) + "  A " + key(window, GLFW.GLFW_KEY_A)
                     + "  S " + key(window, GLFW.GLFW_KEY_S) + "  D " + key(window, GLFW.GLFW_KEY_D);
-            client.textRenderer.draw(matrices, keys, 8.0F, y, 0xFFE6C7FF);
+            client.textRenderer.draw(matrices, keys, 8.0F, y, fadeColor(0xFFE6C7FF, hudFade));
             y += 11;
         }
         if (config.showTarget && lastTarget != null && targetTicks > 0) {
             String target = lastTarget.getDisplayName().asString() + " · " +
                     Math.round(lastTarget.getHealth() * 10.0F) / 10.0F + " HP";
-            client.textRenderer.draw(matrices, target, 8.0F, y, 0xFFFF8797);
+            client.textRenderer.draw(matrices, target, 8.0F, y, fadeColor(0xFFFF8797, hudFade));
         }
         if (config.appleSkin) renderAppleSkin(client, matrices);
         if (config.minimap) renderMiniMap(client, matrices);
+    }
+
+    private void renderAppleSkin(MinecraftClient client, MatrixStack matrices) {
+        if (client.player == null) return;
+        int food = client.player.getHungerManager().getFoodLevel();
+        float saturation = client.player.getHungerManager().getSaturationLevel();
+        String status = "Голод: " + food + "/20  •  насыщение: " +
+                String.format(java.util.Locale.ROOT, "%.1f", saturation);
+        client.textRenderer.draw(matrices, status, 8.0F, client.getWindow().getScaledHeight() - 42,
+                fadeColor(0xFFE6C7FF, hudFade));
+        String preview = AppleSkin.heldFood(client.player.getMainHandStack());
+        if (preview != null) client.textRenderer.draw(matrices, preview, 8.0F,
+                client.getWindow().getScaledHeight() - 31, fadeColor(0xFFBFFFCB, hudFade));
+    }
+
+    private int fadeColor(int color, float alpha) {
+        int a = Math.round(((color >>> 24) & 255) * Math.max(0.0F, Math.min(1.0F, alpha)));
+        return (color & 0x00FFFFFF) | (a << 24);
     }
 
     private void renderMiniMap(MinecraftClient client, MatrixStack matrices) {
