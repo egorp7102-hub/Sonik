@@ -33,8 +33,4 @@ public final class AppleSkin {
             }
         });
     }
-
-    public static String status(MinecraftClientAccess access) {
-        return null;
-    }
 }
