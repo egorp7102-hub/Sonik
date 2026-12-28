@@ -99,6 +99,8 @@ public class AuraClient implements ClientModInitializer {
             freelook = false;
         }
         Notifications.tick(client);
+        DynamicLights.tick(client);
+        SmoothBoot.tick();
         InventoryTools.tick(client);
         KeyViz.tick(client);
         AutoFps.tick(client);
