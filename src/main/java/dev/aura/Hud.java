@@ -885,23 +885,64 @@ public final class Hud {
         context.fill(x1, y1, x2, y2, color);
     }
 
+    private static float dynamicCrosshairSpread;
+    private static long crosshairUpdateNanos;
+
     public static void crosshair(DrawContext context, int style) {
+        MinecraftClient client = MinecraftClient.getInstance();
+        float targetSpread = 0.0f;
+        boolean entityTarget = false;
+        if (AuraClient.config.dynamicCrosshair && client.player != null) {
+            double speed = client.player.getVelocity().horizontalLength();
+            targetSpread += (float) Math.min(3.5, speed * 8.0);
+            if (client.player.isSprinting()) targetSpread += 1.0f;
+            if (!client.player.isOnGround()) targetSpread += 0.75f;
+            if (client.crosshairTarget instanceof net.minecraft.util.hit.EntityHitResult) {
+                targetSpread += 1.5f;
+                entityTarget = true;
+            } else if (client.crosshairTarget instanceof net.minecraft.util.hit.BlockHitResult) {
+                targetSpread += 0.4f;
+            }
+            if (client.options.attackKey.isPressed()) targetSpread += 0.8f;
+        }
+
+        long now = System.nanoTime();
+        if (crosshairUpdateNanos == 0L) crosshairUpdateNanos = now;
+        float elapsed = Math.max(0.0f, Math.min(0.1f, (now - crosshairUpdateNanos) / 1_000_000_000.0f));
+        crosshairUpdateNanos = now;
+        float easing = 1.0f - (float) Math.exp(-elapsed * 14.0f);
+        dynamicCrosshairSpread += (targetSpread - dynamicCrosshairSpread) * easing;
+
         drawCrosshairAt(context, context.getScaledWindowWidth() / 2,
-                context.getScaledWindowHeight() / 2, style);
+                context.getScaledWindowHeight() / 2, style, dynamicCrosshairSpread, entityTarget);
     }
 
     /** Общий рендер прицела для игрового экрана и предпросмотра редактора. */
     public static void drawCrosshairAt(DrawContext context, int x, int y, int style) {
+        drawCrosshairAt(context, x, y, style, 0.0f, false);
+    }
+
+    private static void drawCrosshairAt(DrawContext context, int x, int y, int style,
+                                        float spread, boolean entityTarget) {
         Config c = AuraClient.config;
-        int color = crosshairPaintColor();
-        int size = Math.max(3, Math.min(12, c.crosshairSize));
+        int color = entityTarget && c.dynamicCrosshair ? 0xFFFF7777 : crosshairPaintColor();
+        int size = Math.max(3, Math.min(12, c.crosshairSize + Math.round(spread * 0.55f)));
         int thickness = Math.max(1, Math.min(5, c.crosshairThickness));
-        int gap = Math.max(0, Math.min(8, c.crosshairGap));
+        int gap = Math.max(0, Math.min(12, c.crosshairGap + Math.round(spread)));
 
         if (style == 0) {
-            // Упрощённый предпросмотр ванильного прицела внутри редактора.
-            context.fill(x - 5, y, x + 6, y + 1, 0xFFFFFFFF);
-            context.fill(x, y - 5, x + 1, y + 6, 0xFFFFFFFF);
+            if (spread <= 0.05f) {
+                // Обычный ванильный прицел, пока динамика не требуется.
+                context.fill(x - 5, y, x + 6, y + 1, 0xFFFFFFFF);
+                context.fill(x, y - 5, x + 1, y + 6, 0xFFFFFFFF);
+            } else {
+                int openGap = 2 + Math.round(spread);
+                int arm = 4 + Math.round(spread * 0.5f);
+                crosshairRect(context, x - openGap - arm, y, x - openGap, y + 1, color);
+                crosshairRect(context, x + openGap + 1, y, x + openGap + arm + 1, y + 1, color);
+                crosshairRect(context, x, y - openGap - arm, x + 1, y - openGap, color);
+                crosshairRect(context, x, y + openGap + 1, x + 1, y + openGap + arm + 1, color);
+            }
             return;
         }
         if (style == 1) {
