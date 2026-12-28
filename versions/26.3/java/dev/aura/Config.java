@@ -16,6 +16,8 @@ public final class Config {
     public boolean showCoordinates = false;
     public boolean showFps = false;
     public boolean showKeys = false;
+    public boolean auraParticles = false;
+    public int particleStyle = 0;
 
     public static Config load() {
         if (Files.isRegularFile(FILE)) {
