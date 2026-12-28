@@ -60,6 +60,25 @@ public final class Hud {
     public static final Map<String, int[]> BOUNDS = new HashMap<>();
     public static boolean editing;
 
+    private static final Map<String, float[]> SMOOTH_POSITIONS = new HashMap<>();
+
+    /** Smoothly follows saved HUD coordinates without changing their stored values. */
+    private static int[] animatedPosition(String id, int targetX, int targetY, boolean enabled) {
+        float[] position = SMOOTH_POSITIONS.get(id);
+        if (position == null) {
+            position = new float[]{targetX, targetY};
+            SMOOTH_POSITIONS.put(id, position);
+        } else {
+            float factor = enabled ? 0.24f : 1.0f;
+            position[0] += (targetX - position[0]) * factor;
+            position[1] += (targetY - position[1]) * factor;
+            if (Math.abs(position[0] - targetX) < 0.35f) position[0] = targetX;
+            if (Math.abs(position[1] - targetY) < 0.35f) position[1] = targetY;
+        }
+        return new int[]{Math.round(position[0]), Math.round(position[1])};
+    }
+
+
     public static Config.Pos position(String id) {
         return AuraClient.config.hud.computeIfAbsent(id, key -> {
             for (int i = 0; i < ELEMENTS.length; i++) {
@@ -619,8 +638,11 @@ public final class Hud {
         for (String id : ELEMENTS) {
             Config.Pos pos = position(id);
             float scale = Math.max(10, Math.min(100, pos.scale)) / 100f;
-            int x = (int) (pos.x * context.getScaledWindowWidth());
-            int y = (int) (pos.y * context.getScaledWindowHeight());
+            int targetX = (int) (pos.x * context.getScaledWindowWidth());
+            int targetY = (int) (pos.y * context.getScaledWindowHeight());
+            int[] animated = animatedPosition(id, targetX, targetY, AuraClient.config.smoothHud);
+            int x = animated[0];
+            int y = animated[1];
             context.getMatrices().pushMatrix();
             context.getMatrices().translate((float) x, (float) y);
             context.getMatrices().scale(scale, scale);
