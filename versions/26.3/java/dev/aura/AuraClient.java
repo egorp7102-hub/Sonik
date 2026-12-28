@@ -34,6 +34,7 @@ public final class AuraClient implements ClientModInitializer {
                 (graphics, deltaTracker) -> renderHud(graphics));
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            SmoothBoot.tick();
             while (menuKey.consumeClick()) {
                 client.gui.setScreen(client.gui.screen() instanceof AuraScreen ? null : new AuraScreen());
             }
