@@ -1,6 +1,7 @@
 package dev.aura;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.components.Button;
@@ -149,13 +150,15 @@ public final class SkinStudioScreen extends Screen {
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        double mouseX = event.x();
+        double mouseY = event.y();
         if (mouseX >= canvasX && mouseX < canvasX + 64 * scale
                 && mouseY >= canvasY && mouseY < canvasY + 64 * scale) {
-            paintAt(mouseX, mouseY, button);
+            paintAt(mouseX, mouseY, event.button());
             return true;
         }
-        return super.mouseClicked(mouseX, mouseY, button);
+        return super.mouseClicked(event, doubleClick);
     }
 
     @Override
@@ -190,8 +193,4 @@ public final class SkinStudioScreen extends Screen {
         Minecraft.getInstance().gui.setScreen(parent);
     }
 
-    @Override
-    public boolean isPauseScreen() {
-        return false;
-    }
 }
