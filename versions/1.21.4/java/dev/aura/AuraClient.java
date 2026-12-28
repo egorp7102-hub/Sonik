@@ -65,6 +65,7 @@ public class AuraClient implements ClientModInitializer {
 
     private void tick(MinecraftClient client) {
         Notifications.tick(client);
+        InventoryTools.tick(client);
         KeyViz.tick(client);
         boolean rightDown = GLFW.glfwGetMouseButton(client.getWindow().getHandle(),
                 GLFW.GLFW_MOUSE_BUTTON_RIGHT) == GLFW.GLFW_PRESS;
