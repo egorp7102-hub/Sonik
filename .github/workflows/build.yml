@@ -27,7 +27,7 @@ jobs:
             !build/libs/*-sources.jar
             !build/libs/*-dev.jar
 
-  mod-compat:
+  mod_compat:
     name: Aura Client compatibility build (${{ matrix.mc }})
     runs-on: ubuntu-latest
     strategy:
@@ -60,8 +60,8 @@ jobs:
             !${{ matrix.project_dir }}/build/libs/*-dev.jar
 
   launcher:
-    needs: [mod, mod-compat]
-    if: ${{ !cancelled() }}
+    needs: [mod, mod_compat]
+    if: ${{ needs.mod.result == 'success' && needs.mod_compat.result == 'success' }}
     runs-on: windows-latest
     defaults:
       run:
