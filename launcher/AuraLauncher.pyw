@@ -3779,6 +3779,8 @@ class AuraLauncher:
             with open(metadata_path, "r", encoding="utf-8") as f:
                 repaired = json.load(f)
             repaired_sha1 = repaired["downloads"]["client"]["sha1"]
+            if not isinstance(repaired_sha1, str) or re.fullmatch(r"[0-9a-fA-F]{40}", repaired_sha1) is None:
+                raise RuntimeError("Официальные метаданные Minecraft не содержат корректную SHA-1")
             if not os.path.isfile(jar_path):
                 raise RuntimeError("Minecraft не восстановил client.jar")
             digest = hashlib.sha1()
@@ -3834,7 +3836,11 @@ class AuraLauncher:
                 if not os.path.isfile(path):
                     return False, f"отсутствует библиотека {os.path.basename(path)}"
                 expected = artifact.get("sha1")
-                if isinstance(expected, str) and re.fullmatch(r"[0-9a-fA-F]{40}", expected):
+                if expected is not None and (
+                    not isinstance(expected, str) or re.fullmatch(r"[0-9a-fA-F]{40}", expected) is None
+                ):
+                    return False, f"некорректная контрольная сумма {os.path.basename(path)}"
+                if isinstance(expected, str):
                     digest = hashlib.sha1()
                     try:
                         with open(path, "rb") as jar:
@@ -6213,6 +6219,7 @@ class AuraLauncher:
             seen_targets = set()
             warnings = []
             installed = 0
+            downloaded_total = 0
             profile_dir = None
             profile_backup = os.path.join(stage_root, ".fabric-profile-before")
             profile_existed = False
@@ -6258,6 +6265,8 @@ class AuraLauncher:
                     entries = manifest.get("files")
                     if not isinstance(deps, dict) or not isinstance(entries, list):
                         raise RuntimeError("Манифест сборки содержит некорректные разделы")
+                    if len(entries) > 20000:
+                        raise RuntimeError("В манифесте слишком много файлов (лимит 20 000)")
                     if deps.get("minecraft") != self.mc_ver:
                         raise RuntimeError(
                             f"Сборка рассчитана на Minecraft {deps.get('minecraft')}, выбран {self.mc_ver}"
@@ -6305,11 +6314,15 @@ class AuraLauncher:
                             data = self._download_project_file(url, f"Скачивание {os.path.basename(relative)}", timeout=120)
                             if len(data) > 200 * 1024 * 1024:
                                 raise RuntimeError("файл больше 200 МБ")
+                            next_total = downloaded_total + len(data)
+                            if next_total > 1024 * 1024 * 1024:
+                                raise RuntimeError("Общий размер загруженных файлов превышает лимит 1 ГБ")
                             if "sha512" in checks and hashlib.sha512(data).hexdigest() != checks["sha512"]:
                                 raise RuntimeError("SHA-512 не совпал")
                             if "sha1" in checks and hashlib.sha1(data).hexdigest() != checks["sha1"]:
                                 raise RuntimeError("SHA-1 не совпал")
                             stage_bytes(relative, data)
+                            downloaded_total = next_total
                             installed += 1
                         except Exception as exc:
                             if required:
