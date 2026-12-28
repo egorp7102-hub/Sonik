@@ -23,6 +23,7 @@ public final class Config {
     public boolean auraParticles = false;
     public boolean hitParticles = true;
     public boolean hitSound = false;
+    public boolean smoothBoot = false;
 
     public static Config load() {
         if (Files.isRegularFile(FILE)) {
