@@ -299,6 +299,11 @@ public class AuraScreen extends Screen {
             case 5 -> {
                 list(out, "Звук удара", "Локальный звук при атаке", new String[]{"выкл", "сильный удар", "критический удар", "слабый удар"}, () -> c.hitSound, v -> c.hitSound = v);
                 toggle(out, "Звуки интерфейса Aura", "Короткий звук при действиях меню", () -> c.uiSounds, () -> c.uiSounds = !c.uiSounds);
+                toggle(out, "Звуки клавиш и мыши", "Короткий звук при каждом новом нажатии", () -> c.keySounds, () -> c.keySounds = !c.keySounds);
+                list(out, "Громкость звуков клавиш", "Пять уровней громкости",
+                        new String[]{"очень тихо", "тихо", "средне", "громко", "максимум"},
+                        () -> Math.max(0, Math.min(4, c.keySoundVolume - 1)),
+                        v -> c.keySoundVolume = v + 1);
                 volume(out, "Общая громкость", SoundCategory.MASTER);
                 volume(out, "Музыка", SoundCategory.MUSIC);
                 volume(out, "Блоки", SoundCategory.BLOCKS);
