@@ -5,6 +5,7 @@
   "client": [
     "GameRendererMixin",
     "InGameHudMixin",
+    "ChatHudMixin",
     "CameraMixin",
     "EntityMixin",
     "SkinMixin",
