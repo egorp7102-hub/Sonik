@@ -12,6 +12,7 @@ import subprocess
 import sys
 import threading
 import time
+import traceback
 import tkinter as tk
 from tkinter import filedialog, messagebox, simpledialog, ttk
 import tkinter.font as tkfont
@@ -22,6 +23,16 @@ import webbrowser
 import uuid
 import zipfile
 import ssl
+from archive_safety import (
+    apply_file_transaction, normalize_relative_path, recover_prepared_transactions,
+    restore_file_transaction, sha256_file, validate_zip_archive,
+)
+from cloud_sync import (
+    ensure_cloud_root, list_snapshots, publish_settings_snapshot,
+    sync_backup_archive, write_game_cloud_link,
+)
+from cloud_api import AuraCloudApi, AuraCloudError
+from version_support import java_major_for_minecraft
 
 try:
     from PIL import Image, ImageTk
@@ -98,10 +109,32 @@ elif IS_MAC:
 else:
     LEGACY_MC_DIR = os.path.join(os.path.expanduser("~"), ".minecraft")
 LOG_FILE = os.path.join(DATA_DIR, "aura_game.log")
+ERROR_LOG_FILE = os.path.join(DATA_DIR, "aura_error.log")
+
+
+def _side_rounded_points(width, height, radius, steps=16):
+    """Points for a rectangle with rounded left/right ends and straight top/bottom edges."""
+    w = max(2.0, float(width))
+    h = max(2.0, float(height))
+    r = max(0.0, min(float(radius), h / 2.0, w / 2.0))
+    if r <= 0.0:
+        return [0, 0, w, 0, w, h, 0, h]
+
+    points = [r, 0, w - r, 0]
+    for index in range(1, steps + 1):
+        angle = -math.pi / 2.0 + math.pi * index / steps
+        points.extend((w - r + r * math.cos(angle),
+                       h / 2.0 + r * math.sin(angle)))
+    points.extend((r, h))
+    for index in range(1, steps + 1):
+        angle = math.pi / 2.0 + math.pi * index / steps
+        points.extend((r + r * math.cos(angle),
+                       h / 2.0 + r * math.sin(angle)))
+    return points
 
 
 class AuraButton(tk.Canvas):
-    """Canvas-кнопка Aura со скруглёнными углами."""
+    """Canvas-кнопка Aura с прямоугольными углами."""
 
     def __init__(self, master=None, **kw):
         self._text = kw.pop("text", "")
@@ -163,14 +196,12 @@ class AuraButton(tk.Canvas):
         self.delete("aura-button")
         w = max(2, self.winfo_width(), int(float(super().cget("width"))))
         h = max(2, self.winfo_height(), int(float(super().cget("height"))))
-        r = min(12, max(5, h//3), w//4)
-        pts = [r,1,w-r,1,w-1,r,w-1,h-r,w-r,h-1,r,h-1,1,h-r,1,r]
         fill = self._active_bg if (self._hover or self._pressed) else self._bg
         fg = self._active_fg if self._hover else self._fg
         if self._state == "disabled":
             fill, fg = "#292536", "#777184"
-        self.create_polygon(pts, smooth=True, splinesteps=20, fill=fill,
-                            outline=self._outline, width=1, tags="aura-button")
+        self.create_rectangle(0, 0, w - 1, h - 1, fill=fill,
+                              outline=self._outline, width=1, tags="aura-button")
         self.create_text(w/2, h/2, text=self._text, font=self._font, fill=fg, tags="aura-button")
 
     def configure(self, cnf=None, **kw):
@@ -230,11 +261,9 @@ class AuraEntry(tk.Frame):
 
     def _redraw(self, color="#39285F"):
         w,h=max(2,self.winfo_width()),max(2,self.winfo_height())
-        r=min(11,h//3,w//5)
-        pts=[r,1,w-r,1,w-1,r,w-1,h-r,w-r,h-1,r,h-1,1,h-r,1,r]
         self.surface.delete("field")
-        self.surface.create_polygon(pts,smooth=True,splinesteps=20,fill=self._fill,
-                                    outline=color,width=1,tags="field")
+        self.surface.create_rectangle(0, 0, w - 1, h - 1, fill=self._fill,
+                                      outline=color, width=1, tags="field")
 
     def get(self): return self.entry.get()
     def insert(self,index,value): return self.entry.insert(index,value)
@@ -264,11 +293,9 @@ class AuraCombo(tk.Frame):
 
     def _redraw(self,color="#39285F"):
         w,h=max(2,self.winfo_width()),max(2,self.winfo_height())
-        r=min(11,h//3,w//5)
-        pts=[r,1,w-r,1,w-1,r,w-1,h-r,w-r,h-1,r,h-1,1,h-r,1,r]
         self.surface.delete("field")
-        self.surface.create_polygon(pts,smooth=True,splinesteps=20,fill="#0B0E15",
-                                    outline=color,width=1,tags="field")
+        self.surface.create_rectangle(0, 0, w - 1, h - 1, fill="#0B0E15",
+                                      outline=color, width=1, tags="field")
 
     def bind(self,sequence=None,func=None,add=None): return self.combo.bind(sequence,func,add)
     def configure(self,cnf=None,**kw): return self.combo.configure(cnf,**kw)
@@ -321,12 +348,11 @@ class AuraCheckbutton(tk.Frame):
         selected = bool(self.variable.get())
         fill = self.select_color if selected else "#171326"
         outline = "#B99BFF" if selected else "#55456F"
-        points = [5, 1, 17, 1, 21, 5, 21, 17, 17, 21, 5, 21, 1, 17, 1, 5]
-        self.indicator.create_polygon(points, smooth=True, splinesteps=12,
-                                      fill=fill, outline=outline, width=1, tags="check")
+        self.indicator.create_rectangle(1, 1, 21, 21, fill=fill,
+                                         outline=outline, width=1, tags="check")
         if selected:
             self.indicator.create_line(6, 11, 9, 14, 16, 7, fill="#FFFFFF",
-                                       width=2, capstyle="round", joinstyle="round", tags="check")
+                                       width=2, capstyle="butt", joinstyle="miter", tags="check")
         self.label.configure(fg=("#D9C9FF" if self._hovered else self.fg)
                              if self.state != "disabled" else "#777184")
 
@@ -382,7 +408,7 @@ def open_folder(path):
         subprocess.Popen(["xdg-open", path])
 
 MC_VERSION = "1.21.11"
-MC_VERSIONS = ["1.21.11", "1.21.4"]  # версии Aura, для которых есть исходники и сборки
+MC_VERSIONS = ["1.21.11", "1.21.4", "1.16.5", "26.3"]  # версии с отдельными профилями Aura
 ELY_URL = "https://authserver.ely.by/auth/"
 INJECTOR_META_URL = "https://authlib-injector.yushi.moe/artifact/latest.json"
 USER_AGENT = "AuraLauncher/5.0"
@@ -2730,7 +2756,7 @@ class AuraLauncher:
         self.is_low_pc_mode = tk.BooleanVar(value=False)
         self.account_type_var = tk.StringVar(value="Офлайн")
         settings = self._load_settings()
-        self.ram_var = tk.IntVar(value=max(1, min(MAX_RAM_GB, settings["ram"])))
+        self.ram_var = tk.IntVar(value=max(1, min(12, settings["ram"])))
         self.auto_ram_var = tk.BooleanVar(value=settings["auto_ram"])
         self.perf_mods_var = tk.BooleanVar(value=settings["perf_mods"])
         self.hw_tune_var = tk.BooleanVar(value=settings["hw_tune_v2"])
@@ -2811,7 +2837,7 @@ class AuraLauncher:
             self.auto_ram_chk.config(text=f"Автоматически ({rec} ГБ)")
         if getattr(self, "home_hw_label", None) is not None and self.home_hw_label.winfo_exists():
             self.home_hw_label.config(
-                text=f"{TIER_NAMES[tier]}  •  {self.hw['ram']:.0f} ГБ RAM  •  {self.hw['cores']} ядер\\n"
+                text=f"{TIER_NAMES[tier]}  •  {self.hw['ram']:.0f} ГБ RAM  •  {self.hw['cores']} ядер\n"
                      f"{gpu}"
             )
         if tier == "weak":
@@ -3473,7 +3499,89 @@ class AuraLauncher:
             self.root.after(0, self._refresh_modpack_lists)
 
         self.root.after(0, self._refresh_versions)
-        return "Готов к запуску"
+
+        # Если приложение или ПК выключились во время импорта/восстановления,
+        # возвращаем файлы к состоянию из последней полной резервной копии.
+        recovery = recover_prepared_transactions(self.game_dir)
+        for error in recovery["errors"]:
+            message = "Не удалось автоматически восстановить транзакцию Aura: " + str(error)
+            print(message)
+            try:
+                with open(os.path.join(DATA_DIR, "aura_recovery.log"), "a", encoding="utf-8") as recovery_log:
+                    recovery_log.write(time.strftime("%Y-%m-%d %H:%M:%S") + " " + message + "\\n")
+            except OSError:
+                pass
+        recovery_note = "Готов к запуску"
+        if recovery["transactions"]:
+            recovery_note = (
+                f"После прерывания автоматически восстановлено операций: "
+                f"{len(recovery['transactions'])}, файлов: {recovery['files']}."
+            )
+        elif recovery["errors"]:
+            recovery_note = (
+                "Не все аварийные копии удалось проверить; подробности в aura_recovery.log."
+            )
+
+        # На первом запуске автоматически загружаем выбранную версию Minecraft
+        # и подготавливаем Fabric. Для уже установленной игры повторной загрузки нет.
+        game_note = self._ensure_selected_game_ready()
+        return f"{recovery_note} {game_note}"
+
+    def _ensure_selected_game_ready(self):
+        """Автоматически устанавливает Minecraft и Fabric для выбранной версии."""
+        version = str(self.mc_ver or MC_VERSION).strip()
+        safe_version = re.sub(r"[^A-Za-z0-9._-]", "_", version)
+        marker = os.path.join(self.mc_dir, f".aura_setup_{safe_version}.done")
+        version_dir = os.path.join(self.mc_dir, "versions", version)
+        metadata_path = os.path.join(version_dir, f"{version}.json")
+        jar_path = os.path.join(version_dir, f"{version}.jar")
+
+        # Первый запуск этой версии: полная штатная установка проверит также
+        # библиотеки и ассеты, а не только основной client.jar.
+        if not os.path.isfile(marker) or not (
+            os.path.isfile(metadata_path) and os.path.isfile(jar_path)
+        ):
+            self.root.after(0, lambda: self._set_status(
+                f"Первая установка Minecraft {version}...", "#38BDF8"
+            ))
+            callback = self._progress_callback()
+            callback["setStatus"](f"Скачивание Minecraft {version}")
+            minecraft_launcher_lib.install.install_minecraft_version(
+                version, self.mc_dir, callback=callback
+            )
+
+        # Проверяем SHA-1 основного файла и восстанавливаем его, если он повреждён.
+        self._verify_base_game_files()
+
+        fabric_versions = [
+            item for item in self._installed_versions()
+            if self._is_fabric_for(item, version) and not self._loader_too_old(item)
+        ]
+        selected_fabric = None
+        for candidate in reversed(fabric_versions):
+            valid, _reason = self._verify_fabric_profile_files(candidate)
+            if valid:
+                selected_fabric = candidate
+                break
+
+        if selected_fabric is None:
+            self.root.after(0, lambda: self._set_status(
+                f"Установка Fabric для Minecraft {version}...", "#38BDF8"
+            ))
+            selected_fabric = self._install_fabric_files()
+            valid, reason = self._verify_fabric_profile_files(selected_fabric)
+            if not valid:
+                raise RuntimeError(f"Fabric не прошёл проверку после установки: {reason}")
+
+        # Маркер записывается только после успешной проверки игры и Fabric.
+        os.makedirs(self.mc_dir, exist_ok=True)
+        with open(marker, "w", encoding="utf-8") as marker_file:
+            marker_file.write(f"Minecraft {version}\\nFabric {selected_fabric}\\n")
+
+        self.root.after(0, lambda selected=selected_fabric: (
+            self._refresh_versions(), self.version_var.set(selected)
+        ))
+        return f"Minecraft {version} и Fabric готовы к запуску ({selected_fabric})."
 
     def _start_task(self, text, func, on_complete=None, on_error=None):
         """Выполняет долгую задачу в фоне и блокирует кнопки на это время."""
@@ -3496,10 +3604,33 @@ class AuraLauncher:
                 self.root.after(0, success)
             except Exception as exc:
                 message = f"Ошибка: {exc}"
-                def failure(error=exc):
-                    self._finish_task(message, "#F87171")
+                error_details = traceback.format_exc()
+
+                def failure(error=exc, details=error_details, status_message=message):
+                    # Полный отчёт сохраняется отдельно: в собранном лаунчере
+                    # консоль обычно скрыта, поэтому traceback иначе не виден.
+                    try:
+                        os.makedirs(DATA_DIR, exist_ok=True)
+                        with open(ERROR_LOG_FILE, "a", encoding="utf-8") as error_log:
+                            error_log.write(
+                                "\n" + "=" * 72 + "\n"
+                                + time.strftime("%Y-%m-%d %H:%M:%S") + "\n"
+                                + f"Задача: {text}\n"
+                                + details
+                            )
+                    except OSError:
+                        pass
+
+                    self._finish_task(status_message, "#F87171")
+                    messagebox.showerror(
+                        "Aura — произошла ошибка",
+                        f"{error}\n\n"
+                        "Подробный отчёт сохранён в файл:\n"
+                        f"{ERROR_LOG_FILE}",
+                    )
                     if on_error:
                         on_error(error)
+
                 self.root.after(0, failure)
 
         threading.Thread(target=worker, daemon=True).start()
@@ -3514,18 +3645,32 @@ class AuraLauncher:
             install.config(state="disabled" if text in ("Скачивание…", "Проверка…") else "normal")
 
     def _download_project_file(self, url, label, timeout=120):
-        """Скачивает файл с обновлением общего статуса; запись выполняется атомарно."""
+        """Скачивает HTTPS-файл, контролируя размер и полноту ответа."""
+        if not isinstance(url, str) or not url.startswith("https://"):
+            raise RuntimeError("Разрешена загрузка файлов только по HTTPS")
         request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+        max_size = 512 * 1024 * 1024
         with urllib.request.urlopen(request, timeout=timeout) as response:
-            total = int(response.headers.get("Content-Length") or 0)
+            final_url = response.geturl()
+            if not final_url.startswith("https://"):
+                raise RuntimeError("Сервер перенаправил загрузку на небезопасный адрес")
+            raw_length = response.headers.get("Content-Length")
+            try:
+                total = int(raw_length) if raw_length else 0
+            except (TypeError, ValueError):
+                total = 0
+            if total < 0 or total > max_size:
+                raise RuntimeError("Размер загружаемого файла превышает безопасный лимит 512 МБ")
             chunks = []
             received = 0
             while True:
                 chunk = response.read(256 * 1024)
                 if not chunk:
                     break
-                chunks.append(chunk)
                 received += len(chunk)
+                if received > max_size:
+                    raise RuntimeError("Загружаемый файл превышает безопасный лимит 512 МБ")
+                chunks.append(chunk)
                 if total:
                     percent = min(100, int(received * 100 / total))
                     self.root.after(0, lambda p=percent, name=label:
@@ -3534,6 +3679,12 @@ class AuraLauncher:
                     mb = received / (1024 * 1024)
                     self.root.after(0, lambda amount=mb, name=label:
                                     self._set_status(f"{name}: {amount:.1f} МБ", "#38BDF8"))
+            if not received:
+                raise RuntimeError("Сервер вернул пустой файл")
+            if total and received != total:
+                raise RuntimeError(
+                    f"Загрузка прервалась: получено {received} из {total} байт"
+                )
         return b"".join(chunks)
 
     def _finish_task(self, text, color):
@@ -3595,8 +3746,167 @@ class AuraLauncher:
             pass
         return None
 
+
+    def _ensure_java_runtime(self, version):
+        """Находит, проверяет и при необходимости переустанавливает подходящую Java."""
+        mc_version = str(getattr(self, "mc_ver", "1.21.11"))
+        required_major = java_major_for_minecraft(mc_version)
+
+        errors = []
+        runtime_name = None
+        bundled = None
+
+        def check_java(executable):
+            try:
+                if not executable or not os.path.isfile(executable):
+                    return False, "исполняемый файл отсутствует"
+                result = subprocess.run(
+                    [executable, "-version"], stdout=subprocess.PIPE,
+                    stderr=subprocess.STDOUT, text=True, timeout=10,
+                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                )
+                output = result.stdout or ""
+                match = re.search(r'version\s+"(?:1\.)?(\d+)', output)
+                if result.returncode == 0 and match and int(match.group(1)) >= required_major:
+                    return True, output.splitlines()[0] if output.splitlines() else "OK"
+                actual = int(match.group(1)) if match else "неизвестна"
+                return False, f"обнаружена Java {actual}, требуется Java {required_major}+"
+            except (OSError, subprocess.SubprocessError) as exc:
+                return False, str(exc)
+
+        try:
+            info = minecraft_launcher_lib.runtime.get_version_runtime_information(version, self.mc_dir)
+            if info and info.get("name"):
+                runtime_name = info["name"]
+                try:
+                    bundled = minecraft_launcher_lib.runtime.get_executable_path(runtime_name, self.mc_dir)
+                except Exception as exc:
+                    errors.append(f"встроенная Java: {exc}")
+                if bundled:
+                    valid, details = check_java(bundled)
+                    if valid:
+                        return bundled
+                    errors.append(f"встроенная Java: {details}")
+
+                # Если встроенная Java повреждена или слишком старая, запускаем штатное восстановление.
+                try:
+                    self.root.after(0, lambda: self._set_status(
+                        "Восстановление встроенной Java...", "#38BDF8"
+                    ))
+                    minecraft_launcher_lib.runtime.install_jvm_runtime(
+                        runtime_name, self.mc_dir, callback=self._progress_callback()
+                    )
+                    repaired = minecraft_launcher_lib.runtime.get_executable_path(runtime_name, self.mc_dir)
+                    valid, details = check_java(repaired)
+                    if valid:
+                        return repaired
+                    errors.append(f"после восстановления: {details}")
+                except Exception as exc:
+                    errors.append(f"не удалось переустановить встроенную Java: {exc}")
+        except Exception as exc:
+            errors.append(f"не удалось определить Java для игры: {exc}")
+
+        system_java = shutil.which("java")
+        if system_java:
+            valid, details = check_java(system_java)
+            if valid:
+                return system_java
+            errors.append(f"системная Java: {details}")
+
+        details = "; ".join(errors) if errors else "Java не найдена"
+        raise RuntimeError(
+            f"Для Minecraft {mc_version} требуется Java {required_major} или новее. "
+            f"Лаунчер не смог подготовить подходящую Java ({details})."
+        )
+    def _verify_base_game_files(self):
+        """Проверяет основной client.jar Minecraft по SHA-1 из официального version JSON.
+
+        Восстанавливает только файлы базовой версии игры. Миры, настройки,
+        ресурспаки и прочее содержимое gameDirectory не удаляются.
+        """
+        version_dir = os.path.join(self.mc_dir, "versions", self.mc_ver)
+        metadata_path = os.path.join(version_dir, f"{self.mc_ver}.json")
+        jar_path = os.path.join(version_dir, f"{self.mc_ver}.jar")
+        expected_sha1 = None
+        metadata_ok = False
+
+        try:
+            with open(metadata_path, "r", encoding="utf-8") as f:
+                metadata = json.load(f)
+            client = metadata.get("downloads", {}).get("client", {})
+            expected_sha1 = client.get("sha1")
+            metadata_ok = (
+                isinstance(expected_sha1, str)
+                and re.fullmatch(r"[0-9a-fA-F]{40}", expected_sha1) is not None
+                and isinstance(client.get("url"), str)
+                and client["url"].startswith("https://")
+            )
+        except (OSError, ValueError, AttributeError, TypeError):
+            metadata_ok = False
+
+        jar_ok = False
+        if metadata_ok and os.path.isfile(jar_path):
+            digest = hashlib.sha1()
+            try:
+                with open(jar_path, "rb") as f:
+                    for chunk in iter(lambda: f.read(1024 * 1024), b""):
+                        digest.update(chunk)
+                jar_ok = digest.hexdigest().lower() == expected_sha1.lower()
+            except OSError:
+                jar_ok = False
+
+        if metadata_ok and jar_ok:
+            return False
+
+        self.root.after(0, lambda: self._set_status(
+            f"Проверка Minecraft {self.mc_ver}: восстановление файлов...", "#38BDF8"
+        ))
+
+        # Повреждённый JAR не удаляем безвозвратно: сохраняем диагностическую копию.
+        if os.path.isfile(jar_path) and not jar_ok:
+            stamp = time.strftime("%Y%m%d-%H%M%S")
+            damaged_path = jar_path + f".corrupt-{stamp}"
+            try:
+                os.replace(jar_path, damaged_path)
+            except OSError:
+                # Установщик ниже попробует исправить файл штатным способом.
+                pass
+
+        # Если метаданные отсутствуют или повреждены, сохраняем их перед переустановкой.
+        if not metadata_ok and os.path.isfile(metadata_path):
+            stamp = time.strftime("%Y%m%d-%H%M%S")
+            try:
+                os.replace(metadata_path, metadata_path + f".broken-{stamp}")
+            except OSError:
+                pass
+
+        callback = self._progress_callback()
+        minecraft_launcher_lib.install.install_minecraft_version(
+            self.mc_ver, self.mc_dir, callback=callback
+        )
+
+        # Повторная проверка после установки: не продолжаем запуск с неверным JAR.
+        try:
+            with open(metadata_path, "r", encoding="utf-8") as f:
+                repaired = json.load(f)
+            repaired_sha1 = repaired["downloads"]["client"]["sha1"]
+            if not isinstance(repaired_sha1, str) or re.fullmatch(r"[0-9a-fA-F]{40}", repaired_sha1) is None:
+                raise RuntimeError("Официальные метаданные Minecraft не содержат корректную SHA-1")
+            if not os.path.isfile(jar_path):
+                raise RuntimeError("Minecraft не восстановил client.jar")
+            digest = hashlib.sha1()
+            with open(jar_path, "rb") as f:
+                for chunk in iter(lambda: f.read(1024 * 1024), b""):
+                    digest.update(chunk)
+            if digest.hexdigest().lower() != str(repaired_sha1).lower():
+                raise RuntimeError("Проверка SHA-1 не пройдена после восстановления Minecraft")
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            raise RuntimeError(f"Не удалось проверить файлы Minecraft {self.mc_ver}: {exc}") from exc
+        return True
+
     def _install_fabric_files(self):
         callback = self._progress_callback()
+        callback["setStatus"](f"Установка Fabric {self.mc_ver}")
         minecraft_launcher_lib.install.install_minecraft_version(self.mc_ver, self.mc_dir, callback=callback)
         minecraft_launcher_lib.fabric.install_fabric(
             self.mc_ver, self.mc_dir, callback=callback, java=self._find_java(self.mc_ver)
@@ -3609,6 +3919,66 @@ class AuraLauncher:
             raise RuntimeError("Fabric не установился")
         self.root.after(0, self._refresh_versions)
         return found[-1]
+
+    def _verify_fabric_profile_files(self, version):
+        """Проверяет JSON-профиля Fabric и его библиотечные JAR по метаданным."""
+        profile_path = os.path.join(self.mc_dir, "versions", version, f"{version}.json")
+        try:
+            with open(profile_path, "r", encoding="utf-8") as f:
+                profile = json.load(f)
+            if not isinstance(profile, dict) or profile.get("inheritsFrom") != self.mc_ver:
+                return False, "неверная или повреждённая привязка к версии Minecraft"
+            libraries = profile.get("libraries")
+            if not isinstance(libraries, list):
+                return False, "в профиле отсутствует список библиотек"
+
+            for library in libraries:
+                if not isinstance(library, dict):
+                    return False, "неверная запись библиотеки"
+                artifact = library.get("downloads", {}).get("artifact")
+                if not isinstance(artifact, dict):
+                    continue
+                relative = artifact.get("path")
+                if not isinstance(relative, str) or not relative or os.path.isabs(relative):
+                    return False, "неверный путь библиотеки"
+                normalized = os.path.normpath(relative)
+                if normalized == os.pardir or normalized.startswith(os.pardir + os.sep):
+                    return False, "небезопасный путь библиотеки"
+                path = os.path.join(self.mc_dir, "libraries", normalized)
+                if not os.path.isfile(path):
+                    return False, f"отсутствует библиотека {os.path.basename(path)}"
+                expected = artifact.get("sha1")
+                if expected is not None and (
+                    not isinstance(expected, str) or re.fullmatch(r"[0-9a-fA-F]{40}", expected) is None
+                ):
+                    return False, f"некорректная контрольная сумма {os.path.basename(path)}"
+                if isinstance(expected, str):
+                    digest = hashlib.sha1()
+                    try:
+                        with open(path, "rb") as jar:
+                            for chunk in iter(lambda: jar.read(1024 * 1024), b""):
+                                digest.update(chunk)
+                    except OSError:
+                        return False, f"не удалось прочитать {os.path.basename(path)}"
+                    if digest.hexdigest().lower() != expected.lower():
+                        return False, f"повреждена библиотека {os.path.basename(path)}"
+            return True, ""
+        except (OSError, ValueError, TypeError):
+            return False, "не удалось прочитать JSON-профиль Fabric"
+
+    def _ensure_fabric_profile_files(self, version):
+        """Проверяет профиль Fabric; при повреждении переустанавливает его один раз."""
+        valid, reason = self._verify_fabric_profile_files(version)
+        if valid:
+            return version
+        self.root.after(0, lambda: self._set_status(
+            f"Восстановление Fabric: {reason}...", "#38BDF8"
+        ))
+        repaired = self._install_fabric_files()
+        valid, reason = self._verify_fabric_profile_files(repaired)
+        if not valid:
+            raise RuntimeError(f"Не удалось восстановить Fabric: {reason}")
+        return repaired
 
     def _loader_too_old(self, version):
         """True, если в профиле стоит Fabric Loader старее, чем нужен Aura Client."""
@@ -3705,9 +4075,9 @@ class AuraLauncher:
         for project, prefix, required in AUTO_MODS:
             if not required and not perf_mods:
                 continue
-            if any(n.lower().startswith(prefix) and n.endswith(".jar") for n in os.listdir(mods_dir)):
-                continue
-            self.root.after(0, lambda p=project: self._set_status(f"Скачиваю {p}...", "#38BDF8"))
+            # Не пропускаем существующий JAR только по имени: _download_mod
+            # сверит SHA-512 с актуальными метаданными Modrinth и восстановит повреждённый файл.
+            self.root.after(0, lambda p=project: self._set_status(f"Проверяю {p}...", "#38BDF8"))
             try:
                 self._download_mod(project, mods_dir)
             except Exception as exc:
@@ -3746,14 +4116,45 @@ class AuraLauncher:
         files = chosen["files"]
         info = next((f for f in files if f.get("primary")), files[0])
         target = os.path.join(mods_dir, os.path.basename(info["filename"]))
+        expected_sha512 = info.get("hashes", {}).get("sha512")
+        if not isinstance(expected_sha512, str) or not re.fullmatch(r"[0-9a-fA-F]{128}", expected_sha512):
+            raise RuntimeError(f"у Modrinth нет корректной SHA-512 для {os.path.basename(target)}")
+
         if os.path.isfile(target):
-            return os.path.basename(target)
+            digest = hashlib.sha512()
+            try:
+                with open(target, "rb") as existing:
+                    for chunk in iter(lambda: existing.read(1024 * 1024), b""):
+                        digest.update(chunk)
+                if digest.hexdigest().lower() == expected_sha512.lower():
+                    return os.path.basename(target)
+            except OSError:
+                pass
+
+            # Не удаляем повреждённый мод: оставляем его рядом для диагностики.
+            stamp = time.strftime("%Y%m%d-%H%M%S")
+            damaged = target + f".corrupt-{stamp}"
+            try:
+                os.replace(target, damaged)
+            except OSError as exc:
+                raise RuntimeError(f"не удалось заменить повреждённый файл {os.path.basename(target)}: {exc}") from exc
+
         data = self._download_project_file(info["url"], f"Скачивание {os.path.basename(info['filename'])}")
-        if hashlib.sha512(data).hexdigest() != info["hashes"]["sha512"]:
-            raise RuntimeError("файл скачался повреждённым")
-        with open(target + ".part", "wb") as f:
-            f.write(data)
-        os.replace(target + ".part", target)
+        if hashlib.sha512(data).hexdigest().lower() != expected_sha512.lower():
+            raise RuntimeError("файл скачался повреждённым (SHA-512 не совпала)")
+        part_path = target + ".part"
+        try:
+            with open(part_path, "wb") as f:
+                f.write(data)
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(part_path, target)
+        finally:
+            try:
+                if os.path.isfile(part_path):
+                    os.remove(part_path)
+            except OSError:
+                pass
         return os.path.basename(target)
 
     def _ask_boost(self):
@@ -3768,6 +4169,23 @@ class AuraLauncher:
         self.perf_mods_var.set(bool(answer))
         self._save_settings()
         return answer
+
+    def download_minecraft_version(self):
+        """Скачивает чистые файлы выбранной версии Minecraft в папку Aura."""
+        selected_version = str(self.mc_ver_var.get() or self.mc_ver).strip()
+        if not selected_version:
+            messagebox.showwarning("Скачать версию", "Сначала выбери версию Minecraft.")
+            return
+
+        def task():
+            callback = self._progress_callback()
+            minecraft_launcher_lib.install.install_minecraft_version(
+                selected_version, self.mc_dir, callback=callback
+            )
+            self.root.after(0, self._refresh_versions)
+            return f"Minecraft {selected_version} скачан"
+
+        self._start_task(f"Скачивание Minecraft {selected_version}...", task)
 
     def install_fabric(self):
         self._ask_boost()
@@ -4084,6 +4502,17 @@ class AuraLauncher:
         self._refresh_account_dropdown()
         self._set_status(f"Удалён аккаунт: {nickname}", SUBTEXT_COLOR)
 
+    def open_error_log(self):
+        """Открывает журнал ошибок лаунчера, а если его нет, то лог игры."""
+        for path in (ERROR_LOG_FILE, LOG_FILE):
+            if os.path.isfile(path):
+                try:
+                    open_folder(path)
+                except Exception as exc:
+                    self._set_status(f"Не удалось открыть журнал: {exc}", "#F87171")
+                return
+        messagebox.showinfo("Aura Client", "Журнал пока пуст: ошибок не было.", parent=self.root)
+
     def open_mods_folder(self):
         mods_dir = os.path.join(self.game_dir, "mods")
         os.makedirs(mods_dir, exist_ok=True)
@@ -4151,11 +4580,9 @@ class AuraLauncher:
         surface=tk.Frame(parent,bg=base,bd=0,highlightthickness=0)
         def redraw(_event=None):
             w,h=max(2,surface.winfo_width()),max(2,surface.winfo_height())
-            r=min(radius,max(5,h//3),max(5,w//5))
-            pts=[r,1,w-r,1,w-1,r,w-1,h-r,w-r,h-1,r,h-1,1,h-r,1,r]
             canvas.delete("rounded-surface")
-            canvas.create_polygon(pts,smooth=True,splinesteps=24,fill=fill,
-                                  outline=outline,width=1,tags="rounded-surface")
+            canvas.create_rectangle(0, 0, w - 1, h - 1, fill=fill,
+                                    outline=outline, width=1, tags="rounded-surface")
         canvas=tk.Canvas(surface,bg=base,bd=0,highlightthickness=0)
         canvas.place(x=0,y=0,relwidth=1,relheight=1)
         surface.bind("<Configure>",redraw)
@@ -4176,18 +4603,17 @@ class AuraLauncher:
         if canvas is None: return
         row._aura_bg_fill=color
         w,h=max(2,row.winfo_width()),max(2,row.winfo_height())
-        r=min(12,max(5,h//3),max(5,w//5))
-        pts=[r,1,w-r,1,w-1,r,w-1,h-r,w-r,h-1,r,h-1,1,h-r,1,r]
         canvas.delete("nav-surface")
-        canvas.create_polygon(pts,smooth=True,splinesteps=18,fill=color,
-                              outline="#493477" if color!=SIDE_BG else "",width=1,
-                              tags="nav-surface")
+        canvas.create_rectangle(0, 0, w - 1, h - 1, fill=color,
+                                outline="#493477" if color!=SIDE_BG else "", width=1,
+                                tags="nav-surface")
 
     @staticmethod
     def _small_button(parent, text, command, bg="#262B45", fg=TEXT_COLOR, **extra):
-        # Allow callers to override vertical padding without passing "pady" twice.
+        # Preserve caller overrides while avoiding duplicate keyword arguments.
         pady = extra.pop("pady", 4)
-        return Button(parent, text=text, font=("Segoe UI", 9, "bold"), bg=bg, fg=fg, activebackground="#363D61",
+        font = extra.pop("font", ("Segoe UI", 9, "bold"))
+        return Button(parent, text=text, font=font, bg=bg, fg=fg, activebackground="#363D61",
                          activeforeground=TEXT_COLOR, relief="flat", padx=12, pady=pady, cursor="hand2",
                          command=command, **extra)
 
@@ -4210,28 +4636,15 @@ class AuraLauncher:
         self._build_sidebar()
         # Создаём строку состояния до построения страниц: некоторые страницы
         # обновляют статус уже во время своей инициализации.
-        self.footer_status = tk.Frame(self.root, bg="#141626",
-                                       highlightthickness=1, highlightbackground="#493477")
-        self.footer_status.place(relx=0.5, x=SIDEBAR_W // 2, rely=1.0,
-                                 y=-8, anchor="s")
-        self.footer_dot = tk.Label(self.footer_status, text="●",
-                                   font=("Segoe UI", 8, "bold"),
-                                   fg="#C76DF5", bg="#141626")
-        self.footer_dot.pack(side="left", padx=(11, 6), pady=6)
+        # Статус сохраняется как переменная интерфейса, но нижняя панель больше не показывается.
+        self.footer_status = tk.Frame(self.root, bg="#141626")
         self.status_label = tk.Label(self.footer_status, text="Статус: Ожидание запуска",
                                      font=("Segoe UI", 9, "bold"),
-                                     fg=SUBTEXT_COLOR, bg="#141626",
-                                     padx=0, pady=6)
-        self.status_label.pack(side="left")
-        self.footer_version = tk.Label(self.footer_status, text="  •  Minecraft: ",
-                                       font=("Segoe UI", 8), fg="#8F86B8",
-                                       bg="#141626")
-        self.footer_version.pack(side="left", padx=(8, 0))
+                                     fg=SUBTEXT_COLOR, bg="#141626")
         self.footer_version_value = tk.Label(self.footer_status,
                                              textvariable=self.version_title,
                                              font=("Segoe UI", 8, "bold"),
                                              fg="#D9C8FF", bg="#141626")
-        self.footer_version_value.pack(side="left", padx=(0, 11), pady=6)
         self.pages = {
             "home": self._build_home(),
             "profile": self._build_profile(),
@@ -4573,14 +4986,20 @@ class AuraLauncher:
              self.create_game_backup),
             ("Восстановить резервную копию", "Вернуть файлы из ранее созданного архива Aura.",
              self.restore_game_backup),
+            ("Откатить импорт модпака", "Вернуть файлы, заменённые последним импортом Modrinth.",
+             self.restore_modpack_import_backup),
             ("Экспортировать сборку", "Упаковать моды, ресурспаки, шейдеры и конфиги в переносимый ZIP.",
              self.export_modpack),
             ("Импортировать сборку", "Установить содержимое совместимой сборки из ZIP.",
              self.import_modpack),
-            ("Папка Aura Cloud", "Выбрать папку облачного диска, например синхронизируемую папку OneDrive или Google Drive.",
-             self.choose_cloud_folder),
-            ("Синхронизировать резервную копию", "Скопировать последний ZIP-бэкап в выбранную облачную папку.",
+            ("Аккаунт Aura Cloud", "Создать аккаунт или войти на собственный сервер Aura Cloud.",
+             self.cloud_account),
+            ("Синхронизировать резервную копию", "Отправить настройки и ZIP-архив в облако Aura Cloud.",
              self.sync_backup_to_cloud),
+            ("Скачать копию с сервера", "Выбрать резервную копию своего аккаунта и восстановить игру.",
+             self.restore_cloud_backup),
+            ("Папка OneDrive / Google Drive", "Дополнительная синхронизация через папку облачного диска.",
+             self.choose_cloud_folder),
         ]
         for title, description, command in rows:
             row = tk.Frame(card, bg=CARD_BG)
@@ -4822,6 +5241,7 @@ class AuraLauncher:
                 paths.append(name)
         return paths
 
+
     def create_game_backup(self):
         target = filedialog.asksaveasfilename(
             parent=self.root, defaultextension=".zip",
@@ -4829,133 +5249,496 @@ class AuraLauncher:
             filetypes=[("ZIP архив", "*.zip")])
         if not target:
             return
+        temporary = target + ".aura-part-" + uuid.uuid4().hex
+        roots = {"mods", "resourcepacks", "shaderpacks", "config", "saves", "options.txt", "servers.dat"}
+        manifest_files = []
         try:
             os.makedirs(self.game_dir, exist_ok=True)
-            with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as archive:
+            with zipfile.ZipFile(temporary, "w", zipfile.ZIP_DEFLATED) as archive:
                 for name in self._archive_game_paths():
                     source = os.path.join(self.game_dir, name)
-                    if os.path.isfile(source):
-                        archive.write(source, name)
-                    else:
-                        for root, dirs, files in os.walk(source):
-                            dirs[:] = [d for d in dirs if d not in (".git", "__pycache__")]
+                    candidates = []
+                    if os.path.isfile(source) and not os.path.islink(source):
+                        candidates.append(source)
+                    elif os.path.isdir(source) and not os.path.islink(source):
+                        for root, dirs, files in os.walk(source, followlinks=False):
+                            dirs[:] = [d for d in dirs if d not in (".git", "__pycache__")
+                                       and not os.path.islink(os.path.join(root, d))]
                             for filename in files:
                                 full = os.path.join(root, filename)
-                                relative = os.path.relpath(full, self.game_dir)
-                                archive.write(full, relative)
+                                if not os.path.islink(full) and os.path.isfile(full):
+                                    candidates.append(full)
+                    for full in candidates:
+                        relative = normalize_relative_path(
+                            os.path.relpath(full, self.game_dir).replace(os.sep, "/"), roots
+                        )
+                        size = os.path.getsize(full)
+                        digest = sha256_file(full)
+                        archive.write(full, relative)
+                        manifest_files.append({"path": relative, "size": size, "sha256": digest})
+                archive.writestr("aura-backup.json", json.dumps(
+                    {"format": 1, "files": manifest_files}, ensure_ascii=False, indent=2
+                ))
+            os.replace(temporary, target)
             self._save_extra_settings({"last_backup": target})
             self._set_status("Резервная копия игры создана", "#4ADE80")
-            messagebox.showinfo("Aura Backup", "Резервная копия создана. Аккаунты и токены авторизации в архив не включаются.", parent=self.root)
-        except (OSError, zipfile.BadZipFile) as exc:
+            messagebox.showinfo(
+                "Aura Backup",
+                f"Резервная копия создана: {len(manifest_files)} файлов. Архив содержит контрольные суммы; аккаунты и токены авторизации не включаются.",
+                parent=self.root,
+            )
+        except (OSError, zipfile.BadZipFile, ValueError) as exc:
+            try:
+                if os.path.exists(temporary):
+                    os.remove(temporary)
+            except OSError:
+                pass
             messagebox.showerror("Aura Backup", f"Не удалось создать архив: {exc}", parent=self.root)
-
     @staticmethod
     def _safe_archive_name(name):
-        normalized = os.path.normpath(name.replace("\\", "/"))
-        if normalized.startswith("/") or normalized == ".." or normalized.startswith(".." + os.sep):
+        try:
+            normalize_relative_path(
+                name,
+                {"mods", "resourcepacks", "shaderpacks", "config", "saves", "options.txt", "servers.dat"},
+            )
+            return True
+        except ValueError:
             return False
-        first = normalized.split(os.sep, 1)[0].lower()
-        return first in {"mods", "resourcepacks", "shaderpacks", "config", "saves", "options.txt", "servers.dat"}
 
-    def _extract_safe_game_archive(self, archive, replace_existing=False):
-        for info in archive.infolist():
-            if not self._safe_archive_name(info.filename):
-                continue
-            mode = (info.external_attr >> 16) & 0o170000
-            if mode == 0o120000:
-                continue
-            destination = os.path.realpath(os.path.join(self.game_dir, info.filename))
-            base = os.path.realpath(self.game_dir)
-            if os.path.commonpath((base, destination)) != base:
-                continue
-            if info.is_dir():
-                os.makedirs(destination, exist_ok=True)
-                continue
-            os.makedirs(os.path.dirname(destination), exist_ok=True)
-            with archive.open(info) as source, open(destination, "wb") as target:
-                shutil.copyfileobj(source, target)
+    def _extract_safe_game_archive(self, archive, replace_existing=False, allowed_roots=None):
+        """Проверяет ZIP, готовит файлы отдельно и применяет их одной транзакцией."""
+        roots = allowed_roots or {
+            "mods", "resourcepacks", "shaderpacks", "config", "saves",
+            "options.txt", "servers.dat", "aura-backup.json", "aura-modpack.json",
+        }
+        members = validate_zip_archive(
+            archive, allowed_roots=roots, max_file_size=512 * 1024 * 1024,
+            max_total_size=1024 * 1024 * 1024,
+        )
+        file_members = [(member, relative) for member, relative in members if not member.is_dir()]
+        metadata = None
+        metadata_name = None
+        names = {relative for _member, relative in file_members}
+        metadata_names = names.intersection({"aura-backup.json", "aura-modpack.json"})
+        if len(metadata_names) > 1:
+            raise ValueError("В архиве найдено несколько служебных манифестов")
+        if metadata_names:
+            metadata_name = next(iter(metadata_names))
+            try:
+                if len(archive.read(metadata_name)) > 4 * 1024 * 1024:
+                    raise ValueError("Служебный манифест архива слишком большой")
+                metadata = json.loads(archive.read(metadata_name).decode("utf-8"))
+            except (ValueError, UnicodeDecodeError) as exc:
+                raise ValueError(f"Манифест {metadata_name} повреждён") from exc
+            if not isinstance(metadata, dict):
+                raise ValueError(f"Манифест {metadata_name} имеет неверный формат")
+            if "files" in metadata and not isinstance(metadata["files"], list):
+                raise ValueError("Список файлов в манифесте архива имеет неверный формат")
+            if "format" in metadata and metadata["format"] != 1:
+                raise ValueError("Формат манифеста архива не поддерживается")
 
-    def restore_game_backup(self):
-        source = filedialog.askopenfilename(parent=self.root, filetypes=[("ZIP архив", "*.zip")])
-        if not source:
+        if metadata is not None and isinstance(metadata.get("files"), list):
+            expected = {}
+            for entry in metadata["files"]:
+                if not isinstance(entry, dict):
+                    raise ValueError("В манифесте архива найдена неверная запись")
+                relative = normalize_relative_path(entry.get("path"), roots)
+                if relative.casefold() in {key.casefold() for key in expected}:
+                    raise ValueError("В манифесте архива повторяется путь")
+                digest = entry.get("sha256")
+                size = entry.get("size")
+                if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-fA-F]{64}", digest):
+                    raise ValueError(f"Для {relative} отсутствует корректная SHA-256")
+                if not isinstance(size, int) or size < 0:
+                    raise ValueError(f"Для {relative} указан некорректный размер")
+                expected[relative] = (digest.lower(), size)
+            actual = {relative for _member, relative in file_members if relative != metadata_name}
+            if "files" in metadata and actual != set(expected):
+                raise ValueError("Список файлов не совпадает с манифестом архива")
+            for member, relative in file_members:
+                if relative == metadata_name:
+                    continue
+                data = archive.read(member)
+                digest, size = expected[relative]
+                if len(data) != size or hashlib.sha256(data).hexdigest() != digest:
+                    raise ValueError(f"Контрольная сумма не совпала: {relative}")
+
+        stage_root = os.path.join(self.game_dir, ".aura-archive-stage-" + uuid.uuid4().hex)
+        staged = []
+        os.makedirs(stage_root, exist_ok=False)
+        try:
+            for member, relative in file_members:
+                if relative == metadata_name:
+                    continue
+                data = archive.read(member)
+                staged_path = os.path.join(stage_root, *relative.split("/"))
+                os.makedirs(os.path.dirname(staged_path), exist_ok=True)
+                with open(staged_path, "wb") as stream:
+                    stream.write(data)
+                    stream.flush()
+                    os.fsync(stream.fileno())
+                staged.append((relative, staged_path))
+            if not staged:
+                raise ValueError("В архиве нет файлов для установки")
+            backup_root, restored = apply_file_transaction(
+                self.game_dir, staged, "aura-restore-safety", "archive-restore"
+            )
+            self._last_archive_restore_safety = backup_root
+            return restored
+        finally:
+            shutil.rmtree(stage_root, ignore_errors=True)
+
+
+    def _restore_backup_file(self, source):
+        if not source or not os.path.isfile(source):
             return
-        if not messagebox.askyesno("Aura Backup", "Восстановить файлы из архива? Существующие файлы с теми же именами будут заменены.", parent=self.root):
+        if not messagebox.askyesno(
+            "Aura Backup",
+            "Проверить архив и восстановить файлы? Перед заменой текущих файлов будет создана отдельная страховочная копия.",
+            parent=self.root,
+        ):
             return
         try:
             with zipfile.ZipFile(source, "r") as archive:
-                self._extract_safe_game_archive(archive)
-            self._set_status("Файлы из резервной копии восстановлены", "#4ADE80")
-            messagebox.showinfo("Aura Backup", "Готово. Для применения некоторых изменений перезапусти Minecraft.", parent=self.root)
-        except (OSError, zipfile.BadZipFile, ValueError) as exc:
+                restored = self._extract_safe_game_archive(archive)
+            self._set_status(f"Восстановлено файлов: {restored}", "#4ADE80")
+            messagebox.showinfo(
+                "Aura Backup",
+                f"Готово. Восстановлено файлов: {restored}. Текущие файлы сохранены в aura-restore-safety. Перезапусти Minecraft.",
+                parent=self.root,
+            )
+        except (OSError, zipfile.BadZipFile, ValueError, RuntimeError) as exc:
             messagebox.showerror("Aura Backup", f"Архив не удалось восстановить: {exc}", parent=self.root)
 
+    def restore_game_backup(self):
+        cloud_backups = os.path.join(self._load_extra_settings().get("cloud_folder", ""), "backups")
+        source = filedialog.askopenfilename(
+            parent=self.root,
+            initialdir=cloud_backups if os.path.isdir(cloud_backups) else self.game_dir,
+            filetypes=[("ZIP архив", "*.zip")],
+        )
+        self._restore_backup_file(source)
+
+    def restore_cloud_backup(self):
+        try:
+            api = self._cloud_api(required=True)
+            backups = api.list_backups()
+            if not backups:
+                messagebox.showinfo("Aura Cloud", "На сервере пока нет резервных копий.", parent=self.root)
+                return
+            choices = backups[:20]
+            lines = [
+                f"{index + 1}. {item.get('name', 'aura-backup.zip')} — "
+                f"{item.get('deviceName', 'устройство')} — "
+                f"{time.strftime('%d.%m.%Y %H:%M', time.localtime(item.get('createdAt', 0) / 1000))}"
+                for index, item in enumerate(choices)
+            ]
+            selection = simpledialog.askinteger(
+                "Aura Cloud",
+                "Выбери номер резервной копии:\n\n" + "\n".join(lines),
+                minvalue=1, maxvalue=len(choices), parent=self.root,
+            )
+            if selection is None:
+                return
+            item = choices[selection - 1]
+            safe_name = os.path.basename(str(item.get("name", "aura-backup.zip")))
+            destination = os.path.join(DATA_DIR, "aura_cloud_downloads", item["id"] + "-" + safe_name)
+            api.download_backup(item["id"], destination)
+            self._restore_backup_file(destination)
+        except (OSError, AuraCloudError, KeyError) as exc:
+            messagebox.showerror("Aura Cloud", f"Не удалось скачать резервную копию: {exc}", parent=self.root)
+    def restore_modpack_import_backup(self):
+        """Восстанавливает исходное состояние до импорта, включая удаление новых файлов сборки."""
+        backup_root = os.path.join(self.game_dir, "aura-import-backups")
+        if not os.path.isdir(backup_root):
+            messagebox.showinfo("Aura Backup", "Резервных копий импорта пока нет.", parent=self.root)
+            return
+        source = filedialog.askdirectory(
+            parent=self.root, title="Выбери папку резервной копии импорта",
+            initialdir=backup_root,
+        )
+        if not source:
+            return
+        if not messagebox.askyesno(
+            "Aura Backup",
+            "Вернуть Minecraft в состояние до выбранного импорта? Файлы, созданные импортом, будут удалены; исходные файлы будут восстановлены.",
+            parent=self.root,
+        ):
+            return
+        try:
+            restored, safety_path = restore_file_transaction(self.game_dir, source)
+            self._set_status(f"Откат импорта завершён: {restored} файлов", "#4ADE80")
+            messagebox.showinfo(
+                "Aura Backup",
+                f"Откат завершён. Обработано файлов: {restored}. Текущее состояние перед откатом сохранено в {os.path.relpath(safety_path, self.game_dir)}. Перезапусти Minecraft.",
+                parent=self.root,
+            )
+        except (OSError, ValueError, RuntimeError) as exc:
+            messagebox.showerror("Aura Backup", f"Не удалось восстановить копию: {exc}", parent=self.root)
+
     def export_modpack(self):
-        target = filedialog.asksaveasfilename(parent=self.root, defaultextension=".zip",
-            initialfile="aura-modpack.zip", filetypes=[("Сборка Minecraft", "*.zip")])
+        target = filedialog.asksaveasfilename(
+            parent=self.root, defaultextension=".zip",
+            initialfile="aura-modpack.zip",
+            filetypes=[("Сборка Minecraft", "*.zip")],
+        )
         if not target:
             return
-        manifest = {"name": os.path.splitext(os.path.basename(target))[0],
-                    "minecraft": self.mc_ver, "loader": "Fabric", "format": 1}
+        temporary = target + ".aura-part-" + uuid.uuid4().hex
+        roots = {"mods", "resourcepacks", "shaderpacks", "config"}
+        manifest = {
+            "name": os.path.splitext(os.path.basename(target))[0],
+            "minecraft": self.mc_ver, "loader": "Fabric", "format": 1, "files": [],
+        }
         try:
-            with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as archive:
-                archive.writestr("aura-modpack.json", json.dumps(manifest, ensure_ascii=False, indent=2))
+            with zipfile.ZipFile(temporary, "w", zipfile.ZIP_DEFLATED) as archive:
                 for name in ("mods", "resourcepacks", "shaderpacks", "config"):
                     folder = os.path.join(self.game_dir, name)
-                    if not os.path.isdir(folder):
+                    if not os.path.isdir(folder) or os.path.islink(folder):
                         continue
-                    for root, dirs, files in os.walk(folder):
-                        dirs[:] = [d for d in dirs if d not in (".git", "__pycache__")]
+                    for root, dirs, files in os.walk(folder, followlinks=False):
+                        dirs[:] = [d for d in dirs if d not in (".git", "__pycache__")
+                                   and not os.path.islink(os.path.join(root, d))]
                         for filename in files:
                             full = os.path.join(root, filename)
-                            archive.write(full, os.path.relpath(full, self.game_dir))
+                            if os.path.islink(full) or not os.path.isfile(full):
+                                continue
+                            relative = normalize_relative_path(
+                                os.path.relpath(full, self.game_dir).replace(os.sep, "/"), roots
+                            )
+                            archive.write(full, relative)
+                            manifest["files"].append({
+                                "path": relative, "size": os.path.getsize(full), "sha256": sha256_file(full)
+                            })
+                archive.writestr("aura-modpack.json", json.dumps(manifest, ensure_ascii=False, indent=2))
+            os.replace(temporary, target)
             self._set_status("Сборка Aura экспортирована", "#4ADE80")
-            messagebox.showinfo("Aura Modpacks", "Сборка экспортирована. Перед передачей другим игрокам проверь лицензии включённых модов и ресурспаков.", parent=self.root)
-        except (OSError, zipfile.BadZipFile) as exc:
+            messagebox.showinfo(
+                "Aura Modpacks",
+                f"Сборка экспортирована: {len(manifest['files'])} файлов. Добавлены контрольные суммы; проверь лицензии включённых модов и ресурспаков.",
+                parent=self.root,
+            )
+        except (OSError, zipfile.BadZipFile, ValueError) as exc:
+            try:
+                if os.path.exists(temporary):
+                    os.remove(temporary)
+            except OSError:
+                pass
             messagebox.showerror("Aura Modpacks", f"Не удалось экспортировать сборку: {exc}", parent=self.root)
 
     def import_modpack(self):
         source = filedialog.askopenfilename(parent=self.root, filetypes=[("Сборка Minecraft", "*.zip")])
         if not source:
             return
-        if not messagebox.askyesno("Aura Modpacks", "Установить моды, ресурспаки, шейдеры и конфиги из этой сборки? Совпадающие файлы могут быть заменены.", parent=self.root):
+        if not messagebox.askyesno(
+            "Aura Modpacks",
+            "Установить моды, ресурспаки, шейдеры и конфиги из этой сборки? Перед заменой будет создана резервная копия.",
+            parent=self.root,
+        ):
             return
         try:
             with zipfile.ZipFile(source, "r") as archive:
                 if "aura-modpack.json" not in archive.namelist():
                     raise ValueError("Это не сборка Aura: не найден aura-modpack.json")
-                self._extract_safe_game_archive(archive)
-            self._set_status("Сборка Aura импортирована", "#4ADE80")
-            messagebox.showinfo("Aura Modpacks", "Сборка установлена. Проверь совместимость с выбранной версией Minecraft.", parent=self.root)
-        except (OSError, zipfile.BadZipFile, ValueError) as exc:
+                installed = self._extract_safe_game_archive(
+                    archive, allowed_roots={"mods", "resourcepacks", "shaderpacks", "config", "aura-modpack.json"}
+                )
+            self._set_status(f"Импортировано файлов: {installed}", "#4ADE80")
+            messagebox.showinfo(
+                "Aura Modpacks",
+                f"Сборка Aura установлена: {installed} файлов. Перед заменой сохранены оригиналы; перезапусти Minecraft.",
+                parent=self.root,
+            )
+        except (OSError, zipfile.BadZipFile, ValueError, RuntimeError) as exc:
             messagebox.showerror("Aura Modpacks", f"Не удалось импортировать сборку: {exc}", parent=self.root)
 
+    def _cloud_session_paths(self):
+        session_file = os.path.join(DATA_DIR, "aura_cloud_session.json")
+        device_file = os.path.join(DATA_DIR, "aura_cloud_device_id")
+        return session_file, device_file
+
+    def _cloud_api(self, required=True):
+        session_file, device_file = self._cloud_session_paths()
+        if not os.path.isfile(session_file):
+            if required:
+                raise AuraCloudError("Сначала войди в аккаунт Aura Cloud.")
+            return None
+        try:
+            api = AuraCloudApi.from_session_file(session_file)
+            api.device_file = __import__("pathlib").Path(device_file)
+            return api
+        except AuraCloudError:
+            if required:
+                raise
+            return None
+
+    def cloud_account(self):
+        session_file, device_file = self._cloud_session_paths()
+        api = self._cloud_api(required=False)
+        if api is not None:
+            try:
+                account = api.account()
+                if messagebox.askyesno(
+                    "Аккаунт Aura Cloud",
+                    f"Вход выполнен: {account.get('username', 'аккаунт')}. Выйти из аккаунта?",
+                    parent=self.root,
+                ):
+                    api.logout(self.game_dir)
+                    self._set_status("Выполнен выход из Aura Cloud", "#4ADE80")
+                    messagebox.showinfo("Aura Cloud", "Локальная сессия завершена.", parent=self.root)
+                return
+            except AuraCloudError:
+                pass
+
+        settings = self._load_extra_settings()
+        server_url = simpledialog.askstring(
+            "Aura Cloud",
+            "Введи HTTPS-адрес своего сервера Aura Cloud:",
+            initialvalue=settings.get("cloud_api_url", "https://"),
+            parent=self.root,
+        )
+        if not server_url:
+            return
+        username = simpledialog.askstring(
+            "Aura Cloud", "Логин (3–24 символа):", parent=self.root
+        )
+        if not username:
+            return
+        password = simpledialog.askstring(
+            "Aura Cloud", "Пароль (минимум 12 символов):", show="*", parent=self.root
+        )
+        if not password:
+            return
+        create_account = messagebox.askyesnocancel(
+            "Aura Cloud",
+            "Создать новый аккаунт?\n\nДа — регистрация.\nНет — войти в существующий аккаунт.",
+            parent=self.root,
+        )
+        if create_account is None:
+            return
+        try:
+            api = AuraCloudApi(server_url, session_file, device_file)
+            account = api.register(username, password) if create_account else api.login(username, password)
+            self._save_extra_settings({"cloud_api_url": api.base_url})
+            link = api.link_game_instance(self.game_dir)
+            self._set_status(f"Aura Cloud: вход выполнен ({account['username']})", "#4ADE80")
+            messagebox.showinfo(
+                "Aura Cloud",
+                f"Готово! Аккаунт: {account['username']}\n\n"
+                "Сессия защищена токеном. Пароль не сохраняется.\n"
+                f"Игровой клиент подключён через:\n{link}\n\n"
+                "Теперь можно синхронизировать настройки и резервные копии между компьютерами.",
+                parent=self.root,
+            )
+        except (OSError, AuraCloudError) as exc:
+            messagebox.showerror("Aura Cloud", f"Не удалось войти: {exc}", parent=self.root)
+
+    def _write_cloud_link_for_game(self, quiet=False):
+        """Связывает Fabric-клиент с серверным аккаунтом и, при желании, папкой облака."""
+        settings = self._load_extra_settings()
+        links = []
+        folder = settings.get("cloud_folder")
+        if folder and os.path.isdir(folder):
+            try:
+                root = ensure_cloud_root(folder)
+                links.append(write_game_cloud_link(self.game_dir, root))
+            except (OSError, ValueError) as exc:
+                if not quiet:
+                    self._set_status(f"Aura Cloud: {exc}", "#F87171")
+        api = self._cloud_api(required=False)
+        if api is not None:
+            try:
+                links.append(api.link_game_instance(self.game_dir))
+            except (OSError, AuraCloudError) as exc:
+                if not quiet:
+                    self._set_status(f"Aura Cloud: {exc}", "#F87171")
+        return links[-1] if links else None
+
     def choose_cloud_folder(self):
-        folder = filedialog.askdirectory(parent=self.root, title="Выбери папку синхронизируемого облачного диска")
+        folder = filedialog.askdirectory(
+            parent=self.root,
+            title="Выбери папку OneDrive, Google Drive или другого синхронизируемого диска",
+        )
         if not folder:
             return
-        self._save_extra_settings({"cloud_folder": folder})
-        self._set_status("Папка Aura Cloud сохранена", "#4ADE80")
-        messagebox.showinfo("Aura Cloud", "Выбрана локальная папка облачного сервиса. Aura сможет копировать туда архивы, а синхронизацию с интернетом выполняет сам облачный сервис.", parent=self.root)
+        try:
+            cloud_root = ensure_cloud_root(folder)
+            self._save_extra_settings({"cloud_folder": cloud_root})
+            link = write_game_cloud_link(self.game_dir, cloud_root)
+            api = self._cloud_api(required=False)
+            if api is not None:
+                link = api.link_game_instance(self.game_dir)
+            self._set_status("Папка Aura Cloud подключена", "#4ADE80")
+            messagebox.showinfo(
+                "Aura Cloud",
+                "Дополнительная папка для синхронизации готова.\n\n"
+                f"Общая папка:\n{cloud_root}\n\n"
+                f"Подключение игры записано в:\n{link}",
+                parent=self.root,
+            )
+        except (OSError, ValueError, AuraCloudError) as exc:
+            messagebox.showerror("Aura Cloud", f"Не удалось подключить папку: {exc}", parent=self.root)
 
     def sync_backup_to_cloud(self):
         settings = self._load_extra_settings()
-        folder = settings.get("cloud_folder")
-        if not folder or not os.path.isdir(folder):
-            messagebox.showinfo("Aura Cloud", "Сначала выбери существующую папку синхронизируемого облачного диска.", parent=self.root)
-            return
         source = settings.get("last_backup")
         if not source or not os.path.isfile(source):
-            source = filedialog.askopenfilename(parent=self.root, filetypes=[("ZIP архив", "*.zip")])
-        if not source:
-            return
-        try:
-            destination = os.path.join(folder, os.path.basename(source))
-            shutil.copy2(source, destination)
-            self._set_status("Резервная копия скопирована в Aura Cloud", "#4ADE80")
-            messagebox.showinfo("Aura Cloud", f"Архив скопирован:\n{destination}", parent=self.root)
-        except OSError as exc:
-            messagebox.showerror("Aura Cloud", f"Не удалось скопировать архив: {exc}", parent=self.root)
+            source = filedialog.askopenfilename(
+                parent=self.root,
+                filetypes=[("ZIP архив", "*.zip")],
+            )
+        if source and not os.path.isfile(source):
+            source = None
 
+        completed = []
+        failures = []
+        api = self._cloud_api(required=False)
+        if api is not None:
+            try:
+                self._write_cloud_link_for_game(quiet=True)
+                config_path = os.path.join(self.game_dir, "config", "aura.json")
+                saved = api.save_settings(config_path, self.mc_ver)
+                completed.append("настройки сохранены на сервере")
+                if source:
+                    backup = api.upload_backup(source)
+                    completed.append("ZIP-копия загружена на сервер")
+                devices = api.list_devices()
+                self._save_extra_settings({"cloud_api_url": api.base_url})
+                completed.append(f"устройств в аккаунте: {len(devices)}")
+            except (OSError, AuraCloudError) as exc:
+                failures.append("сервер Aura Cloud: " + str(exc))
+
+        folder = settings.get("cloud_folder")
+        if folder and os.path.isdir(folder):
+            try:
+                cloud_root = ensure_cloud_root(folder)
+                write_game_cloud_link(self.game_dir, cloud_root)
+                self._save_extra_settings({"cloud_folder": cloud_root})
+                config_path = os.path.join(self.game_dir, "config", "aura.json")
+                device_id_path = os.path.join(self.game_dir, "config", "aura-cloud", "device-id")
+                publish_settings_snapshot(cloud_root, config_path, self.mc_ver, device_id_path)
+                if source:
+                    sync_backup_archive(cloud_root, source)
+                completed.append("дополнительная копия отправлена в папку облака")
+                api = self._cloud_api(required=False)
+                if api is not None:
+                    api.link_game_instance(self.game_dir)
+            except (OSError, ValueError, AuraCloudError) as exc:
+                failures.append("папка облака: " + str(exc))
+
+        if not completed:
+            detail = "; ".join(failures) if failures else "Сначала войди в аккаунт Aura Cloud или выбери папку OneDrive/Google Drive."
+            messagebox.showinfo("Aura Cloud", detail, parent=self.root)
+            return
+
+        self._write_cloud_link_for_game(quiet=True)
+        self._set_status("Aura Cloud синхронизирован", "#4ADE80")
+        message = "Готово!\n\n" + "\n".join("• " + item for item in completed)
+        if source is None:
+            message += "\n\nZIP-архив не выбран; синхронизированы только настройки."
+        if failures:
+            message += "\n\nНе удалось выполнить часть действий:\n" + "\n".join(failures)
+        messagebox.showinfo("Aura Cloud", message, parent=self.root)
     def _build_about(self):
         page = tk.Frame(self.root, bg=PAGE_BG, highlightthickness=0)
         card = self._card(page)
@@ -4967,6 +5750,20 @@ class AuraLauncher:
                  font=("Segoe UI", 10), fg="#B99BFF", bg=CARD_BG).pack(anchor="w", padx=18)
         self._small_button(card, "Проверить обновления", self.check_updates,
                            bg="#6B32E8").pack(anchor="w", padx=18, pady=(12, 16))
+
+        status_card = self._card(page)
+        status_card.pack(fill="x", padx=22, pady=(0, 10))
+        self._caption(status_card, "СОСТОЯНИЕ ЛАУНЧЕРА").pack(anchor="w", padx=18, pady=(12, 5))
+        self.about_status_label = tk.Label(
+            status_card, text=self.status_label.cget("text"),
+            font=("Segoe UI", 9, "bold"), fg=self.status_label.cget("fg"), bg=CARD_BG)
+        self.about_status_label.pack(anchor="w", padx=18, pady=(0, 5))
+        version_row = tk.Frame(status_card, bg=CARD_BG)
+        version_row.pack(fill="x", padx=18, pady=(0, 12))
+        tk.Label(version_row, text="Minecraft:",
+                 font=("Segoe UI", 8), fg="#8F86B8", bg=CARD_BG).pack(side="left")
+        tk.Label(version_row, textvariable=self.version_title,
+                 font=("Segoe UI", 8, "bold"), fg="#D9C8FF", bg=CARD_BG).pack(side="left", padx=(6, 0))
 
         news = self._card(page)
         news.pack(fill="x", padx=22, pady=(0, 18))
@@ -5006,6 +5803,8 @@ class AuraLauncher:
         self.install_btn = self._small_button(buttons, f"Установить Fabric {self.mc_ver}", self.install_fabric,
                                               bg="#6B32E8")
         self.install_btn.pack(side="left")
+        self._small_button(buttons, "Скачать версию", self.download_minecraft_version,
+                           bg="#3B3566").pack(side="left", padx=(8, 0))
         self._small_button(buttons, "Папка модов", self.open_mods_folder).pack(side="left", padx=(8, 0))
         tk.Label(card, text="Fabric ставится вместе с Fabric API, а клиент Aura кладётся в папку модов автоматически. У каждой версии свои моды и настройки.",
                  font=("Segoe UI", 9), fg="#8F86B8", bg=CARD_BG, wraplength=560, justify="left").pack(
@@ -5053,7 +5852,7 @@ class AuraLauncher:
         version_values = list(dict.fromkeys([
             self.mc_ver, "Все версии", "1.21.11", "1.21.10", "1.21.9", "1.21.8",
             "1.21.7", "1.21.6", "1.21.5", "1.21.4", "1.20.6", "1.20.4",
-            "1.20.1", "1.19.4", "1.18.2", "1.16.5"
+            "1.20.1", "1.19.4", "1.18.2", "1.16.5", "26.3"
         ]))
         self.mod_version_box = AuraCombo(filters, textvariable=self.mod_version_var,
                                          values=version_values, state="readonly",
@@ -5724,13 +6523,13 @@ class AuraLauncher:
             return None
         return os.path.join(saves_dir, name)
 
+
     def _import_selected_modpack(self, slug, hit):
-        """Импортирует клиентскую Fabric-сборку .mrpack в текущую папку игры."""
+        """Скачивает и проверяет Modrinth-пак, затем атомарно применяет его клиентские файлы."""
         if not messagebox.askyesno(
             "Импорт сборки Modrinth",
-            "Сборка будет добавлена в текущий профиль Minecraft. Её моды попадут в mods, "
-            "а клиентские настройки — в папки overrides. Совпадающие файлы могут быть заменены. "
-            "Продолжить?",
+            "Сборка будет добавлена в текущий профиль Minecraft. Моды и клиентские настройки "
+            "будут сначала проверены и подготовлены отдельно. Перед заменой файлов создаётся резервная копия. Продолжить?",
             parent=self.root,
         ):
             return
@@ -5740,116 +6539,228 @@ class AuraLauncher:
             project_id = hit.get("project_id") or slug
             params = urllib.parse.urlencode({"game_versions": json.dumps([self.mc_ver])})
             versions_url = MODRINTH_URL.format(project_id) + params
-            with urllib.request.urlopen(urllib.request.Request(versions_url, headers=headers), timeout=25) as resp:
-                versions = json.loads(resp.read().decode("utf-8"))
-            if not versions:
+            with urllib.request.urlopen(
+                urllib.request.Request(versions_url, headers=headers), timeout=25
+            ) as response:
+                if not response.geturl().startswith("https://"):
+                    raise RuntimeError("Сервер Modrinth перенаправил запрос на небезопасный адрес")
+                versions = json.loads(response.read(10 * 1024 * 1024 + 1).decode("utf-8"))
+            if not isinstance(versions, list) or not versions:
                 raise RuntimeError(f"Нет сборки для Minecraft {self.mc_ver}")
-            releases = [v for v in versions if v.get("version_type") == "release"]
+            releases = [item for item in versions if item.get("version_type") == "release"]
             chosen = (releases or versions)[0]
             files = chosen.get("files", [])
-            info = next((f for f in files if f.get("primary")), files[0] if files else None)
-            if not info:
+            info = next((item for item in files if item.get("primary")), files[0] if files else None)
+            if not isinstance(info, dict) or not isinstance(info.get("url"), str):
                 raise RuntimeError("У сборки нет файла для скачивания")
-            with urllib.request.urlopen(urllib.request.Request(info["url"], headers=headers), timeout=120) as resp:
-                archive_data = resp.read(500 * 1024 * 1024 + 1)
-            if len(archive_data) > 500 * 1024 * 1024:
-                raise RuntimeError("Архив сборки слишком большой (лимит 500 МБ)")
-            hashes = info.get("hashes", {})
-            if hashes.get("sha512") and hashlib.sha512(archive_data).hexdigest() != hashes["sha512"]:
+            archive_data = self._download_project_file(info["url"], "Скачивание архива Modrinth", timeout=120)
+            archive_hashes = info.get("hashes") or {}
+            if archive_hashes.get("sha512") and hashlib.sha512(archive_data).hexdigest().lower() != str(archive_hashes["sha512"]).lower():
                 raise RuntimeError("Архив сборки повреждён (SHA-512 не совпал)")
-            if hashes.get("sha1") and hashlib.sha1(archive_data).hexdigest() != hashes["sha1"]:
+            if archive_hashes.get("sha1") and hashlib.sha1(archive_data).hexdigest().lower() != str(archive_hashes["sha1"]).lower():
                 raise RuntimeError("Архив сборки повреждён (SHA-1 не совпал)")
+            if not archive_hashes.get("sha512") and not archive_hashes.get("sha1"):
+                raise RuntimeError("У Modrinth отсутствует контрольная сумма архива")
 
-            import io
-            with zipfile.ZipFile(io.BytesIO(archive_data)) as pack:
-                if pack.testzip() is not None:
-                    raise RuntimeError("Архив сборки повреждён")
-                try:
-                    manifest = json.loads(pack.read("modrinth.index.json").decode("utf-8"))
-                except (KeyError, ValueError) as exc:
-                    raise RuntimeError("В архиве нет корректного modrinth.index.json") from exc
-                if manifest.get("game") != "minecraft":
-                    raise RuntimeError("Это не сборка Minecraft")
-                deps = manifest.get("dependencies", {})
-                if deps.get("minecraft") != self.mc_ver:
-                    raise RuntimeError(f"Сборка рассчитана на Minecraft {deps.get('minecraft')}, выбран {self.mc_ver}")
-                loader_version = deps.get("fabric-loader")
-                if not loader_version:
-                    raise RuntimeError("Поддерживается импорт только сборок Fabric. Forge/NeoForge/Quilt пока не поддерживаются.")
-                if not re.fullmatch(r"[0-9A-Za-z.+-]{1,40}", str(loader_version)):
-                    raise RuntimeError("В манифесте указан некорректный Fabric Loader")
-                # Устанавливаем именно ту версию Fabric Loader, которую требует сборка.
-                minecraft_launcher_lib.fabric.install_fabric(
-                    self.mc_ver, self.mc_dir, loader_version=loader_version,
-                    callback=self._progress_callback(), java=self._find_java(self.mc_ver)
-                )
-                profile_id = f"fabric-loader-{loader_version}-{self.mc_ver}"
-                self.root.after(0, lambda v=profile_id: (self.version_var.set(v), self._refresh_versions()))
-                mod_files = []
-                for entry in manifest.get("files", []):
-                    env = entry.get("env") or {}
-                    if env.get("client") == "unsupported":
-                        continue
-                    rel = entry.get("path", "").replace("\\", "/")
-                    parts = rel.split("/")
-                    if not rel or rel.startswith("/") or any(p in ("", ".", "..") for p in parts):
-                        raise RuntimeError("В манифесте сборки найден небезопасный путь")
-                    urls = entry.get("downloads") or []
-                    if urls and urllib.parse.urlparse(urls[0]).scheme != "https":
-                        raise RuntimeError(f"Небезопасная ссылка для файла сборки: {rel}")
-                    if not urls:
-                        if entry.get("required", True):
-                            raise RuntimeError(f"Нет ссылки для обязательного файла: {rel}")
-                        continue
-                    mod_files.append((rel, urls[0], entry.get("hashes", {}), entry.get("required", True)))
-                game_root = self.game_dir
-                mods_dir = os.path.join(game_root, "mods")
-                os.makedirs(mods_dir, exist_ok=True)
-                installed = 0
-                for rel, download_url, expected, required in mod_files:
+            game_root = os.path.realpath(os.path.abspath(self.game_dir))
+            stage_root = os.path.join(game_root, ".aura-modpack-stage-" + uuid.uuid4().hex)
+            os.makedirs(stage_root, exist_ok=False)
+            staged_files = []
+            seen_targets = set()
+            warnings = []
+            installed = 0
+            downloaded_total = 0
+            profile_dir = None
+            profile_backup = os.path.join(stage_root, ".fabric-profile-before")
+            profile_existed = False
+            profile_changed = False
+            allowed_targets = {
+                "mods", "config", "resourcepacks", "shaderpacks", "datapacks",
+                "defaultconfigs", "kubejs", "scripts", "global_packs",
+                "options.txt",
+            }
+
+            def stage_bytes(relative, data):
+                normalized = normalize_relative_path(relative, allowed_targets)
+                parts = normalized.split("/")
+                if (len(parts) == 2 and parts[0].casefold() == "mods"
+                        and parts[1].casefold().startswith("aura-client-")
+                        and parts[1].casefold().endswith(".jar")):
+                    raise RuntimeError("Сборка не может заменять встроенный Aura Client")
+                key = normalized.casefold()
+                if key in seen_targets:
+                    raise RuntimeError(f"В сборке повторяется путь назначения: {normalized}")
+                seen_targets.add(key)
+                destination = os.path.join(stage_root, "payload", *normalized.split("/"))
+                os.makedirs(os.path.dirname(destination), exist_ok=True)
+                with open(destination, "wb") as stream:
+                    stream.write(data)
+                    stream.flush()
+                    os.fsync(stream.fileno())
+                staged_files.append((normalized, destination))
+
+            try:
+                with zipfile.ZipFile(io.BytesIO(archive_data)) as pack:
+                    members = validate_zip_archive(
+                        pack,
+                        allowed_roots={
+                            "modrinth.index.json", "icon.png", "overrides",
+                            "client-overrides", "server-overrides",
+                        },
+                        max_entries=20000, max_file_size=200 * 1024 * 1024,
+                        max_total_size=1024 * 1024 * 1024, max_ratio=200,
+                    )
                     try:
-                        with urllib.request.urlopen(urllib.request.Request(download_url, headers=headers), timeout=120) as resp:
-                            data = resp.read(200 * 1024 * 1024 + 1)
-                        if len(data) > 200 * 1024 * 1024:
-                            raise RuntimeError("файл больше 200 МБ")
-                        if expected.get("sha512") and hashlib.sha512(data).hexdigest() != expected["sha512"]:
-                            raise RuntimeError("SHA-512 не совпал")
-                        if expected.get("sha1") and hashlib.sha1(data).hexdigest() != expected["sha1"]:
-                            raise RuntimeError("SHA-1 не совпал")
-                        target = os.path.join(game_root, *rel.split("/"))
-                        os.makedirs(os.path.dirname(target), exist_ok=True)
-                        with open(target + ".part", "wb") as f:
-                            f.write(data)
-                        os.replace(target + ".part", target)
-                        installed += 1
-                    except Exception:
-                        if required:
-                            raise
-                # Клиентские overrides содержат конфиги и ресурсы. Серверные файлы не извлекаем.
-                extracted_total = 0
-                for prefix in ("overrides/", "client-overrides/"):
-                    for member in pack.infolist():
-                        if not member.filename.startswith(prefix) or member.is_dir():
-                            continue
-                        extracted_total += member.file_size
-                        if member.file_size > 100 * 1024 * 1024 or extracted_total > 500 * 1024 * 1024:
-                            raise RuntimeError("Папка настроек сборки превышает безопасный лимит распаковки")
-                        rel = member.filename[len(prefix):].replace("\\", "/")
-                        parts = rel.split("/")
-                        if not rel or rel.startswith("/") or any(p in ("", ".", "..") for p in parts):
-                            raise RuntimeError("В overrides найден небезопасный путь")
-                        mode = (member.external_attr >> 16) & 0o170000
-                        if mode == 0o120000:
-                            raise RuntimeError("Символические ссылки в сборке запрещены")
-                        target = os.path.join(game_root, *parts)
-                        os.makedirs(os.path.dirname(target), exist_ok=True)
-                        data = pack.read(member)
-                        with open(target + ".part", "wb") as f:
-                            f.write(data)
-                        os.replace(target + ".part", target)
-                return f"Сборка «{manifest.get('name') or slug}» импортирована: {installed} файлов. Перезапусти Minecraft."
-        self._start_task(f"Импортирую сборку {slug}...", task)
+                        manifest = json.loads(pack.read("modrinth.index.json").decode("utf-8"))
+                    except (KeyError, ValueError, UnicodeDecodeError) as exc:
+                        raise RuntimeError("В архиве нет корректного modrinth.index.json") from exc
+                    if not isinstance(manifest, dict) or manifest.get("game") != "minecraft":
+                        raise RuntimeError("Манифест сборки имеет неверный формат или это не Minecraft")
+                    deps = manifest.get("dependencies")
+                    entries = manifest.get("files")
+                    if not isinstance(deps, dict) or not isinstance(entries, list):
+                        raise RuntimeError("Манифест сборки содержит некорректные разделы")
+                    if len(entries) > 20000:
+                        raise RuntimeError("В манифесте слишком много файлов (лимит 20 000)")
+                    if deps.get("minecraft") != self.mc_ver:
+                        raise RuntimeError(
+                            f"Сборка рассчитана на Minecraft {deps.get('minecraft')}, выбран {self.mc_ver}"
+                        )
+                    loader_version = deps.get("fabric-loader")
+                    if not isinstance(loader_version, str) or not re.fullmatch(r"[0-9A-Za-z.+-]{1,40}", loader_version):
+                        raise RuntimeError("Поддерживаются только корректные сборки Fabric")
 
+                    # Сначала валидируем и скачиваем все моды в staging. Папка игры пока не меняется.
+                    for entry in entries:
+                        if not isinstance(entry, dict):
+                            raise RuntimeError("В списке файлов сборки найдена неверная запись")
+                        env = entry.get("env") or {}
+                        if not isinstance(env, dict):
+                            raise RuntimeError("В манифесте неверно заполнено поле env")
+                        if env.get("client") == "unsupported":
+                            continue
+                        relative = normalize_relative_path(entry.get("path"), allowed_targets)
+                        urls = entry.get("downloads") or []
+                        required = entry.get("required", True)
+                        if not isinstance(required, bool):
+                            raise RuntimeError(f"Неверный флаг required для {relative}")
+                        if not urls:
+                            if required:
+                                raise RuntimeError(f"Нет ссылки для обязательного файла: {relative}")
+                            warnings.append(f"необязательный файл пропущен: {relative}")
+                            continue
+                        url = urls[0]
+                        parsed_url = urllib.parse.urlparse(url) if isinstance(url, str) else None
+                        if not parsed_url or parsed_url.scheme != "https" or not parsed_url.netloc:
+                            raise RuntimeError(f"Небезопасная ссылка для файла сборки: {relative}")
+                        expected = entry.get("hashes") or {}
+                        if not isinstance(expected, dict):
+                            raise RuntimeError(f"Некорректные контрольные суммы: {relative}")
+                        checks = {}
+                        for algorithm, length in (("sha512", 128), ("sha1", 40)):
+                            if algorithm in expected:
+                                value = expected[algorithm]
+                                if not isinstance(value, str) or not re.fullmatch(rf"[0-9a-fA-F]{{{length}}}", value):
+                                    raise RuntimeError(f"Некорректная {algorithm.upper()} для {relative}")
+                                checks[algorithm] = value.lower()
+                        if required and not checks:
+                            raise RuntimeError(f"Нет контрольной суммы для обязательного файла: {relative}")
+                        try:
+                            data = self._download_project_file(url, f"Скачивание {os.path.basename(relative)}", timeout=120)
+                            if len(data) > 200 * 1024 * 1024:
+                                raise RuntimeError("файл больше 200 МБ")
+                            next_total = downloaded_total + len(data)
+                            if next_total > 1024 * 1024 * 1024:
+                                raise RuntimeError("Общий размер загруженных файлов превышает лимит 1 ГБ")
+                            if "sha512" in checks and hashlib.sha512(data).hexdigest() != checks["sha512"]:
+                                raise RuntimeError("SHA-512 не совпал")
+                            if "sha1" in checks and hashlib.sha1(data).hexdigest() != checks["sha1"]:
+                                raise RuntimeError("SHA-1 не совпал")
+                            stage_bytes(relative, data)
+                            downloaded_total = next_total
+                            installed += 1
+                        except Exception as exc:
+                            if required:
+                                raise RuntimeError(f"Не удалось подготовить {relative}: {exc}") from exc
+                            warnings.append(f"{relative}: {exc}")
+
+                    # Извлекаем только overrides и client-overrides; серверную часть игнорируем.
+                    extracted_total = 0
+                    for member, archive_path in members:
+                        if member.is_dir():
+                            continue
+                        if archive_path.startswith("overrides/"):
+                            relative = archive_path[len("overrides/"):]
+                        elif archive_path.startswith("client-overrides/"):
+                            relative = archive_path[len("client-overrides/"):]
+                        else:
+                            continue
+                        if not relative:
+                            continue
+                        relative = normalize_relative_path(relative, allowed_targets)
+                        if member.file_size > 100 * 1024 * 1024:
+                            raise RuntimeError(f"Файл настроек слишком большой: {relative}")
+                        extracted_total += member.file_size
+                        if extracted_total > 500 * 1024 * 1024:
+                            raise RuntimeError("Папка клиентских настроек превышает лимит 500 МБ")
+                        stage_bytes(relative, pack.read(member))
+
+                    if downloaded_total + extracted_total > 1024 * 1024 * 1024:
+                        raise RuntimeError("Общий размер сборки превышает лимит установки 1 ГБ")
+
+                if not staged_files:
+                    raise RuntimeError("В сборке нет клиентских файлов для установки")
+
+                profile_id = f"fabric-loader-{loader_version}-{self.mc_ver}"
+                profile_dir = os.path.join(self.mc_dir, "versions", profile_id)
+                if os.path.islink(profile_dir):
+                    raise RuntimeError("Папка профиля Fabric является символической ссылкой")
+                if os.path.exists(profile_dir) and not os.path.isdir(profile_dir):
+                    raise RuntimeError("На месте профиля Fabric находится файл вместо папки")
+                profile_existed = os.path.isdir(profile_dir)
+                if profile_existed:
+                    for profile_root, profile_dirs, profile_files in os.walk(profile_dir, followlinks=False):
+                        if any(os.path.islink(os.path.join(profile_root, name))
+                               for name in profile_dirs + profile_files):
+                            raise RuntimeError("В существующем профиле Fabric найдена символическая ссылка")
+                    shutil.copytree(profile_dir, profile_backup)
+
+                try:
+                    minecraft_launcher_lib.fabric.install_fabric(
+                        self.mc_ver, self.mc_dir, loader_version=loader_version,
+                        callback=self._progress_callback(), java=self._find_java(self.mc_ver),
+                    )
+                    profile_changed = True
+                    valid, reason = self._verify_fabric_profile_files(profile_id)
+                    if not valid:
+                        raise RuntimeError(f"Fabric установился неполностью: {reason}")
+
+                    backup_path, applied = apply_file_transaction(
+                        game_root, staged_files, "aura-import-backups", "modpack-import"
+                    )
+                except Exception:
+                    # Не оставляем частичный профиль Fabric, созданный неудачным импортом.
+                    if profile_changed or os.path.exists(profile_dir):
+                        if os.path.isdir(profile_dir) and not os.path.islink(profile_dir):
+                            shutil.rmtree(profile_dir, ignore_errors=True)
+                        elif os.path.exists(profile_dir):
+                            os.remove(profile_dir)
+                        if profile_existed and os.path.isdir(profile_backup):
+                            shutil.copytree(profile_backup, profile_dir, symlinks=True)
+                    raise
+
+                self.root.after(0, lambda v=profile_id: (self.version_var.set(v), self._refresh_versions()))
+                note = f"; резервная копия: {os.path.relpath(backup_path, game_root)}"
+                if warnings:
+                    note += "; пропущено необязательных файлов: " + str(len(warnings))
+                return (
+                    f"Сборка «{manifest.get('name') or slug}» импортирована: {applied} файлов"
+                    f"{note}. Перезапусти Minecraft."
+                )
+            finally:
+                shutil.rmtree(stage_root, ignore_errors=True)
+
+        self._start_task(f"Импортирую сборку {slug}...", task)
     def _install_selected_mod(self):
         selected = self.mod_tree.selection()
         if not selected:
@@ -6115,6 +7026,8 @@ class AuraLauncher:
         actions.pack(fill="x", padx=18, pady=(0, 10))
         self._small_button(actions, "Экспорт настроек", self._export_settings).pack(side="left", padx=(0, 6))
         self._small_button(actions, "Импорт настроек", self._import_settings).pack(side="left")
+        self._small_button(actions, "Журнал ошибок", self.open_error_log).pack(
+            side="left", padx=(0, 8))
         self._small_button(actions, "Папка Aura", lambda: open_folder(DATA_DIR)).pack(
             anchor="w", padx=18, pady=(0, 6))
         self._small_button(actions, "Папка Minecraft", lambda: open_folder(self.game_dir)).pack(
@@ -6226,8 +7139,14 @@ class AuraLauncher:
 
     def _set_status(self, text, color=SUBTEXT_COLOR):
         self.status_label.config(text=text, fg=color)
+        about_label = getattr(self, "about_status_label", None)
+        if about_label is not None:
+            about_label.config(text=text, fg=color)
+
 
     def launch_game(self):
+        if getattr(self, "task_busy", False):
+            return
         acc_type = self.account_type_var.get()
         nick = self.nick_entry.get().strip() or "Player"
         version = self.version_var.get()
@@ -6248,14 +7167,23 @@ class AuraLauncher:
         if acc_type == "Ely.by" and not profile:
             self._set_status("Сначала войди в Ely.by", "#F87171")
             return
+
         def task():
             nonlocal version
+            # Подключаем текущий профиль игры к общей папке Aura Cloud.
+            # При недоступности синхронизируемого диска запуск Minecraft не блокируется.
+            self._write_cloud_link_for_game(quiet=True)
             if not version:
                 version = self._install_fabric_files()
+            base_repaired = self._verify_base_game_files()
             warnings = []
             if "fabric" in version.lower():
                 if self._loader_too_old(version):
                     version = self._install_fabric_files()
+                version = self._ensure_fabric_profile_files(version)
+                valid, reason = self._verify_fabric_profile_files(version)
+                if not valid:
+                    raise RuntimeError(f"Проверка Fabric перед запуском не пройдена: {reason}")
                 warnings = self._install_mods()
                 self._apply_weapons(self.pack_name != "Выключен")
                 self._export_for_mod()
@@ -6287,26 +7215,57 @@ class AuraLauncher:
                 "gameDirectory": self.game_dir,
                 "launcherName": "AuraClient",
             }
-            java = self._find_java(version)
-            if java:
-                options["executablePath"] = java
+            java = self._ensure_java_runtime(version)
+            options["executablePath"] = java
 
+            # Последняя проверка всех компонентов перед созданием процесса Minecraft.
+            if not os.path.isfile(java):
+                raise RuntimeError(f"Java не найдена после проверки: {java}")
             command = minecraft_launcher_lib.command.get_minecraft_command(version, self.mc_dir, options)
+            if not isinstance(command, (list, tuple)) or not command:
+                raise RuntimeError("Не удалось сформировать команду запуска Minecraft")
+            if not os.path.isfile(str(command[0])):
+                raise RuntimeError(f"Исполняемый файл Java для запуска не найден: {command[0]}")
+
             with open(LOG_FILE, "w", encoding="utf-8") as log:
-                process = subprocess.Popen(
-                    command, cwd=self.game_dir, stdout=log, stderr=subprocess.STDOUT,
-                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) | (0x00008000 if os.name == "nt" else 0),
+                log.write(
+                    f"Aura startup check: Minecraft={self.mc_ver}; profile={version}; "
+                    f"Java={java}; baseJarRepaired={base_repaired}\n"
                 )
-            self._run_info = {"start": time.time(), "version": version, "nick": nick, "account": acc_type}
-            self.root.after(0, self.root.iconify)  # прячем лаунчер, пока идёт игра
+                log.flush()
+                try:
+                    process = subprocess.Popen(
+                        command, cwd=self.game_dir, stdout=log, stderr=subprocess.STDOUT,
+                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)
+                        | (0x00008000 if os.name == "nt" else 0),
+                    )
+                except OSError as exc:
+                    raise RuntimeError(f"Не удалось запустить Java/Minecraft: {exc}") from exc
+
+            # Если Java завершилась сразу, не прячем лаунчер и сразу показываем диагностику.
+            try:
+                early_code = process.wait(timeout=2.0)
+            except subprocess.TimeoutExpired:
+                early_code = None
+            if early_code is not None:
+                diagnosis = self._diagnose_game_exit(early_code)
+                if not diagnosis:
+                    diagnosis = "Процесс Minecraft завершился сразу после запуска."
+                raise RuntimeError(f"Игра не прошла начальную проверку (код {early_code}). {diagnosis}")
+
+            self._run_info = {
+                "start": time.time(), "version": version, "nick": nick, "account": acc_type,
+            }
+            self.root.after(0, self.root.iconify)
             threading.Thread(target=self._watch_game, args=(process,), daemon=True).start()
-            note = f". Внимание: {', '.join(warnings)}" if warnings else ""
+            notes = list(warnings)
+            if base_repaired:
+                notes.append("повреждённый client.jar был восстановлен")
+            note = ". Внимание: " + ", ".join(notes) if notes else ""
             return f"Игра запущена ({nick} / {acc_type}){note}"
 
         self._start_task(f"Подготовка к запуску для {nick}...", task)
-
-    @staticmethod
-    def _journal_load():
+    def _journal_load(self):
         try:
             with open(JOURNAL_FILE, "r", encoding="utf-8") as f:
                 data = json.load(f)
@@ -6463,6 +7422,37 @@ class AuraLauncher:
         code = process.wait()
         self.root.after(0, lambda: self._return_from_game(code))
 
+    def _diagnose_game_exit(self, code):
+        """Определяет вероятную причину аварийного завершения по игровому логу."""
+        if code == 0:
+            return ""
+        try:
+            with open(LOG_FILE, "r", encoding="utf-8", errors="replace") as f:
+                tail = f.read()[-180000:]
+        except OSError:
+            return "Лог игры не найден. Проверь aura_game.log."
+        lower = tail.lower()
+        checks = (
+            (("outofmemoryerror", "could not reserve enough space", "java heap space"),
+             "Похоже, игре не хватило памяти. Попробуй уменьшить выделенную ОЗУ и закрыть лишние программы."),
+            (("unsupportedclassversionerror", "class file version", "a java exception has occurred"),
+             "Похоже, не подошла версия Java. Для Minecraft 1.21.x нужна Java 21 или новее."),
+            (("mod resolution encountered", "incompatible mod set", "depends on", "requires version"),
+             "Похоже, есть несовместимый мод или зависимость. Проверь недавно добавленные моды."),
+            (("glfw error", "opengl", "graphics driver", "failed to create window"),
+             "Похоже, возникла проблема с OpenGL или видеодрайвером. Проверь обновление драйвера видеокарты."),
+            (("authentication servers", "invalid session", "authentication failed"),
+             "Похоже, не прошла проверка игрового аккаунта. Проверь выбранный профиль и авторизацию."),
+            (("mixin apply failed", "mixinapplyerror", "critical injection failure"),
+             "Похоже, конфликтуют моды или их версии. Проверь совместимость модов с выбранным Fabric."),
+        )
+        for needles, diagnosis in checks:
+            if any(needle in lower for needle in needles):
+                return diagnosis
+        if not tail.strip():
+            return "Лог игры пуст. Проверь установку Java, Fabric и выбранную версию Minecraft."
+        return "Причину пока не удалось определить автоматически. Подробности сохранены в aura_game.log."
+
     def _return_from_game(self, code):
         """Снова показывает лаунчер, когда игра закрылась."""
         self._journal_add(code)
@@ -6473,7 +7463,8 @@ class AuraLauncher:
         self.root.after(300, lambda: self.root.attributes("-topmost", False))
         self.root.focus_force()
         if code != 0:
-            self._set_status(f"Игра закрылась с ошибкой (код {code}). Смотри aura_game.log", "#F87171")
+            diagnosis = self._diagnose_game_exit(code)
+            self._set_status(f"Игра закрылась (код {code}). {diagnosis}", "#F87171")
         else:
             self._set_status("С возвращением! Игра закрыта", "#4ADE80")
 
