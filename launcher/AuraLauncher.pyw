@@ -3626,8 +3626,13 @@ class AuraLauncher:
         numbers = tuple(int(part) for part in re.findall(r"\d+", mc_version)[:3])
         if "26.3" in mc_version:
             required_major = 25
-        elif numbers and (numbers[0] > 1 or (numbers[0] == 1 and len(numbers) > 1 and numbers[1] >= 20
-                                                   and (numbers[1] > 20 or (len(numbers) > 2 and numbers[2] >= 5))):
+        elif numbers and (
+            numbers[0] > 1
+            or (numbers[0] == 1 and len(numbers) > 1 and (
+                numbers[1] > 20
+                or (numbers[1] == 20 and len(numbers) > 2 and numbers[2] >= 5)
+            ))
+        ):
             required_major = 21
         elif numbers and numbers[0] == 1 and len(numbers) > 1 and numbers[1] >= 18:
             required_major = 17
@@ -5155,6 +5160,7 @@ class AuraLauncher:
             except OSError:
                 pass
             messagebox.showerror("Aura Backup", f"Не удалось создать архив: {exc}", parent=self.root)
+    @staticmethod
     def _safe_archive_name(name):
         try:
             normalize_relative_path(
