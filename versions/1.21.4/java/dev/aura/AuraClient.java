@@ -34,6 +34,7 @@ public class AuraClient implements ClientModInitializer {
         freelookKey = register("key.aura.freelook", GLFW.GLFW_KEY_LEFT_ALT);
         HudRenderCallback.EVENT.register((context, tickCounter) -> {
             Hud.tone(context);
+            Notifications.render(context);
             Hud.render(context);
         });
         ClientTickEvents.END_CLIENT_TICK.register(this::tick);
@@ -46,6 +47,7 @@ public class AuraClient implements ClientModInitializer {
     }
 
     private void tick(MinecraftClient client) {
+        Notifications.tick(client);
         boolean rightDown = GLFW.glfwGetMouseButton(client.getWindow().getHandle(), GLFW.GLFW_MOUSE_BUTTON_RIGHT) == GLFW.GLFW_PRESS;
         if (rightDown && !rightMouseDown && config.topBar && client.player != null && client.currentScreen == null) {
             var window = client.getWindow();
