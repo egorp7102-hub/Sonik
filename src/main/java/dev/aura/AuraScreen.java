@@ -375,8 +375,9 @@ public class AuraScreen extends Screen {
             default -> {
                 open(out, "Руки и меч", "Положение и размер предмета в руках", () -> client.setScreen(new HandScreen()));
                 list(out, "Прицел", "Стиль прицела", CROSSHAIRS, () -> c.crosshair, v -> c.crosshair = v);
+                toggle(out, "Dynamic Crosshair", "Прицел плавно раскрывается при движении и наведении на цель", () -> c.dynamicCrosshair, () -> c.dynamicCrosshair = !c.dynamicCrosshair);
                 open(out, "Редактор прицела Aura", "Форма, размер, цвет, прозрачность, обводка и сохранение четырёх пресетов", () -> client.setScreen(new CrosshairScreen()));
-                open(out, "Aura Inventory", "Обзор 36 слотов, подсчёт предметов и быстрый выбор хотбара", () -> client.setScreen(new AuraInventoryScreen(this)));
+                open(out, "Aura Inventory Tools", "Обзор 36 слотов, сортировка инвентаря и быстрый выбор хотбара", () -> client.setScreen(new AuraInventoryScreen(this)));
                 open(out, "Ресурспаки Aura", "6 паков Aura: включи стрелкой", () -> client.setScreen(new PackScreen(client.getResourcePackManager(), manager -> {
                     client.options.refreshResourcePacks(manager);
                     client.setScreen(this);
@@ -386,6 +387,8 @@ public class AuraScreen extends Screen {
                 open(out, "Профили настроек", "Сохраняй до четырёх наборов и возвращайся к ним позже", () -> client.setScreen(new ProfileScreen(this)));
                 open(out, "Aura Cloud", "Резервные копии и синхронизация настроек через OneDrive или Google Drive", () -> client.setScreen(new AuraCloudScreen(this)));
                 toggle(out, "Анимации меню", "Плавное появление меню и переходы между вкладками", () -> c.menuAnimations, () -> c.menuAnimations = !c.menuAnimations);
+                toggle(out, "Smooth Scrolling", "Плавная прокрутка карточек меню Aura", () -> c.smoothScrolling, () -> c.smoothScrolling = !c.smoothScrolling);
+                toggle(out, "Smooth Swapping", "Более мягкое ускорение анимации смены предмета в руке", () -> c.smoothSwapping, () -> c.smoothSwapping = !c.smoothSwapping);
                 list(out, "Скорость анимаций", "Медленно, обычно или быстро", new String[]{"медленно", "обычно", "быстро"}, () -> c.animationSpeed, v -> c.animationSpeed = v);
                 toggle(out, "Уведомления Aura", "Показывать сообщения при изменении настроек и профилей", () -> c.notifications, () -> c.notifications = !c.notifications);
                 list(out, "Длительность уведомлений", "Коротко, обычно или долго", new String[]{"коротко", "обычно", "долго"}, () -> c.notificationDuration, v -> c.notificationDuration = v);
