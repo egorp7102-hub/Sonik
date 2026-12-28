@@ -132,6 +132,10 @@ class CloudStore:
         db.execute("PRAGMA busy_timeout = 20000")
         try:
             yield db
+            db.commit()
+        except Exception:
+            db.rollback()
+            raise
         finally:
             db.close()
 
