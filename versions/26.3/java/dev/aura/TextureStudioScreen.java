@@ -22,7 +22,7 @@ public final class TextureStudioScreen extends Screen {
             0xFF55A9FF, 0xFF5AD69A, 0xFFFFD166, 0xFFFF6464
     };
     private final Screen parent;
-    private final List<Button> galleryButtons = new ArrayList<>();
+    private boolean galleryBuilt;
     private final Deque<BufferedImage> undo = new ArrayDeque<>();
     private final Deque<BufferedImage> redo = new ArrayDeque<>();
     private BufferedImage image;
@@ -62,18 +62,18 @@ public final class TextureStudioScreen extends Screen {
         int actionWidth = Math.max(64, Math.min(88, (width - 28 - 5 * 4) / 6));
         int gap = 4;
         int start = (width - (6 * actionWidth + 5 * gap)) / 2;
-        addDrawableChild(ButtonWidget.builder(Text.literal("Открыть PNG"), button -> importTexture())
-                .dimensions(start, height - 29, actionWidth, 20).build());
-        addDrawableChild(ButtonWidget.builder(Text.literal("Отмена"), button -> undo())
-                .dimensions(start + actionWidth + gap, height - 29, actionWidth, 20).build());
-        addDrawableChild(ButtonWidget.builder(Text.literal("Повтор"), button -> redo())
-                .dimensions(start + 2 * (actionWidth + gap), height - 29, actionWidth, 20).build());
-        addDrawableChild(ButtonWidget.builder(Text.literal("В галерею"), button -> saveGallery())
-                .dimensions(start + 3 * (actionWidth + gap), height - 29, actionWidth, 20).build());
-        addDrawableChild(ButtonWidget.builder(Text.literal("Экспорт"), button -> exportTexture())
-                .dimensions(start + 4 * (actionWidth + gap), height - 29, actionWidth, 20).build());
-        addDrawableChild(ButtonWidget.builder(Text.literal("Назад"), button -> close())
-                .dimensions(start + 5 * (actionWidth + gap), height - 29, actionWidth, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("Открыть PNG"), button -> importTexture())
+                .bounds(start, height - 29, actionWidth, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("Отмена"), button -> undo())
+                .bounds(start + actionWidth + gap, height - 29, actionWidth, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("Повтор"), button -> redo())
+                .bounds(start + 2 * (actionWidth + gap), height - 29, actionWidth, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("В галерею"), button -> saveGallery())
+                .bounds(start + 3 * (actionWidth + gap), height - 29, actionWidth, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("Экспорт"), button -> exportTexture())
+                .bounds(start + 4 * (actionWidth + gap), height - 29, actionWidth, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("Назад"), button -> onClose())
+                .bounds(start + 5 * (actionWidth + gap), height - 29, actionWidth, 20).build());
         refreshGallery();
     }
 
@@ -144,7 +144,7 @@ public final class TextureStudioScreen extends Screen {
             undo.clear();
             redo.clear();
             TextureStudioFiles.saveToGallery(image);
-            status = "Импортировано: " + image.getWidth() + "×" + image.getHeight();
+            status = "Импортировано: " + image.getWidth() + "×" + image.getHeight() + " · галерея обновится после повторного открытия";
             recalcCanvas();
             refreshGallery();
         } catch (Exception error) {
@@ -155,7 +155,7 @@ public final class TextureStudioScreen extends Screen {
     private void saveGallery() {
         try {
             Path saved = TextureStudioFiles.saveToGallery(image);
-            status = "Сохранено в config/aura_textures: " + saved.getFileName();
+            status = "Сохранено в config/aura_textures: " + saved.getFileName() + " · галерея обновится после повторного открытия";
             refreshGallery();
         } catch (IOException error) {
             status = "Ошибка сохранения: " + error.getMessage();
@@ -176,15 +176,15 @@ public final class TextureStudioScreen extends Screen {
     }
 
     private void refreshGallery() {
-        for (Button button : galleryButtons) remove(button);
-        galleryButtons.clear();
+        if (galleryBuilt) return;
+        galleryBuilt = true;
         List<Path> files = TextureStudioFiles.gallery();
         int buttonWidth = Math.max(90, Math.min(210, width - galleryX - 14));
         for (int i = 0; i < files.size(); i++) {
             Path file = files.get(i);
             String name = file.getFileName().toString();
             if (name.length() > 24) name = name.substring(0, 21) + "...";
-            ButtonWidget button = ButtonWidget.builder(Text.literal(name), pressed -> {
+            Button button = Button.builder(Component.literal(name), pressed -> {
                 try {
                     image = TextureStudioFiles.read(file);
                     undo.clear();
@@ -194,9 +194,8 @@ public final class TextureStudioScreen extends Screen {
                 } catch (IOException error) {
                     status = "Не удалось открыть текстуру: " + error.getMessage();
                 }
-            }).dimensions(galleryX, 84 + i * 23, buttonWidth, 20).build();
-            galleryButtons.add(button);
-            addDrawableChild(button);
+            }).bounds(galleryX, 84 + i * 23, buttonWidth, 20).build();
+            addRenderableWidget(button);
         }
     }
 
@@ -231,7 +230,7 @@ public final class TextureStudioScreen extends Screen {
         context.fill(0, 0, width, height, 0xE6090712);
         context.centeredText(font, "AURA TEXTURE STUDIO · PNG 512×512",
                 width / 2, 18, 0xFFE6C7FF);
-        context.drawTextWithShadow(textRenderer, "ЛКМ — рисовать · ПКМ — пипетка", canvasX, canvasY - 18, 0xFFB9B3D6);
+        context.text(font, "ЛКМ — рисовать · ПКМ — пипетка", canvasX, canvasY - 18, 0xFFB9B3D6);
         int cellsX = Math.max(1, Math.min(128, image.getWidth()));
         int cellsY = Math.max(1, Math.min(128, image.getHeight()));
         for (int y = 0; y < cellsY; y++) {
@@ -247,11 +246,11 @@ public final class TextureStudioScreen extends Screen {
                 context.fill(left, top, right, bottom, image.getRGB(sx, sy));
             }
         }
-        context.drawTextWithShadow(textRenderer, "ГАЛЕРЕЯ ТЕКСТУР", galleryX, 58, 0xFFE6C7FF);
-        context.drawTextWithShadow(textRenderer, image.getWidth() + "×" + image.getHeight(),
+        context.text(font, "ГАЛЕРЕЯ ТЕКСТУР", galleryX, 58, 0xFFE6C7FF);
+        context.text(font, image.getWidth() + "×" + image.getHeight(),
                 canvasX, canvasY + canvasH + 5, 0xFFB9B3D6);
-        context.drawCenteredTextWithShadow(textRenderer, status, width / 2, height - 79, 0xFFFFFFFF);
-        super.render(context, mouseX, mouseY, delta);
+        context.centeredText(font, status, width / 2, height - 79, 0xFFFFFFFF);
+        super.extractRenderState(context, mouseX, mouseY, delta);
         for (int i = 0; i < COLORS.length; i++) {
             context.fill(paletteX + i * 38 + 12, height - 55, paletteX + i * 38 + 22, height - 45, COLORS[i]);
         }
