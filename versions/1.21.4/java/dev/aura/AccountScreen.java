@@ -31,6 +31,10 @@ public final class AccountScreen extends Screen {
     private TextFieldWidget nickname;
     private String status = "Выбери профиль для следующего запуска";
     private Path accountsFile;
+    private static final int ACCOUNTS_PER_PAGE = 7;
+    private int accountPage;
+    private boolean accountsLoadFailed;
+    private boolean loadedFromBackup;
 
     public AccountScreen(Screen parent) {
         super(Text.literal("Аккаунты Aura"));
@@ -42,21 +46,34 @@ public final class AccountScreen extends Screen {
         loadAccounts();
         int center = width / 2;
         int top = 38;
-        if (profiles != null) {
-            for (int i = 0; i < profiles.size() && i < 7; i++) {
-                final JsonObject profile = profiles.get(i).getAsJsonObject();
-                String type = string(profile, "type", "Офлайн");
-                String name = string(profile, "nickname", "Player");
-                String selectedName = string(root, "selectedNickname", "");
-                String selectedType = string(root, "selectedType", "");
-                String prefix = name.equals(selectedName) && type.equals(selectedType) ? "✓ " : "";
-                addDrawableChild(ButtonWidget.builder(Text.literal(prefix + "[" + type + "] " + name), b -> select(profile))
-                        .dimensions(center - 120, top + i * 22, 188, 20).build());
-                addDrawableChild(ButtonWidget.builder(Text.literal("Удалить"), b -> remove(profile))
-                        .dimensions(center + 72, top + i * 22, 48, 20).build());
-            }
+        int profileCount = profiles == null ? 0 : profiles.size();
+        int pageCount = Math.max(1, (profileCount + ACCOUNTS_PER_PAGE - 1) / ACCOUNTS_PER_PAGE);
+        accountPage = Math.max(0, Math.min(accountPage, pageCount - 1));
+        int firstProfile = accountPage * ACCOUNTS_PER_PAGE;
+        int lastProfile = Math.min(profileCount, firstProfile + ACCOUNTS_PER_PAGE);
+        for (int i = firstProfile; i < lastProfile; i++) {
+            final JsonObject profile = profiles.get(i).getAsJsonObject();
+            String type = string(profile, "type", "Офлайн");
+            String name = string(profile, "nickname", "Player");
+            String selectedName = string(root, "selectedNickname", "");
+            String selectedType = string(root, "selectedType", "");
+            String prefix = name.equals(selectedName) && type.equals(selectedType) ? "✓ " : "";
+            int rowY = top + (i - firstProfile) * 22;
+            addDrawableChild(ButtonWidget.builder(Text.literal(prefix + "[" + type + "] " + name), b -> select(profile))
+                    .dimensions(center - 120, rowY, 188, 20).build());
+            addDrawableChild(ButtonWidget.builder(Text.literal("Удалить"), b -> remove(profile))
+                    .dimensions(center + 72, rowY, 48, 20).build());
         }
-        int addY = top + 7 * 22 + 8;
+        int pageY = top + ACCOUNTS_PER_PAGE * 22 + 4;
+        ButtonWidget previousPage = ButtonWidget.builder(Text.literal("← Назад"), b -> changePage(-1))
+                .dimensions(center - 120, pageY, 112, 20).build();
+        previousPage.active = accountPage > 0;
+        addDrawableChild(previousPage);
+        ButtonWidget nextPage = ButtonWidget.builder(Text.literal("Вперёд →"), b -> changePage(1))
+                .dimensions(center + 8, pageY, 112, 20).build();
+        nextPage.active = accountPage + 1 < pageCount;
+        addDrawableChild(nextPage);
+        int addY = pageY + 25;
         nickname = new TextFieldWidget(textRenderer, center - 120, addY, 240, 20, Text.literal("Ник офлайн-профиля"));
         nickname.setMaxLength(16);
         nickname.setPlaceholder(Text.literal("Новый офлайн-ник"));
@@ -72,7 +89,31 @@ public final class AccountScreen extends Screen {
                 ? object.get(key).getAsString() : fallback;
     }
 
+    private JsonObject readAccountsFile(Path file) throws IOException {
+        var parsed = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8));
+        if (!parsed.isJsonObject()) throw new IOException("корень accounts.json не является объектом");
+        JsonObject object = parsed.getAsJsonObject();
+        if (!object.has("profiles") || !object.get("profiles").isJsonArray()) {
+            throw new IOException("в accounts.json отсутствует список profiles");
+        }
+        for (var profile : object.getAsJsonArray("profiles")) {
+            if (!profile.isJsonObject()) throw new IOException("в списке аккаунтов есть повреждённая запись");
+        }
+        return object;
+    }
+
+    private void preserveBrokenFile(Path file) {
+        try {
+            Files.copy(file, file.resolveSibling(file.getFileName() + ".broken"),
+                    StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException ignored) {
+            // Не удаляем оригинал, даже если резервную копию создать не удалось.
+        }
+    }
+
     private void loadAccounts() {
+        accountsLoadFailed = false;
+        loadedFromBackup = false;
         try {
             Path gameDir = FabricLoader.getInstance().getGameDir().toAbsolutePath().normalize();
             Path dataDir = null;
@@ -97,18 +138,37 @@ public final class AccountScreen extends Screen {
                 }
             }
             accountsFile = dataDir.resolve("accounts.json");
+            Path backupFile = accountsFile.resolveSibling("accounts.json.bak");
             if (Files.isRegularFile(accountsFile)) {
-                root = JsonParser.parseString(Files.readString(accountsFile)).getAsJsonObject();
+                try {
+                    root = readAccountsFile(accountsFile);
+                } catch (Exception mainError) {
+                    preserveBrokenFile(accountsFile);
+                    if (!Files.isRegularFile(backupFile)) throw mainError;
+                    try {
+                        root = readAccountsFile(backupFile);
+                        loadedFromBackup = true;
+                        status = "Основной список повреждён: восстановлены данные из резервной копии";
+                    } catch (Exception backupError) {
+                        preserveBrokenFile(backupFile);
+                        throw new IOException("основной файл и резервная копия повреждены", backupError);
+                    }
+                }
+            } else if (Files.isRegularFile(backupFile)) {
+                root = readAccountsFile(backupFile);
+                loadedFromBackup = true;
+                status = "Список аккаунтов восстановлен из резервной копии";
             } else {
                 root = new JsonObject();
+                root.add("profiles", new JsonArray());
             }
-            if (!root.has("profiles") || !root.get("profiles").isJsonArray()) root.add("profiles", new JsonArray());
             profiles = root.getAsJsonArray("profiles");
         } catch (Exception e) {
+            accountsLoadFailed = true;
             root = new JsonObject();
             profiles = new JsonArray();
             root.add("profiles", profiles);
-            status = "Не удалось прочитать аккаунты лаунчера";
+            status = "Аккаунты не загружены: файл повреждён или недоступен. Исходный файл сохранён.";
         }
     }
 
@@ -161,18 +221,43 @@ public final class AccountScreen extends Screen {
     }
 
     private void saveAccounts() {
+        if (accountsLoadFailed || accountsFile == null) {
+            status = "Сохранение отключено: сначала восстанови файл аккаунтов лаунчера";
+            return;
+        }
+        Path temp = accountsFile.resolveSibling(accountsFile.getFileName() + ".aura-tmp");
+        Path backup = accountsFile.resolveSibling("accounts.json.bak");
+        Path backupTemp = backup.resolveSibling(backup.getFileName() + ".aura-tmp");
         try {
             Files.createDirectories(accountsFile.getParent());
-            Path temp = accountsFile.resolveSibling(accountsFile.getFileName() + ".aura-tmp");
-            Files.writeString(temp, GSON.toJson(root), StandardCharsets.UTF_8);
-            try {
-                Files.move(temp, accountsFile, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-            } catch (java.nio.file.AtomicMoveNotSupportedException ignored) {
-                Files.move(temp, accountsFile, StandardCopyOption.REPLACE_EXISTING);
+            // Сохраняем прошлую исправную версию перед заменой. Если данные были
+            // загружены из .bak, не перезаписываем эту копию повреждённым файлом.
+            if (Files.isRegularFile(accountsFile) && !loadedFromBackup) {
+                Files.copy(accountsFile, backupTemp, StandardCopyOption.REPLACE_EXISTING);
+                moveReplace(backupTemp, backup);
             }
+            Files.writeString(temp, GSON.toJson(root), StandardCharsets.UTF_8);
+            moveReplace(temp, accountsFile);
+            loadedFromBackup = false;
         } catch (IOException e) {
             status = "Не удалось сохранить список аккаунтов: " + e.getMessage();
+            try { Files.deleteIfExists(temp); } catch (IOException ignored) {}
+            try { Files.deleteIfExists(backupTemp); } catch (IOException ignored) {}
         }
+    }
+
+    private static void moveReplace(Path source, Path target) throws IOException {
+        try {
+            Files.move(source, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } catch (java.nio.file.AtomicMoveNotSupportedException ignored) {
+            Files.move(source, target, StandardCopyOption.REPLACE_EXISTING);
+        }
+    }
+
+    private void changePage(int delta) {
+        int count = Math.max(1, (profiles.size() + ACCOUNTS_PER_PAGE - 1) / ACCOUNTS_PER_PAGE);
+        accountPage = Math.max(0, Math.min(count - 1, accountPage + delta));
+        clearAndRebuild();
     }
 
     private void clearAndRebuild() {
