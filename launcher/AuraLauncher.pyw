@@ -391,7 +391,7 @@ def open_folder(path):
         subprocess.Popen(["xdg-open", path])
 
 MC_VERSION = "1.21.11"
-MC_VERSIONS = ["1.21.11", "1.21.4"]  # версии Aura, для которых есть исходники и сборки
+MC_VERSIONS = ["1.21.11", "1.21.4", "1.16.5", "26.3"]  # версии с отдельными профилями Aura
 ELY_URL = "https://authserver.ely.by/auth/"
 INJECTOR_META_URL = "https://authlib-injector.yushi.moe/artifact/latest.json"
 USER_AGENT = "AuraLauncher/5.0"
@@ -5736,7 +5736,7 @@ class AuraLauncher:
         version_values = list(dict.fromkeys([
             self.mc_ver, "Все версии", "1.21.11", "1.21.10", "1.21.9", "1.21.8",
             "1.21.7", "1.21.6", "1.21.5", "1.21.4", "1.20.6", "1.20.4",
-            "1.20.1", "1.19.4", "1.18.2", "1.16.5"
+            "1.20.1", "1.19.4", "1.18.2", "1.16.5", "26.3"
         ]))
         self.mod_version_box = AuraCombo(filters, textvariable=self.mod_version_var,
                                          values=version_values, state="readonly",
