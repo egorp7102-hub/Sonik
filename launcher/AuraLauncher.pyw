@@ -26,6 +26,10 @@ from archive_safety import (
     apply_file_transaction, normalize_relative_path, recover_prepared_transactions,
     restore_file_transaction, sha256_file, validate_zip_archive,
 )
+from cloud_sync import (
+    ensure_cloud_root, list_snapshots, publish_settings_snapshot,
+    sync_backup_archive, write_game_cloud_link,
+)
 
 try:
     from PIL import Image, ImageTk
@@ -5404,32 +5408,103 @@ class AuraLauncher:
             )
         except (OSError, zipfile.BadZipFile, ValueError, RuntimeError) as exc:
             messagebox.showerror("Aura Modpacks", f"Не удалось импортировать сборку: {exc}", parent=self.root)
+    def _write_cloud_link_for_game(self, quiet=False):
+        """Передаёт Fabric-моду текущий путь к общей папке Aura Cloud."""
+        folder = self._load_extra_settings().get("cloud_folder")
+        if not folder:
+            return None
+        try:
+            root = ensure_cloud_root(folder)
+            link = write_game_cloud_link(self.game_dir, root)
+            return link
+        except (OSError, ValueError) as exc:
+            if not quiet:
+                self._set_status(f"Aura Cloud: {exc}", "#F87171")
+            return None
+
     def choose_cloud_folder(self):
-        folder = filedialog.askdirectory(parent=self.root, title="Выбери папку синхронизируемого облачного диска")
+        folder = filedialog.askdirectory(
+            parent=self.root,
+            title="Выбери папку OneDrive, Google Drive или другого синхронизируемого диска",
+        )
         if not folder:
             return
-        self._save_extra_settings({"cloud_folder": folder})
-        self._set_status("Папка Aura Cloud сохранена", "#4ADE80")
-        messagebox.showinfo("Aura Cloud", "Выбрана локальная папка облачного сервиса. Aura сможет копировать туда архивы, а синхронизацию с интернетом выполняет сам облачный сервис.", parent=self.root)
+        try:
+            cloud_root = ensure_cloud_root(folder)
+            self._save_extra_settings({"cloud_folder": cloud_root})
+            link = write_game_cloud_link(self.game_dir, cloud_root)
+            self._set_status("Aura Cloud подключён", "#4ADE80")
+            messagebox.showinfo(
+                "Aura Cloud",
+                "Папка Aura Cloud подготовлена. Войди в OneDrive или Google Drive через их официальное приложение "
+                "и дождись синхронизации папки. Настройки игры и архивы будут доступны на других компьютерах, "
+                "где выбрана эта же облачная папка. Aura не запрашивает и не хранит пароль от облачного аккаунта.\n\n"
+                f"Общая папка:\n{cloud_root}\n\n"
+                f"Подключение игры записано в:\n{link}",
+                parent=self.root,
+            )
+        except (OSError, ValueError) as exc:
+            messagebox.showerror("Aura Cloud", f"Не удалось подключить папку: {exc}", parent=self.root)
 
     def sync_backup_to_cloud(self):
         settings = self._load_extra_settings()
         folder = settings.get("cloud_folder")
         if not folder or not os.path.isdir(folder):
-            messagebox.showinfo("Aura Cloud", "Сначала выбери существующую папку синхронизируемого облачного диска.", parent=self.root)
+            messagebox.showinfo(
+                "Aura Cloud",
+                "Сначала выбери папку, которую синхронизирует OneDrive, Google Drive или другое облачное приложение.",
+                parent=self.root,
+            )
             return
+
         source = settings.get("last_backup")
         if not source or not os.path.isfile(source):
-            source = filedialog.askopenfilename(parent=self.root, filetypes=[("ZIP архив", "*.zip")])
-        if not source:
-            return
+            source = filedialog.askopenfilename(
+                parent=self.root,
+                initialdir=os.path.join(folder, "backups") if os.path.isdir(os.path.join(folder, "backups")) else folder,
+                filetypes=[("ZIP архив", "*.zip")],
+            )
+
         try:
-            destination = os.path.join(folder, os.path.basename(source))
-            shutil.copy2(source, destination)
-            self._set_status("Резервная копия скопирована в Aura Cloud", "#4ADE80")
-            messagebox.showinfo("Aura Cloud", f"Архив скопирован:\n{destination}", parent=self.root)
-        except OSError as exc:
-            messagebox.showerror("Aura Cloud", f"Не удалось скопировать архив: {exc}", parent=self.root)
+            cloud_root = ensure_cloud_root(folder)
+            self._save_extra_settings({"cloud_folder": cloud_root})
+            write_game_cloud_link(self.game_dir, cloud_root)
+
+            config_path = os.path.join(self.game_dir, "config", "aura.json")
+            snapshot_path = None
+            settings_error = None
+            try:
+                device_id_path = os.path.join(DATA_DIR, "aura_cloud_device_id.txt")
+                snapshot_path = publish_settings_snapshot(
+                    cloud_root, config_path, self.mc_ver, device_id_path
+                )
+            except (OSError, ValueError) as exc:
+                settings_error = str(exc)
+
+            backup_path = None
+            if source:
+                backup_path = sync_backup_archive(cloud_root, source)
+
+            snapshots = list_snapshots(cloud_root)
+            parts = []
+            if snapshot_path:
+                parts.append("настройки Aura загружены")
+            elif settings_error:
+                parts.append("настройки не загружены: " + settings_error)
+            if backup_path:
+                parts.append("резервная копия загружена")
+            if not parts:
+                raise RuntimeError("Не найден aura.json или ZIP-архив для синхронизации")
+            self._set_status("Aura Cloud синхронизирован", "#4ADE80")
+            messagebox.showinfo(
+                "Aura Cloud",
+                "Готово. " + "; ".join(parts) + f".\nОблачных копий настроек: {len(snapshots)}.\n\n"
+                "Когда облачное приложение завершит загрузку, выбери ту же папку на другом компьютере "
+                "и открой Aura Cloud в игре, чтобы восстановить последнюю копию.",
+                parent=self.root,
+            )
+        except (OSError, ValueError, RuntimeError) as exc:
+            messagebox.showerror("Aura Cloud", f"Не удалось синхронизировать данные: {exc}", parent=self.root)
 
     def _build_about(self):
         page = tk.Frame(self.root, bg=PAGE_BG, highlightthickness=0)
