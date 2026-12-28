@@ -170,6 +170,52 @@ public final class AuraClient implements ClientModInitializer {
                     Math.round(lastTarget.getHealth() * 10.0F) / 10.0F + " HP";
             client.textRenderer.draw(matrices, target, 8.0F, y, 0xFFFF8797);
         }
+        if (config.dynamicCrosshair) renderDynamicCrosshair(client, matrices);
+        if (config.minimap) renderMiniMap(client, matrices);
+    }
+
+    private void renderDynamicCrosshair(MinecraftClient client, MatrixStack matrices) {
+        double vx = client.player.getVelocity().x;
+        double vz = client.player.getVelocity().z;
+        float spread = (float) Math.min(7.0, Math.sqrt(vx * vx + vz * vz) * 10.0);
+        if (client.player.isSprinting()) spread += 1.5F;
+        if (!client.player.isOnGround()) spread += 1.0F;
+        if (client.crosshairTarget instanceof EntityHitResult) spread += 2.0F;
+        int cx = client.getWindow().getScaledWidth() / 2;
+        int cy = client.getWindow().getScaledHeight() / 2;
+        int gap = 5 + Math.round(spread);
+        int color = 0xFFE4C7FF;
+        net.minecraft.client.gui.DrawableHelper.fill(matrices, cx - 1, cy - gap - 5, cx + 1, cy - gap, color);
+        net.minecraft.client.gui.DrawableHelper.fill(matrices, cx - 1, cy + gap, cx + 1, cy + gap + 5, color);
+        net.minecraft.client.gui.DrawableHelper.fill(matrices, cx - gap - 5, cy - 1, cx - gap, cy + 1, color);
+        net.minecraft.client.gui.DrawableHelper.fill(matrices, cx + gap, cy - 1, cx + gap + 5, cy + 1, color);
+    }
+
+    private void renderMiniMap(MinecraftClient client, MatrixStack matrices) {
+        int right = client.getWindow().getScaledWidth() - 12;
+        int top = 12;
+        int size = 78;
+        int left = right - size;
+        net.minecraft.client.gui.DrawableHelper.fill(matrices, left, top, right, top + size, 0xA0181028);
+        net.minecraft.client.gui.DrawableHelper.fill(matrices, left + 1, top + 1, right - 1, top + size - 1, 0x70221B35);
+        int cx = left + size / 2;
+        int cy = top + size / 2;
+        net.minecraft.client.gui.DrawableHelper.fill(matrices, cx - 2, cy - 2, cx + 3, cy + 3, 0xFFBFA0FF);
+        double yaw = Math.toRadians(client.player.getYaw());
+        double sin = Math.sin(yaw);
+        double cos = Math.cos(yaw);
+        double range = 80.0;
+        for (net.minecraft.client.network.AbstractClientPlayerEntity other : client.world.getPlayers()) {
+            if (other == client.player) continue;
+            double dx = other.getX() - client.player.getX();
+            double dz = other.getZ() - client.player.getZ();
+            double side = dx * cos - dz * sin;
+            double forward = -dx * sin - dz * cos;
+            int px = cx + (int) Math.round(side / range * 32.0);
+            int py = cy + (int) Math.round(forward / range * 32.0);
+            if (px < left + 3 || px > right - 4 || py < top + 3 || py > top + size - 4) continue;
+            net.minecraft.client.gui.DrawableHelper.fill(matrices, px - 2, py - 2, px + 3, py + 3, 0xFFFF7070);
+        }
     }
 
     private String key(long window, int code) {
