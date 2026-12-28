@@ -305,6 +305,7 @@ public class AuraScreen extends Screen {
                 toggle(out, "Главное меню Aura", "Своё главное меню с часами и скином. Применится при следующем входе в меню", () -> c.customTitle, () -> c.customTitle = !c.customTitle);
                 toggle(out, "Эффекты слева (Potions)", "Список эффектов с уровнем и временем", () -> c.potionsHud, () -> c.potionsHud = !c.potionsHud);
                 toggle(out, "Список клавиш (Hotkeys)", "Горячие клавиши Aura на экране", () -> c.hotkeysHud, () -> c.hotkeysHud = !c.hotkeysHud);
+                list(out, "Chat Animation [Smooth Chat]", "Плавное появление новых сообщений в чате", new String[]{"выкл", "плавный въезд"}, () -> Math.floorMod(c.chatAnim, 2), v -> c.chatAnim = v);
                 toggle(out, "Авто-режим FPS", "Если FPS долго низкий, сам отключает 3D-эффекты, частицы мира и здоровье над ником", () -> c.autoFps, () -> c.autoFps = !c.autoFps);
                 list(out, "Порог авто-режима", "Ниже этого FPS включается облегчённый режим", new String[]{"30 FPS", "45 FPS", "60 FPS", "90 FPS"}, () -> c.autoFpsLimit, v -> c.autoFpsLimit = v);
                 toggle(out, "Без огня на экране", "Убирает пламя перед глазами, когда горишь", () -> c.noFireOverlay, () -> c.noFireOverlay = !c.noFireOverlay);
