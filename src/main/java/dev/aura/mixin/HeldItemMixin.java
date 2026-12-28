@@ -13,6 +13,7 @@ import net.minecraft.util.math.RotationAxis;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /** Двигает и масштабирует предмет в каждой руке при виде от первого лица. */
@@ -34,6 +35,14 @@ public class HeldItemMixin {
         matrices.scale(scale, scale, scale);
         matrices.translate(-side, 0.52f, 0.72f);
         aura$swing(matrices, swingProgress, side);
+    }
+
+    /** Плавная кривая смены предмета вместо резкого линейного перехода. */
+    @ModifyVariable(method = "renderFirstPersonItem", at = @At("HEAD"), argsOnly = true, ordinal = 3)
+    private float aura$smoothSwap(float progress) {
+        if (!AuraClient.config.smoothSwapping) return progress;
+        float value = Math.max(0.0f, Math.min(1.0f, progress));
+        return value * value * (3.0f - 2.0f * value);
     }
 
     /** Свои анимации удара: добавляются к обычному замаху и меняют его вид. */
