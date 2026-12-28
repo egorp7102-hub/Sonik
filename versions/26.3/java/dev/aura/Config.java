@@ -18,6 +18,7 @@ public final class Config {
     public boolean showKeys = false;
     public boolean auraParticles = false;
     public int particleStyle = 0;
+    public boolean smoothBoot = false;
 
     public static Config load() {
         if (Files.isRegularFile(FILE)) {
