@@ -27,8 +27,40 @@ jobs:
             !build/libs/*-sources.jar
             !build/libs/*-dev.jar
 
+  mod-compat:
+    name: Aura Client compatibility build (${{ matrix.mc }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - mc: '1.16.5'
+            project_dir: 'versions/1.16.5'
+            java: '21'
+          - mc: '26.3'
+            project_dir: 'versions/26.3'
+            java: '25'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.9.4'
+      - name: Build Aura Client ${{ matrix.mc }}
+        run: gradle -p ${{ matrix.project_dir }} build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jar-${{ matrix.mc }}
+          path: |
+            ${{ matrix.project_dir }}/build/libs/aura-client-*.jar
+            !${{ matrix.project_dir }}/build/libs/*-sources.jar
+            !${{ matrix.project_dir }}/build/libs/*-dev.jar
+
   launcher:
-    needs: mod
+    needs: [mod, mod-compat]
     if: ${{ !cancelled() }}
     runs-on: windows-latest
     defaults:
@@ -57,7 +89,7 @@ jobs:
         run: |
           python -c "from pathlib import Path; compile(Path('launcher/AuraLauncher.pyw').read_text(encoding='utf-8'), 'AuraLauncher.pyw', 'exec')"
           test -s launcher/aura.ico
-          test "$(find launcher/jars -maxdepth 1 -type f -name '*.jar' | wc -l)" -ge 2
+          test "$(find launcher/jars -maxdepth 1 -type f -name '*.jar' | wc -l)" -ge 4
       - name: Build AuraClient.exe with every built mod jar inside
         working-directory: launcher
         run: |
