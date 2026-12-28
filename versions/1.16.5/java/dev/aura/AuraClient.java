@@ -209,8 +209,8 @@ public final class AuraClient implements ClientModInitializer {
             if (other == client.player) continue;
             double dx = other.getX() - client.player.getX();
             double dz = other.getZ() - client.player.getZ();
-            double side = dx * cos - dz * sin;
-            double forward = -dx * sin - dz * cos;
+            double side = dx * cos + dz * sin;
+            double forward = -dx * sin + dz * cos;
             int px = cx + (int) Math.round(side / range * 32.0);
             int py = cy + (int) Math.round(forward / range * 32.0);
             if (px < left + 3 || px > right - 4 || py < top + 3 || py > top + size - 4) continue;
