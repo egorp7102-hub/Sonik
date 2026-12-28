@@ -8,6 +8,8 @@ import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.resources.Identifier;
+import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.core.particles.ParticleTypes;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -17,6 +19,7 @@ public final class AuraClient implements ClientModInitializer {
     public static Config config;
     private static KeyMapping menuKey;
     private static KeyMapping hudKey;
+    private static int particleTick;
 
     @Override
     public void onInitializeClient() {
@@ -40,6 +43,7 @@ public final class AuraClient implements ClientModInitializer {
                 LOGGER.info("Aura HUD name toggle: {}", config.showName);
             }
         });
+        ClientTickEvents.END_CLIENT_TICK.register(AuraClient::tickParticles);
         LOGGER.info("Aura Client functional base loaded for Minecraft 26.3 (Java 25).");
     }
 
@@ -62,4 +66,24 @@ public final class AuraClient implements ClientModInitializer {
         }
         // Key-state visualization is omitted until the Fabric SDL input API is verified.
     }
+    private static void tickParticles(Minecraft client) {
+        if (client.player == null || client.level == null || client.gui.screen() != null
+                || !config.auraParticles || ++particleTick % 4 != 0) return;
+        ParticleOptions particle;
+        switch (Math.floorMod(config.particleStyle, 3)) {
+            case 1 -> particle = ParticleTypes.HEART;
+            case 2 -> particle = ParticleTypes.CRIT;
+            default -> particle = ParticleTypes.END_ROD;
+        }
+        double angle = particleTick * 0.16;
+        for (int i = 0; i < 2; i++) {
+            double a = angle + i * Math.PI;
+            client.level.addParticle(particle,
+                    client.player.getX() + Math.cos(a) * 0.65,
+                    client.player.getY() + 1.0 + Math.sin(angle * 0.5) * 0.25,
+                    client.player.getZ() + Math.sin(a) * 0.65,
+                    0, 0.015, 0);
+        }
+    }
+
 }
