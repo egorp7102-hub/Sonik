@@ -12,6 +12,7 @@ import subprocess
 import sys
 import threading
 import time
+import traceback
 import tkinter as tk
 from tkinter import filedialog, messagebox, simpledialog, ttk
 import tkinter.font as tkfont
@@ -108,6 +109,7 @@ elif IS_MAC:
 else:
     LEGACY_MC_DIR = os.path.join(os.path.expanduser("~"), ".minecraft")
 LOG_FILE = os.path.join(DATA_DIR, "aura_game.log")
+ERROR_LOG_FILE = os.path.join(DATA_DIR, "aura_error.log")
 
 
 def _side_rounded_points(width, height, radius, steps=16):
@@ -3546,10 +3548,33 @@ class AuraLauncher:
                 self.root.after(0, success)
             except Exception as exc:
                 message = f"Ошибка: {exc}"
-                def failure(error=exc):
-                    self._finish_task(message, "#F87171")
+                error_details = traceback.format_exc()
+
+                def failure(error=exc, details=error_details, status_message=message):
+                    # Полный отчёт сохраняется отдельно: в собранном лаунчере
+                    # консоль обычно скрыта, поэтому traceback иначе не виден.
+                    try:
+                        os.makedirs(DATA_DIR, exist_ok=True)
+                        with open(ERROR_LOG_FILE, "a", encoding="utf-8") as error_log:
+                            error_log.write(
+                                "\n" + "=" * 72 + "\n"
+                                + time.strftime("%Y-%m-%d %H:%M:%S") + "\n"
+                                + f"Задача: {text}\n"
+                                + details
+                            )
+                    except OSError:
+                        pass
+
+                    self._finish_task(status_message, "#F87171")
+                    messagebox.showerror(
+                        "Aura — произошла ошибка",
+                        f"{error}\n\n"
+                        "Подробный отчёт сохранён в файл:\n"
+                        f"{ERROR_LOG_FILE}",
+                    )
                     if on_error:
                         on_error(error)
+
                 self.root.after(0, failure)
 
         threading.Thread(target=worker, daemon=True).start()
