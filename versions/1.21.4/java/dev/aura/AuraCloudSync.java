@@ -56,17 +56,19 @@ public final class AuraCloudSync {
         public final long createdAt;
         public final String id;
         public final String deviceId;
+        public final String deviceName;
         public final String minecraftVersion;
         public final String payload;
         public final boolean cloud;
         public final boolean remoteServer;
 
-        private Snapshot(Path path, long createdAt, String id, String deviceId,
+        private Snapshot(Path path, long createdAt, String id, String deviceId, String deviceName,
                          String minecraftVersion, String payload, boolean cloud, boolean remoteServer) {
             this.path = path;
             this.createdAt = createdAt;
             this.id = id;
             this.deviceId = deviceId;
+            this.deviceName = deviceName;
             this.minecraftVersion = minecraftVersion;
             this.payload = payload;
             this.cloud = cloud;
@@ -203,6 +205,8 @@ public final class AuraCloudSync {
         envelope.addProperty("sha256", sha256(payloadBytes));
         byte[] encoded = GSON.toJson(envelope).getBytes(StandardCharsets.UTF_8);
 
+        String deviceName = System.getProperty("os.name", "PC") + " / Aura";
+        envelope.addProperty("deviceName", deviceName);
         String filename = "settings-" + createdAt + "-" + deviceId.substring(0, 8) + "-" + id + ".json";
         Path local = LOCAL_SNAPSHOTS.resolve(filename);
         writeAtomic(local, encoded);
@@ -227,7 +231,7 @@ public final class AuraCloudSync {
             if (api != null) {
                 JsonObject request = new JsonObject();
                 request.addProperty("deviceId", deviceId);
-                request.addProperty("deviceName", System.getProperty("os.name", "Minecraft") + " / Aura");
+                request.addProperty("deviceName", deviceName);
                 request.addProperty("minecraftVersion", minecraftVersion == null ? "unknown" : minecraftVersion);
                 request.addProperty("payload", payload);
                 JsonObject response = apiRequest(api, "POST", "/api/v1/settings", request);
@@ -240,7 +244,7 @@ public final class AuraCloudSync {
                 byte[] serverEnvelope = GSON.toJson(envelope).getBytes(StandardCharsets.UTF_8);
                 writeAtomic(local, serverEnvelope);
                 if (published != null) writeAtomic(published, serverEnvelope);
-                return new Snapshot(local, serverCreatedAt, serverId, deviceId,
+                return new Snapshot(local, serverCreatedAt, serverId, deviceId, deviceName,
                         minecraftVersion == null ? "unknown" : minecraftVersion,
                         payload, true, true);
             }
@@ -276,6 +280,7 @@ public final class AuraCloudSync {
                     String id = item.get("id").getAsString();
                     Snapshot snapshot = new Snapshot(null, item.get("createdAt").getAsLong(), id,
                             item.has("deviceId") ? item.get("deviceId").getAsString() : "unknown",
+                            item.has("deviceName") ? item.get("deviceName").getAsString() : "Aura Device",
                             item.has("minecraftVersion") ? item.get("minecraftVersion").getAsString() : "unknown",
                             null, true, true);
                     byId.put(id, snapshot);
@@ -396,6 +401,7 @@ public final class AuraCloudSync {
         long createdAt = json.get("createdAt").getAsLong();
         return new Snapshot(file, createdAt, id,
                 json.has("deviceId") ? json.get("deviceId").getAsString() : "unknown",
+                json.has("deviceName") ? json.get("deviceName").getAsString() : "Этот компьютер",
                 json.has("minecraftVersion") ? json.get("minecraftVersion").getAsString() : "unknown",
                 payload, cloud, false);
     }
