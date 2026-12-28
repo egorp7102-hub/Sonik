@@ -58,7 +58,7 @@ public final class SkinStudioScreen extends Screen {
                 .bounds(start + 2 * (actionWidth + gap), height - 32, actionWidth, 20).build());
         addRenderableWidget(Button.builder(Component.literal("Экспорт"), button -> exportSkin())
                 .bounds(start + 3 * (actionWidth + gap), height - 32, actionWidth, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("Назад"), button -> close())
+        addRenderableWidget(Button.builder(Component.literal("Назад"), button -> onClose())
                 .bounds(start + 4 * (actionWidth + gap), height - 32, actionWidth, 20).build());
 
         List<Path> files = SkinStudioFiles.gallery();
@@ -189,7 +189,7 @@ public final class SkinStudioScreen extends Screen {
     }
 
     @Override
-    public void close() {
+    public void onClose() {
         Minecraft.getInstance().gui.setScreen(parent);
     }
 
