@@ -271,11 +271,15 @@ def restore_file_transaction(game_root, backup_dir, safety_parent="aura-restore-
         raise ValueError("Папка резервной копии отсутствует или является символической ссылкой")
 
     manifest_path = os.path.join(selected, MANIFEST_NAME)
+    if os.path.islink(manifest_path):
+        raise ValueError("Манифест резервной копии не может быть символической ссылкой")
     stage_root = os.path.join(root, ".aura-restore-stage-" + uuid.uuid4().hex)
     staged = []
     original_manifest = None
     try:
         if os.path.isfile(manifest_path):
+            if os.path.getsize(manifest_path) > 16 * 1024 * 1024:
+                raise ValueError("Манифест резервной копии слишком большой")
             with open(manifest_path, "r", encoding="utf-8") as stream:
                 original_manifest = json.load(stream)
             if (not isinstance(original_manifest, dict)
@@ -288,6 +292,7 @@ def restore_file_transaction(game_root, backup_dir, safety_parent="aura-restore-
                 if not isinstance(entry, dict) or not isinstance(entry.get("existed"), bool):
                     raise ValueError("Некорректная запись в резервной копии")
                 relative = normalize_relative_path(entry.get("path"))
+                _real_game_path(root, relative)
                 if relative.casefold() in seen:
                     raise ValueError("В резервной копии повторяется путь")
                 seen.add(relative.casefold())
@@ -327,10 +332,15 @@ def restore_file_transaction(game_root, backup_dir, safety_parent="aura-restore-
                         raise ValueError("В старой резервной копии найден небезопасный файл")
                     relative = os.path.relpath(source, selected).replace(os.sep, "/")
                     relative = normalize_relative_path(relative)
+                    _real_game_path(root, relative)
+                    if os.path.getsize(source) > MAX_TOTAL_SIZE:
+                        raise ValueError(f"Старый файл резервной копии слишком большой: {relative}")
                     destination = os.path.join(stage_root, *relative.split("/"))
                     os.makedirs(os.path.dirname(destination), exist_ok=True)
                     shutil.copy2(source, destination)
                     staged.append((relative, destination))
+                    if len(staged) > MAX_ARCHIVE_ENTRIES:
+                        raise ValueError("В старой резервной копии слишком много файлов")
             if not staged:
                 raise ValueError("В выбранной копии нет файлов для восстановления")
 
