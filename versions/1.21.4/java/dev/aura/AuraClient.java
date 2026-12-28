@@ -6,26 +6,18 @@ import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.option.KeyBinding;
-import net.minecraft.client.option.Perspective;
 import net.minecraft.client.util.InputUtil;
 import org.lwjgl.glfw.GLFW;
 
 /** Aura Client 1.21.4: общий набор меню, HUD, меток, локальных эффектов и компаньонов. */
 public class AuraClient implements ClientModInitializer {
     public static Config config;
-    public static KeyBinding zoomKey;
-    public static boolean freelook;
-    public static float lookYaw;
-    public static float lookPitch;
-
     private static final String CATEGORY = "key.category.aura.main";
     private static KeyBinding menuKey;
-    private static KeyBinding freelookKey;
     private static KeyBinding brightKey;
     private static KeyBinding sonarKey;
     private static KeyBinding markKey;
     private static KeyBinding graffitiKey;
-    private static Perspective previousPerspective;
     private boolean rightMouseDown;
 
     @Override
@@ -34,8 +26,6 @@ public class AuraClient implements ClientModInitializer {
         Packs.install();
         AuraScreen.applyTheme();
         menuKey = register("key.aura.menu", GLFW.GLFW_KEY_RIGHT_SHIFT);
-        zoomKey = register("key.aura.zoom", GLFW.GLFW_KEY_C);
-        freelookKey = register("key.aura.freelook", GLFW.GLFW_KEY_LEFT_ALT);
         brightKey = register("key.aura.bright", GLFW.GLFW_KEY_G);
         sonarKey = register("key.aura.sonar", GLFW.GLFW_KEY_V);
         markKey = register("key.aura.mark", GLFW.GLFW_KEY_M);
@@ -83,18 +73,7 @@ public class AuraClient implements ClientModInitializer {
             else if (client.currentScreen == null) client.setScreen(new AuraScreen());
         }
 
-        boolean wanted = config.freelookEnabled && freelookKey.isPressed()
-                && client.player != null && client.currentScreen == null;
-        if (wanted && !freelook) {
-            previousPerspective = client.options.getPerspective();
-            lookYaw = client.player.getYaw();
-            lookPitch = client.player.getPitch();
-            client.options.setPerspective(Perspective.THIRD_PERSON_BACK);
-            freelook = true;
-        } else if (!wanted && freelook) {
-            client.options.setPerspective(previousPerspective);
-            freelook = false;
-        }
+
 
         if (client.world != null && client.player != null) {
             while (brightKey.wasPressed()) {
