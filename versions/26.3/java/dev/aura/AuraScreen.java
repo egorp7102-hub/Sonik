@@ -67,9 +67,13 @@ public final class AuraScreen extends Screen {
         addScrollable(toggle("EMF: Entity Models", () -> AuraClient.config.entityModels,
                 value -> AuraClient.config.entityModels = value, right, featureY + 115));
 
+        int footerY = featureY + 8 * 23 + 4;
+        this.addRenderableWidget(Button.builder(Component.literal("Ресурспаки Aura"),
+                button -> Minecraft.getInstance().gui.setScreen(new AuraPacksScreen(this)))
+                .bounds(this.width / 2 - 215, footerY, 210, 20).build());
         this.addRenderableWidget(Button.builder(Component.literal("Закрыть"),
                 button -> Minecraft.getInstance().gui.setScreen(null))
-                .bounds(this.width / 2 - 105, featureY + 8 * 23 + 4, 210, 20).build());
+                .bounds(this.width / 2 + 5, footerY, 210, 20).build());
     }
 
     private void addScrollable(Button button) {
