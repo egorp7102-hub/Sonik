@@ -3557,9 +3557,9 @@ class AuraLauncher:
                         os.makedirs(DATA_DIR, exist_ok=True)
                         with open(ERROR_LOG_FILE, "a", encoding="utf-8") as error_log:
                             error_log.write(
-                                "\\n" + "=" * 72 + "\\n"
-                                + time.strftime("%Y-%m-%d %H:%M:%S") + "\\n"
-                                + f"Задача: {text}\\n"
+                                "\n" + "=" * 72 + "\n"
+                                + time.strftime("%Y-%m-%d %H:%M:%S") + "\n"
+                                + f"Задача: {text}\n"
                                 + details
                             )
                     except OSError:
@@ -3568,8 +3568,8 @@ class AuraLauncher:
                     self._finish_task(status_message, "#F87171")
                     messagebox.showerror(
                         "Aura — произошла ошибка",
-                        f"{error}\\n\\n"
-                        "Подробный отчёт сохранён в файл:\\n"
+                        f"{error}\n\n"
+                        "Подробный отчёт сохранён в файл:\n"
                         f"{ERROR_LOG_FILE}",
                     )
                     if on_error:
