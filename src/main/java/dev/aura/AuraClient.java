@@ -50,6 +50,7 @@ public class AuraClient implements ClientModInitializer {
         Addons.register();
         TitleSkin.register();
         Target.register();
+        HitSound.register();
         LivingEntityFeatureRendererRegistrationCallback.EVENT.register((type, renderer, helper, context) -> {
             if (renderer instanceof PlayerEntityRenderer<?> player) {
                 helper.register(new CosmeticsFeature(player));
