@@ -7128,7 +7128,7 @@ class AuraLauncher:
             return f"Игра запущена ({nick} / {acc_type}){note}"
 
         self._start_task(f"Подготовка к запуску для {nick}...", task)
-    def _journal_load():
+    def _journal_load(self):
         try:
             with open(JOURNAL_FILE, "r", encoding="utf-8") as f:
                 data = json.load(f)
