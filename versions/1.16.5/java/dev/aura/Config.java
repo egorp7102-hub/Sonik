@@ -18,6 +18,11 @@ public final class Config {
     public boolean showCoordinates = false;
     public boolean showFps = false;
     public boolean showKeys = false;
+    public boolean showTarget = true;
+    public boolean fullBright = false;
+    public boolean auraParticles = false;
+    public boolean hitParticles = true;
+    public boolean hitSound = false;
 
     public static Config load() {
         if (Files.isRegularFile(FILE)) {
