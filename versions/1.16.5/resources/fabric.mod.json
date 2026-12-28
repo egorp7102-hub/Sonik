@@ -10,6 +10,9 @@
       "dev.aura.AuraClient"
     ]
   },
+  "mixins": [
+    "aura.1.16.5.mixins.json"
+  ],
   "depends": {
     "fabricloader": ">=0.20.1",
     "minecraft": "~1.16.5",
