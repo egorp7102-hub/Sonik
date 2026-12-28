@@ -20,6 +20,7 @@ public final class Config {
     public int particleStyle = 0;
     public boolean smoothBoot = false;
     public boolean dynamicCrosshair = false;
+    public boolean minimap = false;
 
     public static Config load() {
         if (Files.isRegularFile(FILE)) {
