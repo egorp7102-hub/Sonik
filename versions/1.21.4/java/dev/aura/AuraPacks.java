@@ -60,10 +60,6 @@ public final class AuraPacks {
                     "https://modrinth.com/resourcepack/dark-smooth-gui", false,
                     "Тёмное оформление игровых окон и интерфейса.",
                     "1.21.4", "1.21.11", "26.3"),
-            new Pack("Mickey Joe's Barely Default", "mickey-joes-relatively-improved-default",
-                    "https://modrinth.com/project/mickey-joes-relatively-improved-default", false,
-                    "Для полного набора моделей могут потребоваться дополнительные возможности EMF/ETF.",
-                    "1.21.4", "1.21.11", "26.3"),
             new Pack("GUI PurpleOLED", "gui-purpleoled",
                     "https://modrinth.com/resourcepack/gui-purpleoled", false,
                     "Фиолетовый тёмный OLED-интерфейс.",
@@ -80,14 +76,6 @@ public final class AuraPacks {
                     "https://modrinth.com/resourcepack/skyinventorybackground", true,
                     "Только официальная страница автора: скачай архив оттуда и помести его в resourcepacks.",
                     "1.21.4", "1.21.11"),
-            new Pack("Fresh Animations", "fresh-animations",
-                    "https://modrinth.com/resourcepack/fresh-animations", false,
-                    "Для анимаций существ нужны OptiFine или полноценные EMF + ETF.",
-                    "1.16.5", "1.21.4", "1.21.11", "26.3"),
-            new Pack("Fresh Animations: Player Extension", "fa-player-extension",
-                    "https://modrinth.com/resourcepack/fa-player-extension", false,
-                    "Требует Fresh Animations и полноценные EMF + ETF; облегчённые Aura-аналоги их не заменяют.",
-                    "1.21.4", "1.21.11", "26.3"),
             new Pack("CozyUI+", "cozyui-plus",
                     "https://modrinth.com/resourcepack/cozyui-plus", false,
                     "HD-интерфейс; автор указывает поддержку Minecraft 1.20+.",
@@ -96,10 +84,6 @@ public final class AuraPacks {
                     "https://modrinth.com/resourcepack/visual-effects-plus", false,
                     "Для атмосферных эффектов требуется Polytone.",
                     "1.21.11", "26.3"),
-            new Pack("Clayful 512x", "clayful-512x",
-                    "https://modrinth.com/modpack/clayful-512x", true,
-                    "Только официальная страница автора; это демо/альфа 512x, не полный готовый пак.",
-                    "1.16.5", "1.21.4", "1.21.11", "26.3")
     ));
 
     private AuraPacks() {}
