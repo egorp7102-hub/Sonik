@@ -24,6 +24,7 @@ public final class InventoryTools {
     private static final Deque<Swap> PENDING = new ArrayDeque<>();
     private static int activeSyncId = -1;
     private static boolean sorting;
+    private static long lastAutoRefillTick = Long.MIN_VALUE;
 
     private InventoryTools() {}
 
@@ -55,11 +56,11 @@ public final class InventoryTools {
             return;
         }
 
-        // PlayerScreenHandler: 10..36 = main inventory, 37..45 = hotbar.
+        // PlayerScreenHandler: 9..35 = main inventory, 36..44 = hotbar; offhand is left untouched.
         int[] slotIds = new int[36];
         List<String> current = new ArrayList<>(36);
         int index = 0;
-        for (int slot = 10; slot <= 45; slot++) {
+        for (int slot = 9; slot <= 44; slot++) {
             slotIds[index++] = slot;
             current.add(sortKey(handler.slots.get(slot).getStack()));
         }
@@ -99,6 +100,7 @@ public final class InventoryTools {
 
     /** Processes one slot swap per client tick to avoid sending a burst of clicks. */
     public static void tick(MinecraftClient client) {
+        tickAutoRefill(client);
         if (!sorting) return;
         if (client == null || client.player == null || client.interactionManager == null) {
             cancel();
@@ -130,6 +132,46 @@ public final class InventoryTools {
             activeSyncId = -1;
             Notifications.show(client, "Инвентарь отсортирован");
         }
+    }
+
+    /**
+     * Refills a low selected hotbar stack from the main inventory.
+     * Uses normal slot clicks and only runs while no screen is open.
+     */
+    private static void tickAutoRefill(MinecraftClient client) {
+        if (AuraClient.config == null || !AuraClient.config.inventoryAutoRefill
+                || sorting || client == null || client.player == null
+                || client.world == null || client.interactionManager == null
+                || client.currentScreen != null || client.player.isUsingItem()) return;
+        long now = client.world.getTime();
+        if (now - lastAutoRefillTick < 12) return;
+
+        ScreenHandler handler = client.player.currentScreenHandler;
+        if (!(handler instanceof PlayerScreenHandler) || handler.slots.size() < 46
+                || !handler.getCursorStack().isEmpty()) return;
+
+        int hotbarSlot = 36 + client.player.getInventory().getSelectedSlot();
+        ItemStack selected = handler.slots.get(hotbarSlot).getStack();
+        if (selected.isEmpty() || selected.getCount() > 4
+                || selected.getCount() >= selected.getMaxCount()) return;
+
+        int sourceSlot = -1;
+        int sourceCount = 0;
+        for (int slot = 9; slot <= 35; slot++) {
+            ItemStack candidate = handler.slots.get(slot).getStack();
+            if (!candidate.isEmpty() && ItemStack.areItemsAndComponentsEqual(candidate, selected)
+                    && candidate.getCount() > sourceCount) {
+                sourceSlot = slot;
+                sourceCount = candidate.getCount();
+            }
+        }
+        if (sourceSlot < 0) return;
+
+        lastAutoRefillTick = now;
+        client.interactionManager.clickSlot(handler.syncId, sourceSlot, 0, SlotActionType.PICKUP, client.player);
+        client.interactionManager.clickSlot(handler.syncId, hotbarSlot, 0, SlotActionType.PICKUP, client.player);
+        client.interactionManager.clickSlot(handler.syncId, sourceSlot, 0, SlotActionType.PICKUP, client.player);
+        Notifications.show(client, "Хотбар пополнен");
     }
 
     private static void cancel() {
