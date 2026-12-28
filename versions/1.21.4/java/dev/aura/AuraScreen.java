@@ -219,6 +219,7 @@ public class AuraScreen extends Screen {
         switch (tab) {
             case 0 -> {
                 list(out, "Анимация рук (Punchy!)", "Стиль замаха предмета от первого лица", new String[]{"обычная", "слэш", "рубящий", "тычок", "вращение", "старый стиль"}, () -> Math.floorMod(c.swingAnim, 6), v -> c.swingAnim = v);
+                toggle(out, "Dynamic Crosshair", "Прицел раскрывается при движении, прыжке и наведении на сущность", () -> c.dynamicCrosshair, () -> c.dynamicCrosshair = !c.dynamicCrosshair);
                 list(out, "Сила анимации рук", "Насколько сильно меняется замах", new String[]{"слабая", "обычная", "сильная"}, () -> Math.floorMod(c.swingPower, 3), v -> c.swingPower = v);
                 toggle(out, "Карточка цели", "Показывает имя и здоровье последней атакованной цели", () -> c.targetCard, () -> c.targetCard = !c.targetCard);
                 list(out, "Эффект удара", "Локальные частицы при атаке", new String[]{"нет", "искры", "сердца"},
@@ -238,6 +239,7 @@ public class AuraScreen extends Screen {
                 open(out, "Косметика", "Настроить только поддерживаемые частицы и компаньона", () -> client.setScreen(new CosmeticsScreen(this)));
             }
             case 2 -> {
+                toggle(out, "Физика предметов (Physics Mod)", "Выброшенные предметы лежат плашмя и вращаются в воздухе", () -> c.itemPhysics, () -> c.itemPhysics = !c.itemPhysics);
                 toggle(out, "Aura Map / Minimap", "Встроенная карта местности в углу экрана", () -> c.minimap, () -> c.minimap = !c.minimap);
                 toggle(out, "LambDynamicLights", "Свет от светящихся предметов в руке и рядом", () -> c.dynamicLights, () -> c.dynamicLights = !c.dynamicLights);
                 toggle(out, "ETF: варианты текстур Aura", "Дополнительные варианты текстур существ _aura_1…_aura_8", () -> c.entityTextures, () -> c.entityTextures = !c.entityTextures);
