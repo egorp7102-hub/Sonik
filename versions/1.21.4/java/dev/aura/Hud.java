@@ -267,10 +267,50 @@ public final class Hud {
         return colors[Math.floorMod(AuraClient.config.crosshairColor, colors.length)];
     }
 
+    private static float dynamicCrosshairSpread;
+    private static long crosshairUpdateNanos;
+
     public static void crosshair(DrawContext context, int style) {
+        MinecraftClient client = MinecraftClient.getInstance();
+        float targetSpread = 0.0f;
+        boolean entityTarget = false;
+        if (AuraClient.config.dynamicCrosshair && client.player != null) {
+            targetSpread += (float) Math.min(3.5, client.player.getVelocity().horizontalLength() * 8.0);
+            if (client.player.isSprinting()) targetSpread += 1.0f;
+            if (!client.player.isOnGround()) targetSpread += 0.75f;
+            if (client.crosshairTarget instanceof net.minecraft.util.hit.EntityHitResult) {
+                targetSpread += 1.5f;
+                entityTarget = true;
+            } else if (client.crosshairTarget instanceof net.minecraft.util.hit.BlockHitResult) {
+                targetSpread += 0.4f;
+            }
+            if (client.options.attackKey.isPressed()) targetSpread += 0.8f;
+        }
+
+        long now = System.nanoTime();
+        if (crosshairUpdateNanos == 0L) crosshairUpdateNanos = now;
+        float elapsed = Math.max(0.0f, Math.min(0.1f, (now - crosshairUpdateNanos) / 1_000_000_000.0f));
+        crosshairUpdateNanos = now;
+        float easing = 1.0f - (float) Math.exp(-elapsed * 14.0f);
+        dynamicCrosshairSpread += (targetSpread - dynamicCrosshairSpread) * easing;
+
         int x = context.getScaledWindowWidth() / 2;
         int y = context.getScaledWindowHeight() / 2;
-        int color = 0xFFB48CFF;
+        int color = entityTarget ? 0xFFFF7777 : 0xFFB48CFF;
+        if (style == 0) {
+            if (dynamicCrosshairSpread < 0.05f) {
+                context.fill(x - 5, y, x + 6, y + 1, 0xFFFFFFFF);
+                context.fill(x, y - 5, x + 1, y + 6, 0xFFFFFFFF);
+            } else {
+                int gap = 2 + Math.round(dynamicCrosshairSpread);
+                int arm = 4 + Math.round(dynamicCrosshairSpread * 0.5f);
+                context.fill(x - gap - arm, y, x - gap, y + 1, color);
+                context.fill(x + gap + 1, y, x + gap + arm + 1, y + 1, color);
+                context.fill(x, y - gap - arm, x + 1, y - gap, color);
+                context.fill(x, y + gap + 1, x + 1, y + gap + arm + 1, color);
+            }
+            return;
+        }
         if (style == 4) {
             int[] rows = AuraClient.config.crosshairRows;
             for (int row = 0; row < rows.length; row++) {
@@ -283,10 +323,10 @@ public final class Hud {
         } else if (style == 1) {
             context.fill(x - 1, y - 1, x + 1, y + 1, color);
         } else if (style == 2) {
-            context.fill(x - 6, y, x - 2, y + 1, color);
-            context.fill(x + 3, y, x + 7, y + 1, color);
-            context.fill(x, y - 6, x + 1, y - 2, color);
-            context.fill(x, y + 3, x + 1, y + 7, color);
+            int spread = Math.round(dynamicCrosshairSpread);\n            context.fill(x - 6 - spread, y, x - 2 - spread, y + 1, color);
+            context.fill(x + 3 + spread, y, x + 7 + spread, y + 1, color);
+            context.fill(x, y - 6 - spread, x + 1, y - 2 - spread, color);
+            context.fill(x, y + 3 + spread, x + 1, y + 7 + spread, color);
         } else {
             context.fill(x - 4, y - 4, x + 5, y - 3, color);
             context.fill(x - 4, y + 4, x + 5, y + 5, color);
