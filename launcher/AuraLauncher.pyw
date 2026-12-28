@@ -4113,6 +4113,23 @@ class AuraLauncher:
         self._save_settings()
         return answer
 
+    def download_minecraft_version(self):
+        """Скачивает чистые файлы выбранной версии Minecraft в папку Aura."""
+        selected_version = str(self.mc_ver_var.get() or self.mc_ver).strip()
+        if not selected_version:
+            messagebox.showwarning("Скачать версию", "Сначала выбери версию Minecraft.")
+            return
+
+        def task():
+            callback = self._progress_callback()
+            minecraft_launcher_lib.install.install_minecraft_version(
+                selected_version, self.mc_dir, callback=callback
+            )
+            self.root.after(0, self._refresh_versions)
+            return f"Minecraft {selected_version} скачан"
+
+        self._start_task(f"Скачивание Minecraft {selected_version}...", task)
+
     def install_fabric(self):
         self._ask_boost()
 
@@ -5721,6 +5738,8 @@ class AuraLauncher:
         self.install_btn = self._small_button(buttons, f"Установить Fabric {self.mc_ver}", self.install_fabric,
                                               bg="#6B32E8")
         self.install_btn.pack(side="left")
+        self._small_button(buttons, "Скачать версию", self.download_minecraft_version,
+                           bg="#3B3566").pack(side="left", padx=(8, 0))
         self._small_button(buttons, "Папка модов", self.open_mods_folder).pack(side="left", padx=(8, 0))
         tk.Label(card, text="Fabric ставится вместе с Fabric API, а клиент Aura кладётся в папку модов автоматически. У каждой версии свои моды и настройки.",
                  font=("Segoe UI", 9), fg="#8F86B8", bg=CARD_BG, wraplength=560, justify="left").pack(
