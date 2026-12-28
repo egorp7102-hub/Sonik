@@ -256,7 +256,7 @@ def restore_file_transaction(game_root, backup_dir, safety_parent="aura-restore-
     if os.path.islink(raw_selected):
         raise ValueError("Папка резервной копии не может быть символической ссылкой")
     selected = os.path.realpath(raw_selected)
-    if backup_parent not in ("aura-import-backups", "aura-restore-safety"):
+    if backup_parent not in ("aura-import-backups", "aura-restore-safety", "aura-recovery-points"):
         raise ValueError("Недопустимая папка источника резервной копии")
     backup_base = os.path.join(root, backup_parent)
     if os.path.islink(backup_base):
@@ -349,7 +349,7 @@ def recover_prepared_transactions(game_root):
     root = os.path.realpath(os.path.abspath(game_root))
     pending = []
     errors = []
-    for parent_name in ("aura-import-backups", "aura-restore-safety"):
+    for parent_name in ("aura-import-backups", "aura-restore-safety", "aura-recovery-points"):
         parent = os.path.join(root, parent_name)
         if os.path.islink(parent):
             errors.append(f"{parent_name}: папка является символической ссылкой")
