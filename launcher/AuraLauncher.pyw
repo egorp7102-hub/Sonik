@@ -30,6 +30,7 @@ from cloud_sync import (
     ensure_cloud_root, list_snapshots, publish_settings_snapshot,
     sync_backup_archive, write_game_cloud_link,
 )
+from cloud_api import AuraCloudApi, AuraCloudError
 
 try:
     from PIL import Image, ImageTk
@@ -4891,10 +4892,14 @@ class AuraLauncher:
              self.export_modpack),
             ("Импортировать сборку", "Установить содержимое совместимой сборки из ZIP.",
              self.import_modpack),
-            ("Папка Aura Cloud", "Выбрать папку облачного диска, например синхронизируемую папку OneDrive или Google Drive.",
-             self.choose_cloud_folder),
-            ("Синхронизировать резервную копию", "Сохранить настройки Aura и ZIP-резервную копию в общей облачной папке.",
+            ("Аккаунт Aura Cloud", "Создать аккаунт или войти на собственный сервер Aura Cloud.",
+             self.cloud_account),
+            ("Синхронизировать резервную копию", "Отправить настройки и ZIP-архив в облако Aura Cloud.",
              self.sync_backup_to_cloud),
+            ("Скачать копию с сервера", "Выбрать резервную копию своего аккаунта и восстановить игру.",
+             self.restore_cloud_backup),
+            ("Папка OneDrive / Google Drive", "Дополнительная синхронизация через папку облачного диска.",
+             self.choose_cloud_folder),
         ]
         for title, description, command in rows:
             row = tk.Frame(card, bg=CARD_BG)
@@ -5283,17 +5288,13 @@ class AuraLauncher:
         finally:
             shutil.rmtree(stage_root, ignore_errors=True)
 
-    def restore_game_backup(self):
-        cloud_backups = os.path.join(self._load_extra_settings().get("cloud_folder", ""), "backups")
-        source = filedialog.askopenfilename(
-            parent=self.root,
-            initialdir=cloud_backups if os.path.isdir(cloud_backups) else self.game_dir,
-            filetypes=[("ZIP архив", "*.zip")],
-        )
-        if not source:
+
+    def _restore_backup_file(self, source):
+        if not source or not os.path.isfile(source):
             return
         if not messagebox.askyesno(
-            "Aura Backup", "Проверить архив и восстановить файлы? Перед заменой текущих файлов будет создана отдельная страховочная копия.",
+            "Aura Backup",
+            "Проверить архив и восстановить файлы? Перед заменой текущих файлов будет создана отдельная страховочная копия.",
             parent=self.root,
         ):
             return
@@ -5309,6 +5310,43 @@ class AuraLauncher:
         except (OSError, zipfile.BadZipFile, ValueError, RuntimeError) as exc:
             messagebox.showerror("Aura Backup", f"Архив не удалось восстановить: {exc}", parent=self.root)
 
+    def restore_game_backup(self):
+        cloud_backups = os.path.join(self._load_extra_settings().get("cloud_folder", ""), "backups")
+        source = filedialog.askopenfilename(
+            parent=self.root,
+            initialdir=cloud_backups if os.path.isdir(cloud_backups) else self.game_dir,
+            filetypes=[("ZIP архив", "*.zip")],
+        )
+        self._restore_backup_file(source)
+
+    def restore_cloud_backup(self):
+        try:
+            api = self._cloud_api(required=True)
+            backups = api.list_backups()
+            if not backups:
+                messagebox.showinfo("Aura Cloud", "На сервере пока нет резервных копий.", parent=self.root)
+                return
+            choices = backups[:20]
+            lines = [
+                f"{index + 1}. {item.get('name', 'aura-backup.zip')} — "
+                f"{item.get('deviceName', 'устройство')} — "
+                f"{time.strftime('%d.%m.%Y %H:%M', time.localtime(item.get('createdAt', 0) / 1000))}"
+                for index, item in enumerate(choices)
+            ]
+            selection = simpledialog.askinteger(
+                "Aura Cloud",
+                "Выбери номер резервной копии:\n\n" + "\n".join(lines),
+                minvalue=1, maxvalue=len(choices), parent=self.root,
+            )
+            if selection is None:
+                return
+            item = choices[selection - 1]
+            safe_name = os.path.basename(str(item.get("name", "aura-backup.zip")))
+            destination = os.path.join(DATA_DIR, "aura_cloud_downloads", item["id"] + "-" + safe_name)
+            api.download_backup(item["id"], destination)
+            self._restore_backup_file(destination)
+        except (OSError, AuraCloudError, KeyError) as exc:
+            messagebox.showerror("Aura Cloud", f"Не удалось скачать резервную копию: {exc}", parent=self.root)
     def restore_modpack_import_backup(self):
         """Восстанавливает исходное состояние до импорта, включая удаление новых файлов сборки."""
         backup_root = os.path.join(self.game_dir, "aura-import-backups")
@@ -5413,19 +5451,108 @@ class AuraLauncher:
             )
         except (OSError, zipfile.BadZipFile, ValueError, RuntimeError) as exc:
             messagebox.showerror("Aura Modpacks", f"Не удалось импортировать сборку: {exc}", parent=self.root)
-    def _write_cloud_link_for_game(self, quiet=False):
-        """Передаёт Fabric-моду текущий путь к общей папке Aura Cloud."""
-        folder = self._load_extra_settings().get("cloud_folder")
-        if not folder:
+
+    def _cloud_session_paths(self):
+        session_file = os.path.join(DATA_DIR, "aura_cloud_session.json")
+        device_file = os.path.join(DATA_DIR, "aura_cloud_device_id")
+        return session_file, device_file
+
+    def _cloud_api(self, required=True):
+        session_file, device_file = self._cloud_session_paths()
+        if not os.path.isfile(session_file):
+            if required:
+                raise AuraCloudError("Сначала войди в аккаунт Aura Cloud.")
             return None
         try:
-            root = ensure_cloud_root(folder)
-            link = write_game_cloud_link(self.game_dir, root)
-            return link
-        except (OSError, ValueError) as exc:
-            if not quiet:
-                self._set_status(f"Aura Cloud: {exc}", "#F87171")
+            api = AuraCloudApi.from_session_file(session_file)
+            api.device_file = __import__("pathlib").Path(device_file)
+            return api
+        except AuraCloudError:
+            if required:
+                raise
             return None
+
+    def cloud_account(self):
+        session_file, device_file = self._cloud_session_paths()
+        api = self._cloud_api(required=False)
+        if api is not None:
+            try:
+                account = api.account()
+                if messagebox.askyesno(
+                    "Аккаунт Aura Cloud",
+                    f"Вход выполнен: {account.get('username', 'аккаунт')}. Выйти из аккаунта?",
+                    parent=self.root,
+                ):
+                    api.logout(self.game_dir)
+                    self._set_status("Выполнен выход из Aura Cloud", "#4ADE80")
+                    messagebox.showinfo("Aura Cloud", "Локальная сессия завершена.", parent=self.root)
+                return
+            except AuraCloudError:
+                pass
+
+        settings = self._load_extra_settings()
+        server_url = simpledialog.askstring(
+            "Aura Cloud",
+            "Введи HTTPS-адрес своего сервера Aura Cloud:",
+            initialvalue=settings.get("cloud_api_url", "https://"),
+            parent=self.root,
+        )
+        if not server_url:
+            return
+        username = simpledialog.askstring(
+            "Aura Cloud", "Логин (3–24 символа):", parent=self.root
+        )
+        if not username:
+            return
+        password = simpledialog.askstring(
+            "Aura Cloud", "Пароль (минимум 12 символов):", show="*", parent=self.root
+        )
+        if not password:
+            return
+        create_account = messagebox.askyesnocancel(
+            "Aura Cloud",
+            "Создать новый аккаунт?\n\nДа — регистрация.\nНет — войти в существующий аккаунт.",
+            parent=self.root,
+        )
+        if create_account is None:
+            return
+        try:
+            api = AuraCloudApi(server_url, session_file, device_file)
+            account = api.register(username, password) if create_account else api.login(username, password)
+            self._save_extra_settings({"cloud_api_url": api.base_url})
+            link = api.link_game_instance(self.game_dir)
+            self._set_status(f"Aura Cloud: вход выполнен ({account['username']})", "#4ADE80")
+            messagebox.showinfo(
+                "Aura Cloud",
+                f"Готово! Аккаунт: {account['username']}\n\n"
+                "Сессия защищена токеном. Пароль не сохраняется.\n"
+                f"Игровой клиент подключён через:\n{link}\n\n"
+                "Теперь можно синхронизировать настройки и резервные копии между компьютерами.",
+                parent=self.root,
+            )
+        except (OSError, AuraCloudError) as exc:
+            messagebox.showerror("Aura Cloud", f"Не удалось войти: {exc}", parent=self.root)
+
+    def _write_cloud_link_for_game(self, quiet=False):
+        """Связывает Fabric-клиент с серверным аккаунтом и, при желании, папкой облака."""
+        settings = self._load_extra_settings()
+        links = []
+        folder = settings.get("cloud_folder")
+        if folder and os.path.isdir(folder):
+            try:
+                root = ensure_cloud_root(folder)
+                links.append(write_game_cloud_link(self.game_dir, root))
+            except (OSError, ValueError) as exc:
+                if not quiet:
+                    self._set_status(f"Aura Cloud: {exc}", "#F87171")
+        api = self._cloud_api(required=False)
+        if api is not None:
+            try:
+                links.append(api.link_game_instance(self.game_dir))
+            except (OSError, AuraCloudError) as exc:
+                if not quiet:
+                    self._set_status(f"Aura Cloud: {exc}", "#F87171")
+        return links[-1] if links else None
 
     def choose_cloud_folder(self):
         folder = filedialog.askdirectory(
@@ -5438,79 +5565,80 @@ class AuraLauncher:
             cloud_root = ensure_cloud_root(folder)
             self._save_extra_settings({"cloud_folder": cloud_root})
             link = write_game_cloud_link(self.game_dir, cloud_root)
-            self._set_status("Aura Cloud подключён", "#4ADE80")
+            api = self._cloud_api(required=False)
+            if api is not None:
+                link = api.link_game_instance(self.game_dir)
+            self._set_status("Папка Aura Cloud подключена", "#4ADE80")
             messagebox.showinfo(
                 "Aura Cloud",
-                "Папка Aura Cloud подготовлена. Войди в OneDrive или Google Drive через их официальное приложение "
-                "и дождись синхронизации папки. Настройки игры и архивы будут доступны на других компьютерах, "
-                "где выбрана эта же облачная папка. Aura не запрашивает и не хранит пароль от облачного аккаунта.\n\n"
+                "Дополнительная папка для синхронизации готова.\n\n"
                 f"Общая папка:\n{cloud_root}\n\n"
                 f"Подключение игры записано в:\n{link}",
                 parent=self.root,
             )
-        except (OSError, ValueError) as exc:
+        except (OSError, ValueError, AuraCloudError) as exc:
             messagebox.showerror("Aura Cloud", f"Не удалось подключить папку: {exc}", parent=self.root)
 
     def sync_backup_to_cloud(self):
         settings = self._load_extra_settings()
-        folder = settings.get("cloud_folder")
-        if not folder or not os.path.isdir(folder):
-            messagebox.showinfo(
-                "Aura Cloud",
-                "Сначала выбери папку, которую синхронизирует OneDrive, Google Drive или другое облачное приложение.",
-                parent=self.root,
-            )
-            return
-
         source = settings.get("last_backup")
         if not source or not os.path.isfile(source):
             source = filedialog.askopenfilename(
                 parent=self.root,
-                initialdir=os.path.join(folder, "backups") if os.path.isdir(os.path.join(folder, "backups")) else folder,
                 filetypes=[("ZIP архив", "*.zip")],
             )
+        if source and not os.path.isfile(source):
+            source = None
 
-        try:
-            cloud_root = ensure_cloud_root(folder)
-            self._save_extra_settings({"cloud_folder": cloud_root})
-            write_game_cloud_link(self.game_dir, cloud_root)
-
-            config_path = os.path.join(self.game_dir, "config", "aura.json")
-            snapshot_path = None
-            settings_error = None
+        completed = []
+        failures = []
+        api = self._cloud_api(required=False)
+        if api is not None:
             try:
+                self._write_cloud_link_for_game(quiet=True)
+                config_path = os.path.join(self.game_dir, "config", "aura.json")
+                saved = api.save_settings(config_path, self.mc_ver)
+                completed.append("настройки сохранены на сервере")
+                if source:
+                    backup = api.upload_backup(source)
+                    completed.append("ZIP-копия загружена на сервер")
+                devices = api.list_devices()
+                self._save_extra_settings({"cloud_api_url": api.base_url})
+                completed.append(f"устройств в аккаунте: {len(devices)}")
+            except (OSError, AuraCloudError) as exc:
+                failures.append("сервер Aura Cloud: " + str(exc))
+
+        folder = settings.get("cloud_folder")
+        if folder and os.path.isdir(folder):
+            try:
+                cloud_root = ensure_cloud_root(folder)
+                write_game_cloud_link(self.game_dir, cloud_root)
+                self._save_extra_settings({"cloud_folder": cloud_root})
+                config_path = os.path.join(self.game_dir, "config", "aura.json")
                 device_id_path = os.path.join(self.game_dir, "config", "aura-cloud", "device-id")
-                snapshot_path = publish_settings_snapshot(
-                    cloud_root, config_path, self.mc_ver, device_id_path
-                )
-            except (OSError, ValueError) as exc:
-                settings_error = str(exc)
+                publish_settings_snapshot(cloud_root, config_path, self.mc_ver, device_id_path)
+                if source:
+                    sync_backup_archive(cloud_root, source)
+                completed.append("дополнительная копия отправлена в папку облака")
+                api = self._cloud_api(required=False)
+                if api is not None:
+                    api.link_game_instance(self.game_dir)
+            except (OSError, ValueError, AuraCloudError) as exc:
+                failures.append("папка облака: " + str(exc))
 
-            backup_path = None
-            if source:
-                backup_path = sync_backup_archive(cloud_root, source)
+        if not completed:
+            detail = "; ".join(failures) if failures else "Сначала войди в аккаунт Aura Cloud или выбери папку OneDrive/Google Drive."
+            messagebox.showinfo("Aura Cloud", detail, parent=self.root)
+            return
 
-            snapshots = list_snapshots(cloud_root)
-            parts = []
-            if snapshot_path:
-                parts.append("настройки Aura загружены")
-            elif settings_error:
-                parts.append("настройки не загружены: " + settings_error)
-            if backup_path:
-                parts.append("резервная копия загружена")
-            if not parts:
-                raise RuntimeError("Не найден aura.json или ZIP-архив для синхронизации")
-            self._set_status("Aura Cloud синхронизирован", "#4ADE80")
-            messagebox.showinfo(
-                "Aura Cloud",
-                "Готово. " + "; ".join(parts) + f".\nОблачных копий настроек: {len(snapshots)}.\n\n"
-                "Когда облачное приложение завершит загрузку, выбери ту же папку на другом компьютере "
-                "и открой Aura Cloud в игре, чтобы восстановить последнюю копию.",
-                parent=self.root,
-            )
-        except (OSError, ValueError, RuntimeError) as exc:
-            messagebox.showerror("Aura Cloud", f"Не удалось синхронизировать данные: {exc}", parent=self.root)
-
+        self._write_cloud_link_for_game(quiet=True)
+        self._set_status("Aura Cloud синхронизирован", "#4ADE80")
+        message = "Готово!\n\n" + "\n".join("• " + item for item in completed)
+        if source is None:
+            message += "\n\nZIP-архив не выбран; синхронизированы только настройки."
+        if failures:
+            message += "\n\nНе удалось выполнить часть действий:\n" + "\n".join(failures)
+        messagebox.showinfo("Aura Cloud", message, parent=self.root)
     def _build_about(self):
         page = tk.Frame(self.root, bg=PAGE_BG, highlightthickness=0)
         card = self._card(page)
