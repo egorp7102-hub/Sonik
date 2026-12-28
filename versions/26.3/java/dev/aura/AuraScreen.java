@@ -74,6 +74,9 @@ public final class AuraScreen extends Screen {
         this.addRenderableWidget(Button.builder(Component.literal("Закрыть"),
                 button -> Minecraft.getInstance().gui.setScreen(null))
                 .bounds(this.width / 2 + 5, footerY, 210, 20).build());
+        this.addRenderableWidget(Button.builder(Component.literal("Редактор скина"),
+                button -> Minecraft.getInstance().gui.setScreen(new SkinStudioScreen(this)))
+                .bounds(this.width / 2 - 105, footerY + 24, 210, 20).build());
     }
 
     private void addScrollable(Button button) {
