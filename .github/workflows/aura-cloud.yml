@@ -1,0 +1,33 @@
+name: Aura Cloud API
+on:
+  push:
+    branches: [main]
+    paths:
+      - "cloud/**"
+      - ".github/workflows/aura-cloud.yml"
+  pull_request:
+    paths:
+      - "cloud/**"
+      - ".github/workflows/aura-cloud.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Compile server
+        run: python -m py_compile cloud/server.py
+      - name: Run API tests
+        working-directory: cloud
+        run: python -m unittest -v test_server.py
