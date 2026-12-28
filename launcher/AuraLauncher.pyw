@@ -4893,7 +4893,7 @@ class AuraLauncher:
              self.import_modpack),
             ("Папка Aura Cloud", "Выбрать папку облачного диска, например синхронизируемую папку OneDrive или Google Drive.",
              self.choose_cloud_folder),
-            ("Синхронизировать резервную копию", "Скопировать последний ZIP-бэкап в выбранную облачную папку.",
+            ("Синхронизировать резервную копию", "Сохранить настройки Aura и ZIP-резервную копию в общей облачной папке.",
              self.sync_backup_to_cloud),
         ]
         for title, description, command in rows:
