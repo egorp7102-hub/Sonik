@@ -261,6 +261,8 @@ public class AuraScreen extends Screen {
                 toggle(out, "Границы чанка", "Объёмная рамка текущего чанка", () -> c.chunkBorders, () -> c.chunkBorders = !c.chunkBorders);
                 toggle(out, "Физика предметов", "Предметы лежат плоско и вращаются", () -> c.itemPhysics, () -> c.itemPhysics = !c.itemPhysics);
                 toggle(out, "LambDynamicLights", "Свет от факелов и светящихся предметов в руке и рядом", () -> c.dynamicLights, () -> c.dynamicLights = !c.dynamicLights);
+                toggle(out, "ETF: варианты текстур Aura", "Загружает дополнительные текстуры существ с суффиксом _aura_1…_aura_8", () -> c.entityTextures, () -> c.entityTextures = !c.entityTextures);
+                toggle(out, "EMF: модели Aura", "Применяет простой масштаб модели из aura/entity_models/<entity>.json", () -> c.entityModels, () -> c.entityModels = !c.entityModels);
                 list(out, "Погода", "Своя погода только у тебя", WEATHER, () -> c.weather, v -> c.weather = v);
                 toggle(out, "Кольцо при прыжке", "Анимированное кольцо частиц при отрыве от земли", () -> c.jumpRing, () -> c.jumpRing = !c.jumpRing);
                 list(out, "Цвет кольца прыжка", "Фиолетовый, белый или золотой", new String[]{"фиолетовый", "белый", "золотой"}, () -> Math.floorMod(c.jumpRingColor, 3), v -> c.jumpRingColor = v);
