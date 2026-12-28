@@ -281,7 +281,10 @@ public class AuraScreen extends Screen {
                 open(out, "Двигать HUD", "Перетащи поддерживаемые элементы HUD", () -> client.setScreen(new HudEditScreen()));
             }
             case 6 -> {
-                // Для этого порта нет надёжно реализованного зума и свободной камеры — не показываем пустые переключатели.
+                toggle(out, "Свободная камера", "Удерживай Left Alt: камера осматривает мир, не поворачивая персонажа",
+                        () -> c.freelookEnabled, () -> c.freelookEnabled = !c.freelookEnabled);
+                open(out, "Приближение (C)", "Удерживай C для приближения камеры", () ->
+                        Notifications.show(client, "Удерживай C для приближения камеры"));
             }
             case 7 -> {
                 toggle(out, "Здоровье над игроками", "Показывает здоровье видимых игроков рядом", () -> c.nameHealth, () -> c.nameHealth = !c.nameHealth);
