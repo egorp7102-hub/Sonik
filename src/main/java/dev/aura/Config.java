@@ -28,6 +28,7 @@ public class Config {
     public boolean dynamicCrosshair = false; // динамический разлёт прицела при движении и наведении
     public boolean smoothScrolling = true;   // плавная прокрутка меню Aura
     public boolean smoothSwapping = true;    // плавное изменение положения предмета при смене слота
+    public boolean smoothHud = true;         // плавное движение элементов HUD при перемещении
     public boolean directionHud = false;
     public boolean biomeHud = false;
     public boolean vitalsHud = false;
