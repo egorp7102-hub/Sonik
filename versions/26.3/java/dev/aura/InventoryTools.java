@@ -70,7 +70,7 @@ public final class InventoryTools {
 
     public static void tick(Minecraft client) {
         if (client == null || client.player == null || client.gameMode == null
-                || !AuraClient.config.inventoryProfiles || client.screen != null
+                || !AuraClient.config.inventoryProfiles || client.gui.screen() != null
                 || client.player.isUsingItem() || client.level == null) return;
         long now = client.level.getGameTime();
         if (now - lastRefillTick < 12) return;
