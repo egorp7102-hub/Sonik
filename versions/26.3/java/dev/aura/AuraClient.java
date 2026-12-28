@@ -78,6 +78,32 @@ public final class AuraClient implements ClientModInitializer {
             graphics.fill(cx - gap - 5, cy - 1, cx - gap, cy + 1, 0xFFE4C7FF);
             graphics.fill(cx + gap, cy - 1, cx + gap + 5, cy + 1, 0xFFE4C7FF);
         }
+        if (config.minimap && client.level != null) {
+            int right = client.getWindow().getGuiScaledWidth() - 12;
+            int top = 12;
+            int size = 78;
+            int left = right - size;
+            graphics.fill(left, top, right, top + size, 0xA0181028);
+            graphics.fill(left + 1, top + 1, right - 1, top + size - 1, 0x70221B35);
+            int cx = left + size / 2;
+            int cy = top + size / 2;
+            graphics.fill(cx - 2, cy - 2, cx + 3, cy + 3, 0xFFBFA0FF);
+            double yaw = Math.toRadians(client.player.getYRot());
+            double sin = Math.sin(yaw);
+            double cos = Math.cos(yaw);
+            double range = 80.0;
+            for (net.minecraft.client.player.AbstractClientPlayer other : client.level.players()) {
+                if (other == client.player) continue;
+                double dx = other.getX() - client.player.getX();
+                double dz = other.getZ() - client.player.getZ();
+                double side = dx * cos + dz * sin;
+                double forward = -dx * sin + dz * cos;
+                int px = cx + (int) Math.round(side / range * 32.0);
+                int py = cy - (int) Math.round(forward / range * 32.0);
+                if (px < left + 3 || px > right - 4 || py < top + 3 || py > top + size - 4) continue;
+                graphics.fill(px - 2, py - 2, px + 3, py + 3, 0xFFFF7070);
+            }
+        }
         // Key-state visualization is omitted until the Fabric SDL input API is verified.
     }
     private static void tickParticles(Minecraft client) {
