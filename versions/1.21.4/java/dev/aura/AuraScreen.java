@@ -226,13 +226,15 @@ public class AuraScreen extends Screen {
                 toggle(out, "Красные края", "Края экрана подсвечиваются при получении урона", () -> c.hurtEdge, () -> c.hurtEdge = !c.hurtEdge);
                 toggle(out, "Вспышка подбора", "Короткая вспышка при подборе предметов", () -> c.pickupFlash, () -> c.pickupFlash = !c.pickupFlash);
                 open(out, "Бой и обзор", "Дополнительные настройки совместимых боевых эффектов", () -> client.setScreen(new CombatScreen()));
-            }            case 1 -> {
+            }
+            case 1 -> {
                 list(out, "Нимб, аура, след", "Локальные частицы вокруг персонажа", PARTICLES,
                         () -> Math.floorMod(c.cosmetic, PARTICLES.length), v -> c.cosmetic = v);
                 list(out, "Компаньон-частицы", "Локальный эффект-компаньон рядом с игроком", Pets.NAMES,
                         () -> Math.floorMod(c.petType, Pets.NAMES.length), v -> c.petType = v);
                 open(out, "Косметика", "Настроить только поддерживаемые частицы и компаньона", () -> client.setScreen(new CosmeticsScreen(this)));
-            }            case 2 -> {
+            }
+            case 2 -> {
                 toggle(out, "Светлячки ночью", "Локальные светящиеся частицы ночью", () -> c.fireflies, () -> c.fireflies = !c.fireflies);
                 toggle(out, "Пыль в пещерах", "Локальные частицы пыли в тёмных пещерах", () -> c.caveDust, () -> c.caveDust = !c.caveDust);
                 toggle(out, "Падающие листья", "Локальные частицы рядом с листвой", () -> c.fallingLeaves, () -> c.fallingLeaves = !c.fallingLeaves);
@@ -251,14 +253,16 @@ public class AuraScreen extends Screen {
                     if (client.player != null) Fx3D.sonar(client.player.getX(), client.player.getY() + 0.2, client.player.getZ());
                     close();
                 });
-            }            case 3 -> {
+            }
+            case 3 -> {
                 list(out, "Цвет экрана", "Локальный цветовой фильтр поверх изображения", TONES, () -> c.screenTone, v -> c.screenTone = v);
                 list(out, "Сила цвета", "Интенсивность цветового фильтра", STRENGTH, () -> c.toneStrength, v -> c.toneStrength = v);
                 toggle(out, "Тёмные края", "Локальная виньетка по краям экрана", () -> c.vignette, () -> c.vignette = !c.vignette);
                 toggle(out, "Полная яркость (G)", "Локальное ночное зрение для повышения видимости", () -> c.fullBright, () -> c.fullBright = !c.fullBright);
                 toggle(out, "Уровень освещения", "Показывает свет блока и неба в HUD", () -> c.lightLevel, () -> c.lightLevel = !c.lightLevel);
                 open(out, "Атмосфера", "Настройки локальных частиц атмосферы", () -> client.setScreen(new SkyScreen()));
-            }            case 4 -> {
+            }
+            case 4 -> {
                 toggle(out, "Верхняя плашка", "Название Aura, пинг, FPS и время", () -> c.topBar, () -> c.topBar = !c.topBar);
                 toggle(out, "Название в плашке", "Показывает подпись Aura Client", () -> c.topBarName, () -> c.topBarName = !c.topBarName);
                 toggle(out, "Пинг в плашке", "Показывает задержку сервера", () -> c.topBarPing, () -> c.topBarPing = !c.topBarPing);
@@ -275,17 +279,21 @@ public class AuraScreen extends Screen {
                 toggle(out, "Подсказка по еде", "Показывает насыщение еды в руке", () -> c.foodPreview, () -> c.foodPreview = !c.foodPreview);
                 toggle(out, "Кто рядом", "Список игроков рядом с расстоянием", () -> c.nearby, () -> c.nearby = !c.nearby);
                 open(out, "Двигать HUD", "Перетащи поддерживаемые элементы HUD", () -> client.setScreen(new HudEditScreen()));
-            }            case 6 -> {
+            }
+            case 6 -> {
                 // Для этого порта нет надёжно реализованного зума и свободной камеры — не показываем пустые переключатели.
-            }            case 7 -> {
+            }
+            case 7 -> {
                 toggle(out, "Здоровье над игроками", "Показывает здоровье видимых игроков рядом", () -> c.nameHealth, () -> c.nameHealth = !c.nameHealth);
-            }            case 8 -> {
+            }
+            case 8 -> {
                 open(out, "Менеджер аккаунтов", "Открыть сохранённые офлайн-профили", () -> client.setScreen(new AccountScreen(this)));
                 open(out, "Показать активный аккаунт", "Показывает имя активной игровой сессии в чате", () -> {
                     if (client.inGameHud != null) client.inGameHud.getChatHud().addMessage(
                             Text.literal("Aura: активный аккаунт — " + client.getSession().getUsername()));
                 });
-            }            case 5 -> {
+            }
+            case 5 -> {
                 list(out, "Звук удара", "Локальный звук при атаке", new String[]{"выкл", "сильный удар", "критический удар", "слабый удар"}, () -> c.hitSound, v -> c.hitSound = v);
                 toggle(out, "Звуки интерфейса Aura", "Короткий звук при действиях меню", () -> c.uiSounds, () -> c.uiSounds = !c.uiSounds);
                 volume(out, "Общая громкость", SoundCategory.MASTER);
@@ -295,7 +303,8 @@ public class AuraScreen extends Screen {
                 volume(out, "Игроки", SoundCategory.PLAYERS);
                 volume(out, "Погода", SoundCategory.WEATHER);
                 volume(out, "Окружение", SoundCategory.AMBIENT);
-            }            default -> {
+            }
+            default -> {
                 toggle(out, "Авто-режим FPS", "Уменьшает количество локальных эффектов при низком FPS", () -> c.autoFps, () -> c.autoFps = !c.autoFps);
                 list(out, "Порог авто-режима", "Порог включения облегчённого режима", new String[]{"30 FPS", "45 FPS", "60 FPS", "90 FPS"}, () -> c.autoFpsLimit, v -> c.autoFpsLimit = v);
                 toggle(out, "Анимации меню", "Плавное появление и переходы меню", () -> c.menuAnimations, () -> c.menuAnimations = !c.menuAnimations);
