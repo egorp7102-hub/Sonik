@@ -86,7 +86,7 @@ public final class AuraCloudScreen extends Screen {
         String source = latest.remoteServer ? "с сервера Aura Cloud"
                 : latest.cloud ? "из папки облачного диска" : "с этого компьютера";
         String snapshotLabel = latest.remoteServer
-                ? "устройство " + latest.deviceId
+                ? "устройство " + latest.deviceName
                 : latest.path == null ? "облачная копия" : latest.path.getFileName().toString();
         client.setScreen(new ConfirmScreen(confirmed -> {
             if (client == null) return;
@@ -148,7 +148,9 @@ public final class AuraCloudScreen extends Screen {
         for (int i = 0; i < shown; i++) {
             AuraCloudSync.Snapshot snapshot = snapshots.get(i);
             String source = snapshot.remoteServer ? "сервер" : snapshot.cloud ? "облако" : "локально";
-            String line = source + " • " + DATE.format(Instant.ofEpochMilli(snapshot.createdAt));
+            String device = snapshot.deviceName == null ? "Aura Device" : snapshot.deviceName;
+            String line = source + " • " + device + " • " + snapshot.minecraftVersion
+                    + " • " + DATE.format(Instant.ofEpochMilli(snapshot.createdAt));
             context.drawCenteredTextWithShadow(textRenderer,
                     textRenderer.trimToWidth(line, width - 70), width / 2, height / 2 + 34 + i * 13,
                     0xFFAAA2D0);
