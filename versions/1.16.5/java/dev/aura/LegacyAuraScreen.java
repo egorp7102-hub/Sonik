@@ -1,5 +1,6 @@
 package dev.aura;
 
+import net.minecraft.client.gui.DrawableHelper;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.text.LiteralText;
@@ -51,7 +52,7 @@ public final class LegacyAuraScreen extends Screen {
     @Override
     public void render(net.minecraft.client.util.math.MatrixStack matrices, int mouseX, int mouseY, float delta) {
         this.renderBackground(matrices);
-        this.drawCenteredString(matrices, this.textRenderer, "AURA CLIENT · 1.16.5",
+        DrawableHelper.drawCenteredText(matrices, this.textRenderer, "AURA CLIENT · 1.16.5",
                 this.width / 2, this.height / 2 - 122, 0xFFE6C7FF);
         super.render(matrices, mouseX, mouseY, delta);
     }
