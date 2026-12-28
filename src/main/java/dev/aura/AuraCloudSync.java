@@ -121,10 +121,20 @@ public final class AuraCloudSync {
         String baseUrl = link.get("apiBaseUrl").getAsString().trim();
         String token = link.get("accessToken").getAsString().trim();
         long expiresAt = link.has("expiresAt") ? link.get("expiresAt").getAsLong() : 0L;
-        if (!baseUrl.startsWith("https://")) {
-            throw new IOException("Сервер Aura Cloud должен использовать HTTPS");
+        URI serverUri;
+        try {
+            serverUri = URI.create(baseUrl);
+        } catch (IllegalArgumentException e) {
+            throw new IOException("Адрес сервера Aura Cloud некорректен", e);
         }
-        if (token.length() < 32 || token.length() > 256) {
+        if (!"https".equalsIgnoreCase(serverUri.getScheme()) || serverUri.getHost() == null
+                || serverUri.getUserInfo() != null || serverUri.getQuery() != null
+                || serverUri.getFragment() != null
+                || (serverUri.getPath() != null && !serverUri.getPath().isEmpty()
+                    && !"/".equals(serverUri.getPath()))) {
+            throw new IOException("Сервер Aura Cloud должен иметь корректный HTTPS-адрес без логина и пути");
+        }
+        if (!token.matches("[A-Za-z0-9_-]{32,128}")) {
             throw new IOException("Токен Aura Cloud отсутствует или повреждён");
         }
         if (expiresAt > 0 && expiresAt <= System.currentTimeMillis() / 1000L) {
