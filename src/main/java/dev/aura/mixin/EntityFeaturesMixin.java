@@ -1,0 +1,32 @@
+package dev.aura.mixin;
+
+import dev.aura.EntityFeatures;
+import net.minecraft.client.render.RenderLayer;
+import net.minecraft.client.render.entity.LivingEntityRenderer;
+import net.minecraft.client.render.entity.state.LivingEntityRenderState;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.util.Identifier;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+/** Applies Aura's optional entity texture variants and lightweight model scales. */
+@Mixin(LivingEntityRenderer.class)
+public abstract class EntityFeaturesMixin {
+    @Redirect(method = "getRenderLayer",
+            at = @At(value = "INVOKE",
+                    target = "Lnet/minecraft/client/render/entity/LivingEntityRenderer;getTexture(Lnet/minecraft/client/render/entity/state/LivingEntityRenderState;)Lnet/minecraft/util/Identifier;"))
+    private Identifier aura$randomTexture(LivingEntityRenderer<?, ?, ?> renderer,
+                                          LivingEntityRenderState state) {
+        return EntityFeatures.textureVariant(renderer.getTexture(state), state);
+    }
+
+    @Inject(method = "updateRenderState(Lnet/minecraft/entity/LivingEntity;Lnet/minecraft/client/render/entity/state/LivingEntityRenderState;F)V",
+            at = @At("TAIL"))
+    private void aura$modelScale(LivingEntity entity, LivingEntityRenderState state,
+                                  float tickProgress, CallbackInfo info) {
+        EntityFeatures.applyModelScale(entity, state);
+    }
+}
