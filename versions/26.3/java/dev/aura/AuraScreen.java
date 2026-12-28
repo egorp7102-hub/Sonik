@@ -66,8 +66,6 @@ public final class AuraScreen extends Screen {
                 value -> AuraClient.config.entityTextures = value, right, featureY + 92));
         addScrollable(toggle("EMF: Entity Models", () -> AuraClient.config.entityModels,
                 value -> AuraClient.config.entityModels = value, right, featureY + 115));
-        addScrollable(toggle("Punchy! Hand Animations", () -> AuraClient.config.punchyHands,
-                value -> AuraClient.config.punchyHands = value, right, featureY + 138));
 
         this.addRenderableWidget(Button.builder(Component.literal("Закрыть"),
                 button -> Minecraft.getInstance().gui.setScreen(null))
