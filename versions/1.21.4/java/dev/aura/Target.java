@@ -17,7 +17,6 @@ public final class Target {
             MinecraftClient client = MinecraftClient.getInstance();
             if (attacker == client.player && entity instanceof LivingEntity living) {
                 CombatFx.hit(living);
-                if (AuraClient.config.hitstop) Effects.punchTicks = 3;
             }
             if (attacker == client.player && entity instanceof PlayerEntity other) {
                 player = other;
