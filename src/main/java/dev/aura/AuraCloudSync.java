@@ -199,7 +199,7 @@ public final class AuraCloudSync {
             Path root = cloudRoot();
             return root == null ? "Облако не подключено — выбери папку в Aura Launcher"
                     : "Подключено: " + root.getFileName() + " (вход через приложение облака)";
-        } catch (IOException e) {
+        } catch (IOException | RuntimeException e) {
             return "Ошибка подключения: " + e.getMessage();
         }
     }
