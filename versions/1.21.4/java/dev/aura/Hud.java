@@ -7,6 +7,8 @@ import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.FoodComponent;
 import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.Heightmap;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -134,6 +136,73 @@ public final class Hud {
                     Math.max(size[1] > 0 ? 4 : 0, (int) (size[1] * scale))});
         }
         center(context, client, config);
+        minimap(context, client, config);
+    }
+
+
+    /** Lightweight built-in Aura Map for 1.21.4. */
+    private static void minimap(DrawContext context, MinecraftClient client, Config config) {
+        if (!config.minimap || client.world == null || client.player == null || client.currentScreen != null) return;
+
+        int size = switch (Math.floorMod(config.minimapSize, 3)) {
+            case 0 -> 82;
+            case 2 -> 114;
+            default -> 98;
+        };
+        int cell = Math.max(3, (size - 18) / 17);
+        int mapSize = cell * 17;
+        int x = context.getScaledWindowWidth() - mapSize - 18;
+        int y = 10;
+        int mapX = x + 7;
+        int mapY = y + 18;
+        int step = switch (Math.floorMod(config.minimapZoom, 4)) {
+            case 0 -> 1;
+            case 1 -> 2;
+            case 2 -> 3;
+            default -> 4;
+        };
+        int playerX = client.player.getBlockX();
+        int playerZ = client.player.getBlockZ();
+
+        pill(context, x, y, mapSize + 14, mapSize + 39, 0xE5100D1F);
+        pill(context, x + 3, y + 3, mapSize + 8, mapSize + 33, 0xFF27203D);
+        context.drawTextWithShadow(client.textRenderer, "AURA MAP", x + 7, y + 6, 0xFFE7DDFF);
+        context.drawTextWithShadow(client.textRenderer, "N", x + mapSize / 2 + 4, y + 6, 0xFFFFD98A);
+
+        for (int gridZ = 0; gridZ < 17; gridZ++) {
+            for (int gridX = 0; gridX < 17; gridX++) {
+                int bx = playerX + (gridX - 8) * step;
+                int bz = playerZ + (gridZ - 8) * step;
+                int topY = client.world.getTopY(Heightmap.Type.WORLD_SURFACE, bx, bz);
+                BlockPos pos = new BlockPos(bx, Math.max(client.world.getBottomY(), topY - 1), bz);
+                int color = client.world.getBlockState(pos).getMapColor(client.world, pos).color;
+                if (color == 0) color = 0xFF302A42;
+                else color |= 0xFF000000;
+                if (topY > client.player.getBlockY() + 4) color = shade(color, 1.10f);
+                else if (topY < client.player.getBlockY() - 4) color = shade(color, 0.78f);
+                int px = mapX + gridX * cell;
+                int py = mapY + gridZ * cell;
+                context.fill(px, py, px + cell, py + cell, color);
+            }
+        }
+
+        int centerX = mapX + 8 * cell;
+        int centerY = mapY + 8 * cell;
+        context.fill(centerX - 1, centerY - 5, centerX + 2, centerY + 6, 0xFFFFFFFF);
+        context.fill(centerX - 5, centerY - 1, centerX + 6, centerY + 2, 0xFFFFFFFF);
+        context.fill(centerX, centerY, centerX + 1, centerY + 1, 0xFFFFD85C);
+
+        String coords = playerX + " / " + playerZ;
+        context.drawCenteredTextWithShadow(client.textRenderer, coords,
+                x + (mapSize + 14) / 2, mapY + mapSize + 5, 0xFFE5D8FF);
+    }
+
+    private static int shade(int color, float factor) {
+        int a = (color >>> 24) & 255;
+        int r = Math.min(255, Math.max(0, Math.round(((color >>> 16) & 255) * factor)));
+        int g = Math.min(255, Math.max(0, Math.round(((color >>> 8) & 255) * factor)));
+        int b = Math.min(255, Math.max(0, Math.round((color & 255) * factor)));
+        return (a << 24) | (r << 16) | (g << 8) | b;
     }
 
     private static int[] elementSize(String id, MinecraftClient client, Config config) {
