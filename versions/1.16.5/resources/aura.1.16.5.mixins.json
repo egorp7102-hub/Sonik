@@ -1,0 +1,13 @@
+{
+  "required": false,
+  "package": "dev.aura.mixin",
+  "compatibilityLevel": "JAVA_8",
+  "client": [
+    "ChatHudMixin",
+    "HeldItemMixin",
+    "DynamicLightMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}
