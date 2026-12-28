@@ -249,14 +249,17 @@ def restore_file_transaction(game_root, backup_dir, safety_parent="aura-restore-
     """Restore a saved import snapshot, verifying every original before changing files."""
     root = os.path.realpath(os.path.abspath(game_root))
     selected = os.path.realpath(os.path.abspath(backup_dir))
-    expected_parent = os.path.realpath(os.path.join(root, "aura-import-backups"))
+    backup_base = os.path.join(root, "aura-import-backups")
+    if os.path.islink(backup_base):
+        raise ValueError("Папка aura-import-backups не может быть символической ссылкой")
+    expected_parent = os.path.realpath(backup_base)
     try:
-        if os.path.commonpath((expected_parent, selected)) != expected_parent or selected == expected_parent:
-            raise ValueError("Выбери резервную копию внутри aura-import-backups")
+        if os.path.dirname(selected) != expected_parent or selected == expected_parent:
+            raise ValueError("Выбери одну папку резервной копии внутри aura-import-backups")
     except ValueError as exc:
-        raise ValueError("Выбери резервную копию внутри aura-import-backups") from exc
-    if os.path.islink(selected):
-        raise ValueError("Папка резервной копии не может быть символической ссылкой")
+        raise ValueError("Выбери одну папку резервной копии внутри aura-import-backups") from exc
+    if os.path.islink(selected) or not os.path.isdir(selected):
+        raise ValueError("Папка резервной копии отсутствует или является символической ссылкой")
 
     manifest_path = os.path.join(selected, MANIFEST_NAME)
     stage_root = os.path.join(root, ".aura-restore-stage-" + uuid.uuid4().hex)
@@ -280,8 +283,18 @@ def restore_file_transaction(game_root, backup_dir, safety_parent="aura-restore-
                     raise ValueError("В резервной копии повторяется путь")
                 seen.add(relative.casefold())
                 saved = os.path.join(selected, *relative.split("/"))
+                cursor = selected
+                for component in relative.split("/"):
+                    cursor = os.path.join(cursor, component)
+                    if os.path.islink(cursor):
+                        raise ValueError(f"В резервной копии обнаружена символическая ссылка: {relative}")
+                try:
+                    if os.path.commonpath((selected, os.path.realpath(saved))) != selected:
+                        raise ValueError(f"Путь резервной копии выходит за пределы папки: {relative}")
+                except ValueError as exc:
+                    raise ValueError(f"Небезопасный путь резервной копии: {relative}") from exc
                 if entry["existed"]:
-                    if (os.path.islink(saved) or not os.path.isfile(saved)
+                    if (not os.path.isfile(saved)
                             or os.path.getsize(saved) != entry.get("size")
                             or sha256_file(saved) != entry.get("sha256")):
                         raise ValueError(f"Резервная копия повреждена: {relative}")
@@ -296,7 +309,9 @@ def restore_file_transaction(game_root, backup_dir, safety_parent="aura-restore-
         else:
             # Compatibility with older Aura imports that predate integrity manifests.
             for current, dirs, files in os.walk(selected, followlinks=False):
-                dirs[:] = [name for name in dirs if not os.path.islink(os.path.join(current, name))]
+                if any(os.path.islink(os.path.join(current, name)) for name in dirs):
+                    raise ValueError("В старой резервной копии найдена символическая ссылка на папку")
+                dirs[:] = list(dirs)
                 for name in files:
                     source = os.path.join(current, name)
                     if os.path.islink(source) or not os.path.isfile(source):
