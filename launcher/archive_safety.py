@@ -251,7 +251,10 @@ def apply_file_transaction(game_root, staged_files, backup_parent, backup_label)
 def restore_file_transaction(game_root, backup_dir, safety_parent="aura-restore-safety"):
     """Restore a saved import snapshot, verifying every original before changing files."""
     root = os.path.realpath(os.path.abspath(game_root))
-    selected = os.path.realpath(os.path.abspath(backup_dir))
+    raw_selected = os.path.abspath(backup_dir)
+    if os.path.islink(raw_selected):
+        raise ValueError("Папка резервной копии не может быть символической ссылкой")
+    selected = os.path.realpath(raw_selected)
     backup_base = os.path.join(root, "aura-import-backups")
     if os.path.islink(backup_base):
         raise ValueError("Папка aura-import-backups не может быть символической ссылкой")
