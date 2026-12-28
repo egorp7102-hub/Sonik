@@ -128,6 +128,38 @@ class ArchiveSafetyTests(unittest.TestCase):
                 self.assertEqual(stream.read(), b"original")
             self.assertFalse(os.path.exists(os.path.join(root, "mods", "second.jar")))
 
+
+    def test_startup_recovery_rolls_back_prepared_transaction(self):
+        with tempfile.TemporaryDirectory() as root:
+            target = os.path.join(root, "config", "settings.json")
+            os.makedirs(os.path.dirname(target))
+            with open(target, "wb") as stream:
+                stream.write(b"original")
+            stage = os.path.join(root, ".stage", "settings.json")
+            os.makedirs(os.path.dirname(stage))
+            with open(stage, "wb") as stream:
+                stream.write(b"replacement")
+            backup, _ = archive_safety.apply_file_transaction(
+                root, [("config/settings.json", stage)], "aura-import-backups", "crash-test"
+            )
+            manifest_path = os.path.join(backup, archive_safety.MANIFEST_NAME)
+            with open(manifest_path, encoding="utf-8") as stream:
+                manifest = json.load(stream)
+            manifest["state"] = "prepared"
+            with open(manifest_path, "w", encoding="utf-8") as stream:
+                json.dump(manifest, stream)
+            with open(target, "wb") as stream:
+                stream.write(b"partial-write")
+
+            result = archive_safety.recover_prepared_transactions(root)
+            self.assertEqual(len(result["transactions"]), 1)
+            self.assertEqual(result["files"], 1)
+            self.assertFalse(result["errors"])
+            with open(target, "rb") as stream:
+                self.assertEqual(stream.read(), b"original")
+            with open(manifest_path, encoding="utf-8") as stream:
+                self.assertEqual(json.load(stream)["state"], "restored")
+
     def test_rejects_symlink_target(self):
         if not hasattr(os, "symlink"):
             self.skipTest("symlink is unavailable")
