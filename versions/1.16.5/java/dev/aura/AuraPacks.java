@@ -56,10 +56,6 @@ public final class AuraPacks {
     }
 
     private static final List<Pack> PACKS = Collections.unmodifiableList(Arrays.asList(
-            new Pack("Nautilus 3D", "nautilus3d",
-                    "https://modrinth.com/resourcepack/nautilus3d", false,
-                    "Для отдельных моделей могут понадобиться EMF/ETF, Continuity и Respackopts.",
-                    "1.21.4", "1.21.11", "26.3"),
             new Pack("Dark Smooth GUI", "dark-smooth-gui",
                     "https://modrinth.com/resourcepack/dark-smooth-gui", false,
                     "Тёмное оформление игровых окон и интерфейса.",
@@ -88,10 +84,6 @@ public final class AuraPacks {
                     "https://modrinth.com/resourcepack/fresh-animations", false,
                     "Для анимаций существ нужны OptiFine или полноценные EMF + ETF.",
                     "1.16.5", "1.21.4", "1.21.11", "26.3"),
-            new Pack("Enchantment Outlines", "glowing-glints",
-                    "https://modrinth.com/resourcepack/glowing-glints", false,
-                    "Для старых версий могут потребоваться дополнительные моды, указанные автором.",
-                    "1.21.4", "1.21.11", "26.3"),
             new Pack("Fresh Animations: Player Extension", "fa-player-extension",
                     "https://modrinth.com/resourcepack/fa-player-extension", false,
                     "Требует Fresh Animations и полноценные EMF + ETF; облегчённые Aura-аналоги их не заменяют.",
