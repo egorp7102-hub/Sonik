@@ -218,6 +218,8 @@ public class AuraScreen extends Screen {
         Config c = AuraClient.config;
         switch (tab) {
             case 0 -> {
+                list(out, "Анимация рук (Punchy!)", "Стиль замаха предмета от первого лица", new String[]{"обычная", "слэш", "рубящий", "тычок", "вращение", "старый стиль"}, () -> Math.floorMod(c.swingAnim, 6), v -> c.swingAnim = v);
+                list(out, "Сила анимации рук", "Насколько сильно меняется замах", new String[]{"слабая", "обычная", "сильная"}, () -> Math.floorMod(c.swingPower, 3), v -> c.swingPower = v);
                 toggle(out, "Карточка цели", "Показывает имя и здоровье последней атакованной цели", () -> c.targetCard, () -> c.targetCard = !c.targetCard);
                 list(out, "Эффект удара", "Локальные частицы при атаке", new String[]{"нет", "искры", "сердца"},
                         () -> c.hitAnim == 0 ? 0 : c.hitAnim == 6 ? 2 : 1,
@@ -236,6 +238,9 @@ public class AuraScreen extends Screen {
                 open(out, "Косметика", "Настроить только поддерживаемые частицы и компаньона", () -> client.setScreen(new CosmeticsScreen(this)));
             }
             case 2 -> {
+                toggle(out, "Aura Map / Minimap", "Встроенная карта местности в углу экрана", () -> c.minimap, () -> c.minimap = !c.minimap);
+                list(out, "Размер мини-карты", "Маленькая, средняя или большая", new String[]{"маленькая", "средняя", "большая"}, () -> Math.floorMod(c.minimapSize, 3), v -> c.minimapSize = v);
+                list(out, "Масштаб мини-карты", "Выбрать радиус отображаемой местности", new String[]{"близко", "средне", "далеко", "очень далеко"}, () -> Math.floorMod(c.minimapZoom, 4), v -> c.minimapZoom = v);
                 toggle(out, "Светлячки ночью", "Локальные светящиеся частицы ночью", () -> c.fireflies, () -> c.fireflies = !c.fireflies);
                 toggle(out, "Пыль в пещерах", "Локальные частицы пыли в тёмных пещерах", () -> c.caveDust, () -> c.caveDust = !c.caveDust);
                 toggle(out, "Падающие листья", "Локальные частицы рядом с листвой", () -> c.fallingLeaves, () -> c.fallingLeaves = !c.fallingLeaves);
