@@ -31,6 +31,7 @@ from cloud_sync import (
     sync_backup_archive, write_game_cloud_link,
 )
 from cloud_api import AuraCloudApi, AuraCloudError
+from version_support import java_major_for_minecraft
 
 try:
     from PIL import Image, ImageTk
@@ -3647,23 +3648,7 @@ class AuraLauncher:
     def _ensure_java_runtime(self, version):
         """Находит, проверяет и при необходимости переустанавливает подходящую Java."""
         mc_version = str(getattr(self, "mc_ver", "1.21.11"))
-        numbers = tuple(int(part) for part in re.findall(r"\d+", mc_version)[:3])
-        if "26.3" in mc_version:
-            required_major = 25
-        elif numbers and (
-            numbers[0] > 1
-            or (numbers[0] == 1 and len(numbers) > 1 and (
-                numbers[1] > 20
-                or (numbers[1] == 20 and len(numbers) > 2 and numbers[2] >= 5)
-            ))
-        ):
-            required_major = 21
-        elif numbers and numbers[0] == 1 and len(numbers) > 1 and numbers[1] >= 18:
-            required_major = 17
-        elif numbers and numbers[0] == 1 and len(numbers) > 1 and numbers[1] >= 17:
-            required_major = 16
-        else:
-            required_major = 8
+        required_major = java_major_for_minecraft(mc_version)
 
         errors = []
         runtime_name = None
