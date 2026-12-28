@@ -26,7 +26,7 @@ class AuraClientStructureTests(unittest.TestCase):
         cls.keyviz = source("KeyViz.java")
 
     def test_all_main_menu_categories_are_present(self):
-        match = re.search(r'TABS\\s*=\\s*\\{([^}]+)\\}', self.screen)
+        match = re.search(r'TABS\s*=\s*\{([^}]+)\}', self.screen)
         self.assertIsNotNone(match, "Aura menu tabs declaration is missing")
         tabs = re.findall(r'"([^"]+)"', match.group(1))
         self.assertEqual(
