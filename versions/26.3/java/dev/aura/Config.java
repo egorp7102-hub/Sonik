@@ -18,9 +18,22 @@ public final class Config {
     public boolean showKeys = false;
     public boolean auraParticles = false;
     public int particleStyle = 0;
+    // Full feature set is kept in the 26.3 port.
     public boolean smoothBoot = false;
     public boolean dynamicCrosshair = false;
     public boolean minimap = false;
+    public boolean appleSkin = true;
+    public boolean dynamicLights = false;
+    public boolean shulkerTooltip = true;
+    public boolean inventoryProfiles = false;
+    public boolean smoothChat = true;
+    public boolean smoothScrolling = true;
+    public boolean smoothHud = true;
+    public boolean smoothSwapping = true;
+    public boolean itemPhysics = true;
+    public boolean entityTextures = false;
+    public boolean entityModels = false;
+    public boolean punchyHands = false;
 
     public static Config load() {
         if (Files.isRegularFile(FILE)) {
