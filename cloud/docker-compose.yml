@@ -1,0 +1,47 @@
+services:
+  aura-cloud:
+    build:
+      context: ..
+      dockerfile: cloud/Dockerfile
+    restart: unless-stopped
+    environment:
+      AURA_CLOUD_HOST: 0.0.0.0
+      AURA_CLOUD_PORT: 8080
+      AURA_CLOUD_DATA: /data
+      AURA_CLOUD_TRUST_PROXY: "true"
+    volumes:
+      - aura-cloud-data:/data
+    networks:
+      - aura-internal
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz',timeout=3).read()"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      AURA_CLOUD_DOMAIN: \${AURA_CLOUD_DOMAIN:?Set AURA_CLOUD_DOMAIN in cloud/.env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks:
+      - aura-internal
+    depends_on:
+      aura-cloud:
+        condition: service_healthy
+
+networks:
+  aura-internal:
+
+volumes:
+  aura-cloud-data:
+  caddy-data:
+  caddy-config:
