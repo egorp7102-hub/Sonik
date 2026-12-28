@@ -28,15 +28,19 @@ public class AuraInventoryScreen extends Screen {
         gridX = center - (9 * SLOT_SIZE) / 2;
         gridY = Math.max(74, height / 2 - 54);
 
+        addDrawableChild(ButtonWidget.builder(Text.literal("Сортировать"), button -> {
+            InventoryTools.sort(client);
+        }).dimensions(center - 150, height - 54, 94, 20).build());
+
         addDrawableChild(ButtonWidget.builder(Text.literal("Открыть инвентарь"), button -> {
             if (client != null && client.player != null) {
                 client.setScreen(new InventoryScreen(client.player));
             }
-        }).dimensions(center - 104, height - 54, 132, 20).build());
+        }).dimensions(center - 50, height - 54, 98, 20).build());
 
         addDrawableChild(ButtonWidget.builder(Text.literal("Назад"), button -> {
             if (client != null) client.setScreen(parent);
-        }).dimensions(center + 34, height - 54, 70, 20).build());
+        }).dimensions(center + 54, height - 54, 70, 20).build());
 
         for (int slot = 0; slot < 9; slot++) {
             final int hotbarSlot = slot;
@@ -54,7 +58,7 @@ public class AuraInventoryScreen extends Screen {
         int center = width / 2;
         context.drawCenteredTextWithShadow(textRenderer, "AURA INVENTORY", center, 24, 0xFFC9AEFF);
         context.drawCenteredTextWithShadow(textRenderer,
-                "Обзор предметов и быстрый выбор слота хотбара", center, 40, 0xFFB9B1D0);
+                "Обзор предметов, сортировка и быстрый выбор слота хотбара", center, 40, 0xFFB9B1D0);
 
         if (client != null && client.player != null) {
             var inventory = client.player.getInventory();
