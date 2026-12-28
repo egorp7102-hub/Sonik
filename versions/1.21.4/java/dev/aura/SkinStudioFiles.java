@@ -42,7 +42,8 @@ public final class SkinStudioFiles {
             throw new IOException("Нужен PNG-скин размером ровно 64×64 пикселя");
         }
         BufferedImage copy = new BufferedImage(SIZE, SIZE, BufferedImage.TYPE_INT_ARGB);
-        copy.getGraphics().drawImage(source, 0, 0, null);
+        java.awt.Graphics2D graphics = copy.createGraphics();
+        try { graphics.drawImage(source, 0, 0, null); } finally { graphics.dispose(); }
         return copy;
     }
 
