@@ -32,8 +32,11 @@ public final class CosmeticsScreen extends Screen {
         addDrawableChild(ButtonWidget.builder(Text.literal("Редактор скина"),
                 button -> client.setScreen(new SkinStudioScreen(this)))
                 .dimensions(x, y + 58, 220, 20).build());
-        addDrawableChild(ButtonWidget.builder(Text.literal("Готово"), button -> close())
+        addDrawableChild(ButtonWidget.builder(Text.literal("Редактор текстур"),
+                button -> client.setScreen(new TextureStudioScreen(this)))
                 .dimensions(x, y + 84, 220, 20).build());
+        addDrawableChild(ButtonWidget.builder(Text.literal("Готово"), button -> close())
+                .dimensions(x, y + 110, 220, 20).build());
     }
 
     private static Text particleLabel(int value) {

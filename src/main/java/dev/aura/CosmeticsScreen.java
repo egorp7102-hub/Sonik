@@ -35,8 +35,10 @@ public class CosmeticsScreen extends Screen {
         cycle("Облако со снегом", new String[]{"выкл", "вкл"}, () -> c.snowCloud ? 1 : 0, v -> c.snowCloud = v == 1, y + 168);
         addDrawableChild(ButtonWidget.builder(Text.literal("Редактор скина"), button -> client.setScreen(new SkinStudioScreen(this)))
                 .dimensions(rowX, y + 196, rowW, 20).build());
-        addDrawableChild(ButtonWidget.builder(Text.literal("Готово"), button -> close())
+        addDrawableChild(ButtonWidget.builder(Text.literal("Редактор текстур"), button -> client.setScreen(new TextureStudioScreen(this)))
                 .dimensions(rowX, y + 220, rowW, 20).build());
+        addDrawableChild(ButtonWidget.builder(Text.literal("Готово"), button -> close())
+                .dimensions(rowX, y + 244, rowW, 20).build());
     }
 
     private void cycle(String label, String[] names, IntSupplier get, IntConsumer set, int y) {
