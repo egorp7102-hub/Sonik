@@ -33,6 +33,8 @@ public final class LegacyAuraScreen extends Screen {
                 value -> AuraClient.config.hitParticles = value, x, y + 161));
         this.addButton(toggle("Звук при попадании", () -> AuraClient.config.hitSound,
                 value -> AuraClient.config.hitSound = value, x, y + 184));
+        this.addButton(toggle("Smooth Boot", () -> AuraClient.config.smoothBoot,
+                value -> AuraClient.config.smoothBoot = value, x, y + 207));
     }
 
     private ButtonWidget toggle(String name, java.util.function.BooleanSupplier getter,
