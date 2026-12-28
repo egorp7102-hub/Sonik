@@ -47,7 +47,7 @@ public abstract class ChatHudMixin {
         float remaining = 1.0f - progress;
         float offset = remaining * remaining * 7.0f;
         context.getMatrices().push();
-        context.getMatrices().translate(0.0f, offset);
+        context.getMatrices().translate(0.0f, offset, 0.0f);
         aura$chatPushed = true;
     }
 
