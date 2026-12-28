@@ -111,28 +111,14 @@ LOG_FILE = os.path.join(DATA_DIR, "aura_game.log")
 
 
 def _side_rounded_points(width, height, radius, steps=16):
-    """Points for a rectangle with rounded left/right ends and straight top/bottom edges."""
+    """Points for a plain rectangle with square corners."""
     w = max(2.0, float(width))
     h = max(2.0, float(height))
-    r = max(0.0, min(float(radius), h / 2.0, w / 2.0))
-    if r <= 0.0:
-        return [0, 0, w, 0, w, h, 0, h]
-
-    points = [r, 0, w - r, 0]
-    for index in range(1, steps + 1):
-        angle = -math.pi / 2.0 + math.pi * index / steps
-        points.extend((w - r + r * math.cos(angle),
-                       h / 2.0 + r * math.sin(angle)))
-    points.extend((r, h))
-    for index in range(1, steps + 1):
-        angle = math.pi / 2.0 + math.pi * index / steps
-        points.extend((r + r * math.cos(angle),
-                       h / 2.0 + r * math.sin(angle)))
-    return points
+    return [0, 0, w, 0, w, h, 0, h]
 
 
 class AuraButton(tk.Canvas):
-    """Canvas-кнопка Aura со скруглёнными углами."""
+    """Canvas-кнопка Aura с квадратными углами."""
 
     def __init__(self, master=None, **kw):
         self._text = kw.pop("text", "")
@@ -240,7 +226,7 @@ class AuraButton(tk.Canvas):
 
 
 class AuraEntry(tk.Frame):
-    """Поле ввода с закруглённой рамкой."""
+    """Поле ввода с квадратной рамкой."""
 
     def __init__(self, master=None, **kw):
         self._fill = kw.pop("bg", "#0B0E15")
@@ -275,7 +261,7 @@ class AuraEntry(tk.Frame):
 
 
 class AuraCombo(tk.Frame):
-    """Закруглённая оболочка вокруг ttk.Combobox."""
+    """Квадратная оболочка вокруг ttk.Combobox."""
 
     def __init__(self, master=None, **kw):
         try: frame_bg = master.cget("bg")
@@ -316,7 +302,7 @@ Button = AuraButton
 
 
 class AuraCheckbutton(tk.Frame):
-    """Checkbox Aura с округлённым индикатором, связанный с Tk Variable."""
+    """Checkbox Aura с квадратным индикатором, связанный с Tk Variable."""
 
     def __init__(self, master=None, **kw):
         self.variable = kw.pop("variable")
@@ -352,12 +338,12 @@ class AuraCheckbutton(tk.Frame):
         selected = bool(self.variable.get())
         fill = self.select_color if selected else "#171326"
         outline = "#B99BFF" if selected else "#55456F"
-        points = [5, 1, 17, 1, 21, 5, 21, 17, 17, 21, 5, 21, 1, 17, 1, 5]
-        self.indicator.create_polygon(points, smooth=True, splinesteps=12,
+        points = [1, 1, 21, 1, 21, 21, 1, 21]
+        self.indicator.create_polygon(points, smooth=False,
                                       fill=fill, outline=outline, width=1, tags="check")
         if selected:
             self.indicator.create_line(6, 11, 9, 14, 16, 7, fill="#FFFFFF",
-                                       width=2, capstyle="round", joinstyle="round", tags="check")
+                                       width=2, capstyle="butt", joinstyle="miter", tags="check")
         self.label.configure(fg=("#D9C9FF" if self._hovered else self.fg)
                              if self.state != "disabled" else "#777184")
 
@@ -4463,7 +4449,7 @@ class AuraLauncher:
         self.root.option_add("*TCombobox*Listbox.selectForeground", "#FFFFFF")
 
     def _rounded_surface(self,parent,fill=CARD_BG,outline="#262941",base=None,radius=18):
-        """Контейнер с округлённым фоном."""
+        """Контейнер с квадратными углами."""
         if base is None:
             try: base=parent.cget("bg")
             except (AttributeError,tk.TclError): base=PAGE_BG
