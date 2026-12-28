@@ -217,145 +217,77 @@ public class AuraScreen extends Screen {
         Config c = AuraClient.config;
         switch (tab) {
             case 0 -> {
-                toggle(out, "Рамка на цели", "Вращающаяся рамка вокруг игрока", () -> c.marker, () -> c.marker = !c.marker);
-                list(out, "Цвет рамки", "Цвет рамки и эффектов на цели", COLORS, () -> c.markerColor, v -> c.markerColor = v);
-                toggle(out, "Карточка цели", "Имя, сердца и полоска здоровья того, кого бьёшь", () -> c.targetCard, () -> c.targetCard = !c.targetCard);
-                list(out, "Анимация меча", "Как выглядит замах предмета в руке от первого лица", new String[]{"обычная", "слэш", "рубящий", "тычок", "вращение", "как в старых версиях"}, () -> c.swingAnim, v -> c.swingAnim = v);
-                list(out, "Сила анимации меча", "Насколько сильно меняется замах", new String[]{"слабая", "обычная", "сильная"}, () -> c.swingPower, v -> c.swingPower = v);
-                list(out, "Анимация удара", "Объёмный эффект при каждом ударе", Fx3D.HIT_NAMES, () -> c.hitAnim, v -> c.hitAnim = v);
-                list(out, "Цель ESP", "Фигура вокруг цели: спираль, квадрат, ромбы, призраки, кольцо, 2D кубики, 2D череп", FX, () -> c.targetFx, v -> c.targetFx = v);
-                list(out, "Скорость цели", "Как быстро вращается фигура, от 1 до 10", new String[]{"1", "2", "3", "4", "5", "6", "7", "8", "9", "10"}, () -> c.targetSpeed - 1, v -> c.targetSpeed = v + 1);
-                toggle(out, "Вспышка удара", "Фигура на цели вспыхивает при ударе", () -> c.targetFlash, () -> c.targetFlash = !c.targetFlash);
-                toggle(out, "Тело при смерти", "Из убитого вылетает его тело и разлетается кубами", () -> c.killSoul, () -> c.killSoul = !c.killSoul);
-                list(out, "Эффект убийства", "Что происходит с убитым: тело, чёрная дыра, шарик, заморозка, вспышка, шахед", new String[]{"тело", "чёрная дыра", "шарик", "заморозка", "вспышка частиц", "шахед"}, () -> c.killFx, v -> c.killFx = v);
-                list(out, "Частицы удара", "Сердца, искры или криты при ударе по игроку", HITS, () -> c.hitParticles, v -> c.hitParticles = v);
-                list(out, "Тотем", "Анимация тотема бессмертия", TOTEM, () -> c.totemMode, v -> c.totemMode = v);
-                toggle(out, "Hitstop", "Короткий толчок камеры при ударе", () -> c.hitstop, () -> c.hitstop = !c.hitstop);
-                toggle(out, "Красные края", "Края экрана краснеют при уроне", () -> c.hurtEdge, () -> c.hurtEdge = !c.hurtEdge);
-                toggle(out, "Траектория", "Линия полёта лука, жемчуга, снежка", () -> c.trajectory, () -> c.trajectory = !c.trajectory);
-                list(out, "Хитбоксы (H)", "Коробки вокруг игроков и мобов", BOXES, () -> c.hitboxes, v -> c.hitboxes = v);
-                list(out, "Цвет хитбоксов", "Цвет линий хитбокса", BOX_COLORS, () -> c.hitboxColor, v -> c.hitboxColor = v);
-            }
-            case 1 -> {
-                list(out, "Шляпа", "Объёмные шляпы: китайская, ёлочка, олень, эльф", HATS, () -> c.hat, v -> c.hat = v);
-                list(out, "Крылья", "Крылья дракона, снежные, призрачные, снежинки", WINGS, () -> c.wings, v -> c.wings = v);
-                list(out, "Нимб, аура, след", "Объёмный нимб, аура или светящийся след", PARTICLES, () -> c.cosmetic, v -> c.cosmetic = v);
-                list(out, "Плащ", "Плащ с цветом, в том числе новогодний", CAPES, () -> c.cape, v -> c.cape = v);
-                list(out, "За спиной", "Рюкзак, меч, ранец, мешок подарков, гирлянда", BACKS, () -> c.back, v -> c.back = v);
-                list(out, "Хвост", "Хвост, который виляет", TAILS, () -> c.tail, v -> c.tail = v);
-                list(out, "Питомец", "Объёмный питомец бегает за тобой", Pets.NAMES, () -> c.petType, v -> c.petType = v);
-                toggle(out, "Облако со снегом", "Новогоднее облако над головой", () -> c.snowCloud, () -> c.snowCloud = !c.snowCloud);
-                toggle(out, "Летающий дух", "Кубик-дух (если питомец не выбран)", () -> c.pet, () -> c.pet = !c.pet);
-                toggle(out, "Свой скин", "Скин из лаунчера", () -> c.skin, () -> c.skin = !c.skin);
-            }
-            case 2 -> {
-                toggle(out, "Светлячки ночью", "Светящиеся точки в темноте", () -> c.fireflies, () -> c.fireflies = !c.fireflies);
-                toggle(out, "Пыль в пещерах", "Пылинки в воздухе пещер", () -> c.caveDust, () -> c.caveDust = !c.caveDust);
-                toggle(out, "Падающие листья", "Листья летят из крон", () -> c.fallingLeaves, () -> c.fallingLeaves = !c.fallingLeaves);
-                toggle(out, "Брызги воды", "Брызги при беге по воде", () -> c.waterSplashes, () -> c.waterSplashes = !c.waterSplashes);
-                toggle(out, "Луч редкости", "Объёмный луч над редкими предметами", () -> c.rarityBeam, () -> c.rarityBeam = !c.rarityBeam);
-                toggle(out, "Кристаллы Энда", "Объёмные кубики вокруг кристаллов", () -> c.crystalEffects, () -> c.crystalEffects = !c.crystalEffects);
-                toggle(out, "Границы чанка", "Объёмная рамка текущего чанка", () -> c.chunkBorders, () -> c.chunkBorders = !c.chunkBorders);
-                toggle(out, "Физика предметов", "Предметы лежат плоско и вращаются", () -> c.itemPhysics, () -> c.itemPhysics = !c.itemPhysics);
-                list(out, "Погода", "Своя погода только у тебя", WEATHER, () -> c.weather, v -> c.weather = v);
-                toggle(out, "Кольцо при прыжке", "Анимированное кольцо частиц при отрыве от земли", () -> c.jumpRing, () -> c.jumpRing = !c.jumpRing);
-                list(out, "Цвет кольца прыжка", "Фиолетовый, белый или золотой", new String[]{"фиолетовый", "белый", "золотой"}, () -> Math.floorMod(c.jumpRingColor, 3), v -> c.jumpRingColor = v);
-                toggle(out, "Мини-карта Aura", "Радар в правом верхнем углу: игроки, мобы и метки", () -> c.minimap, () -> c.minimap = !c.minimap);
-                toggle(out, "Сущности на карте", "Показывать отметки существ на мини-карте", () -> c.minimapEntities, () -> c.minimapEntities = !c.minimapEntities);
-                toggle(out, "Игроки на карте", "Отдельно показывать других игроков", () -> c.minimapPlayers, () -> c.minimapPlayers = !c.minimapPlayers);
-                toggle(out, "Враждебные мобы", "Показывать зомби, скелетов, криперов и других врагов", () -> c.minimapHostile, () -> c.minimapHostile = !c.minimapHostile);
-                toggle(out, "Мирные существа", "Показывать животных и других мирных существ", () -> c.minimapPassive, () -> c.minimapPassive = !c.minimapPassive);
-                list(out, "Размер мини-карты", "Компактная, обычная или большая", new String[]{"компактная", "обычная", "большая"}, () -> c.minimapSize, v -> c.minimapSize = v);
-                list(out, "Приближение карты", "Меняет дальность обзора: ближе или дальше", new String[]{"16 м", "24 м", "32 м", "40 м", "52 м", "64 м", "80 м"}, () -> c.minimapZoom, v -> c.minimapZoom = v);
-                toggle(out, "Метки", "Метки в мире с именем и расстоянием", () -> c.marks, () -> c.marks = !c.marks);
-                open(out, "Поставить метку (M)", "Метка на блоке под прицелом или под ногами", () -> Marks.add(client));
-                open(out, "Переименовать метки", "Выбери точку и дай ей имя: Дом, Шахта, Деревня", () -> client.setScreen(new WaypointScreen(this)));
-                open(out, "Убрать последнюю метку", "Удалить только последнюю добавленную точку", Marks::removeLast);
-                open(out, "Убрать все метки", "Удалить все сохранённые точки", Marks::clear);
-                open(out, "Небо и цвет", "Галактика, туманность, кровавое, луна, закат, аврора", () -> client.setScreen(new SkyScreen()));
-                open(out, "Сонар (V)", "Объёмная волна вокруг тебя", () -> {
-                    Extras.sonar(client);
+                toggle(out, "Карточка цели", "Показывает имя и здоровье последней атакованной цели", () -> c.targetCard, () -> c.targetCard = !c.targetCard);
+                list(out, "Эффект удара", "Локальные частицы при атаке", new String[]{"нет", "искры", "сердца"},
+                        () -> c.hitAnim == 0 ? 0 : c.hitAnim == 6 ? 2 : 1,
+                        v -> c.hitAnim = v == 0 ? 0 : v == 2 ? 6 : 1);
+                list(out, "Частицы попадания", "Сердца, искры или критические частицы", HITS,
+                        () -> Math.floorMod(c.hitParticles, HITS.length), v -> c.hitParticles = v);
+                toggle(out, "Красные края", "Края экрана подсвечиваются при получении урона", () -> c.hurtEdge, () -> c.hurtEdge = !c.hurtEdge);
+                toggle(out, "Вспышка подбора", "Короткая вспышка при подборе предметов", () -> c.pickupFlash, () -> c.pickupFlash = !c.pickupFlash);
+                open(out, "Бой и обзор", "Дополнительные настройки совместимых боевых эффектов", () -> client.setScreen(new CombatScreen()));
+            }            case 1 -> {
+                list(out, "Нимб, аура, след", "Локальные частицы вокруг персонажа", PARTICLES,
+                        () -> Math.floorMod(c.cosmetic, PARTICLES.length), v -> c.cosmetic = v);
+                list(out, "Компаньон-частицы", "Локальный эффект-компаньон рядом с игроком", Pets.NAMES,
+                        () -> Math.floorMod(c.petType, Pets.NAMES.length), v -> c.petType = v);
+                open(out, "Косметика", "Настроить только поддерживаемые частицы и компаньона", () -> client.setScreen(new CosmeticsScreen(this)));
+            }            case 2 -> {
+                toggle(out, "Светлячки ночью", "Локальные светящиеся частицы ночью", () -> c.fireflies, () -> c.fireflies = !c.fireflies);
+                toggle(out, "Пыль в пещерах", "Локальные частицы пыли в тёмных пещерах", () -> c.caveDust, () -> c.caveDust = !c.caveDust);
+                toggle(out, "Падающие листья", "Локальные частицы рядом с листвой", () -> c.fallingLeaves, () -> c.fallingLeaves = !c.fallingLeaves);
+                toggle(out, "Брызги воды", "Локальные частицы при движении в воде", () -> c.waterSplashes, () -> c.waterSplashes = !c.waterSplashes);
+                list(out, "Погода", "Локальный дождь или ясная погода", WEATHER, () -> c.weather, v -> c.weather = v);
+                toggle(out, "Кольцо при прыжке", "Кольцо частиц при отрыве от земли", () -> c.jumpRing, () -> c.jumpRing = !c.jumpRing);
+                toggle(out, "Метки", "Показывает сохранённые ориентиры", () -> c.marks, () -> c.marks = !c.marks);
+                open(out, "Поставить метку (M)", "Сохранить точку под прицелом или у игрока", () -> Marks.add(client));
+                open(out, "Метки и названия", "Переименовать или удалить сохранённые ориентиры", () -> client.setScreen(new WaypointScreen(this)));
+                open(out, "Убрать последнюю метку", "Удалить последнюю добавленную точку", Marks::removeLast);
+                open(out, "Убрать все метки", "Очистить список ориентиров", Marks::clear);
+                open(out, "Добавить световую метку", "Оставить локальную световую точку на блоке под прицелом", () -> Graffiti.add(client));
+                open(out, "Сбросить световые метки", "Удалить все оставленные световые точки", Graffiti::reset);
+                open(out, "Атмосфера", "Включить или выключить локальные атмосферные частицы", () -> client.setScreen(new SkyScreen()));
+                open(out, "Сонар", "Короткое кольцо частиц вокруг игрока", () -> {
+                    if (client.player != null) Fx3D.sonar(client.player.getX(), client.player.getY() + 0.2, client.player.getZ());
                     close();
                 });
-            }
-            case 3 -> {
-                toggle(out, "Цвет брони HUD", "Включает выбранный цвет полос прочности брони", () -> c.armorColorOn, () -> c.armorColorOn = !c.armorColorOn);
-                toggle(out, "Цвет 3D-брони", "Перекрашивает окрашиваемые слои кожаной брони", () -> c.armorModelColorOn, () -> c.armorModelColorOn = !c.armorModelColorOn);
-                list(out, "Основной цвет брони", "Цвет полосы прочности", new String[]{"фиолетовый", "красный", "синий", "зелёный", "золотой", "розовый"}, () -> c.armorColor, v -> c.armorColor = v);
-                list(out, "Второй цвет брони", "Второй оттенок для градиента", new String[]{"фиолетовый", "красный", "синий", "зелёный", "золотой", "розовый"}, () -> c.armorColor2, v -> c.armorColor2 = v);
-                toggle(out, "Градиент брони", "Плавный переход между двумя выбранными цветами", () -> c.armorGradient, () -> c.armorGradient = !c.armorGradient);
-                toggle(out, "Мерцание брони", "Движущийся световой блик на полосе прочности", () -> c.armorShimmer, () -> c.armorShimmer = !c.armorShimmer);
-                list(out, "Цвет экрана", "Цветовой фильтр поверх картинки", TONES, () -> c.screenTone, v -> c.screenTone = v);
-                list(out, "Сила цвета", "Насколько сильный фильтр", STRENGTH, () -> c.toneStrength, v -> c.toneStrength = v);
-                toggle(out, "Тёмные края", "Виньетка по краям", () -> c.vignette, () -> c.vignette = !c.vignette);
-                toggle(out, "Пульс Aura", "Мягкое анимированное кольцо вокруг прицела", () -> c.auraPulse, () -> c.auraPulse = !c.auraPulse);
-                list(out, "Сила пульса", "Интенсивность свечения кольца: слабая, обычная, яркая", new String[]{"слабая", "обычная", "яркая"}, () -> Math.max(0, Math.min(2, c.auraPulseStrength - 1)), v -> c.auraPulseStrength = v + 1);
-                toggle(out, "Яркость (G)", "Полная яркость без ночного зрения у других", () -> c.fullBright, () -> c.fullBright = !c.fullBright);
-                toggle(out, "Уровень освещения", "Показывает свет блоков и неба", () -> c.lightLevel, () -> c.lightLevel = !c.lightLevel);
-                toggle(out, "Обводка блока", "Фиолетовая обводка блока под прицелом", () -> c.outline, () -> c.outline = !c.outline);
-                toggle(out, "Вспышка подбора", "Белая вспышка по краям при подборе", () -> c.pickupFlash, () -> c.pickupFlash = !c.pickupFlash);
-                open(out, "Небо и цвет", "Насыщенность, контраст, яркость, туман", () -> client.setScreen(new SkyScreen()));
-                open(out, "Бой и обзор", "Тотем, hitstop и другие эффекты боя", () -> client.setScreen(new CombatScreen()));
-            }
-            case 4 -> {
-                open(out, "Запись экрана", "Включает и выключает запись через Xbox Game Bar (Win+Alt+R). Только Windows, Game Bar должен быть включён", Rec::toggle);
-                toggle(out, "Главное меню Aura", "Своё главное меню с часами и скином. Применится при следующем входе в меню", () -> c.customTitle, () -> c.customTitle = !c.customTitle);
-                toggle(out, "Эффекты слева (Potions)", "Список эффектов с уровнем и временем", () -> c.potionsHud, () -> c.potionsHud = !c.potionsHud);
-                toggle(out, "Список клавиш (Hotkeys)", "Горячие клавиши Aura на экране", () -> c.hotkeysHud, () -> c.hotkeysHud = !c.hotkeysHud);
-                toggle(out, "Авто-режим FPS", "Если FPS долго низкий, сам отключает 3D-эффекты, частицы мира и здоровье над ником", () -> c.autoFps, () -> c.autoFps = !c.autoFps);
-                list(out, "Порог авто-режима", "Ниже этого FPS включается облегчённый режим", new String[]{"30 FPS", "45 FPS", "60 FPS", "90 FPS"}, () -> c.autoFpsLimit, v -> c.autoFpsLimit = v);
-                toggle(out, "Без огня на экране", "Убирает пламя перед глазами, когда горишь", () -> c.noFireOverlay, () -> c.noFireOverlay = !c.noFireOverlay);
-                list(out, "Размер питомца", "Насколько большой питомец рядом", PET_SIZES, () -> {
-                    for (int i = 0; i < PET_SIZE_VALUES.length; i++) if (PET_SIZE_VALUES[i] == c.petSize) return i;
-                    return 2;
-                }, v -> c.petSize = PET_SIZE_VALUES[v]);
-                list(out, "Тема меню", "Аура, Ember, Rose, Midnight, Emerald", THEMES, () -> c.menuTheme, v -> { c.menuTheme = v; applyTheme(); });
-                open(out, "Двигать HUD", "Перетащи элементы и поменяй размер 10-100%", () -> client.setScreen(new HudEditScreen()));
-                toggle(out, "Кто рядом", "Список игроков рядом с расстоянием", () -> c.nearby, () -> c.nearby = !c.nearby);
-                list(out, "Дистанция «Кто рядом»", "До скольки блоков показывать", RANGES, () -> {
-                    for (int i = 0; i < RANGE_VALUES.length; i++) if (RANGE_VALUES[i] == c.nearbyRange) return i;
-                    return 2;
-                }, v -> c.nearbyRange = RANGE_VALUES[v]);
-                toggle(out, "Верхняя плашка", "Название, пинг, FPS и время", () -> c.topBar, () -> c.topBar = !c.topBar);
-                toggle(out, "FPS", "Счётчик кадров", () -> c.fps, () -> c.fps = !c.fps);
+            }            case 3 -> {
+                list(out, "Цвет экрана", "Локальный цветовой фильтр поверх изображения", TONES, () -> c.screenTone, v -> c.screenTone = v);
+                list(out, "Сила цвета", "Интенсивность цветового фильтра", STRENGTH, () -> c.toneStrength, v -> c.toneStrength = v);
+                toggle(out, "Тёмные края", "Локальная виньетка по краям экрана", () -> c.vignette, () -> c.vignette = !c.vignette);
+                toggle(out, "Полная яркость (G)", "Локальное ночное зрение для повышения видимости", () -> c.fullBright, () -> c.fullBright = !c.fullBright);
+                toggle(out, "Уровень освещения", "Показывает свет блока и неба в HUD", () -> c.lightLevel, () -> c.lightLevel = !c.lightLevel);
+                open(out, "Атмосфера", "Настройки локальных частиц атмосферы", () -> client.setScreen(new SkyScreen()));
+            }            case 4 -> {
+                toggle(out, "Верхняя плашка", "Название Aura, пинг, FPS и время", () -> c.topBar, () -> c.topBar = !c.topBar);
+                toggle(out, "Название в плашке", "Показывает подпись Aura Client", () -> c.topBarName, () -> c.topBarName = !c.topBarName);
+                toggle(out, "Пинг в плашке", "Показывает задержку сервера", () -> c.topBarPing, () -> c.topBarPing = !c.topBarPing);
+                toggle(out, "FPS в плашке", "Показывает FPS", () -> c.topBarFps, () -> c.topBarFps = !c.topBarFps);
+                toggle(out, "Время в плашке", "Показывает местное время", () -> c.topBarTime, () -> c.topBarTime = !c.topBarTime);
+                toggle(out, "FPS", "Счётчик кадров в HUD", () -> c.fps, () -> c.fps = !c.fps);
                 toggle(out, "Координаты", "XYZ игрока", () -> c.coords, () -> c.coords = !c.coords);
                 toggle(out, "Пинг", "Задержка до сервера", () -> c.ping, () -> c.ping = !c.ping);
-                toggle(out, "Направление", "Показывать сторону света, куда смотришь", () -> c.directionHud, () -> c.directionHud = !c.directionHud);
-                toggle(out, "Биом", "Название текущего биома", () -> c.biomeHud, () -> c.biomeHud = !c.biomeHud);
-                toggle(out, "Здоровье и голод", "Текущие значения здоровья и шкалы еды", () -> c.vitalsHud, () -> c.vitalsHud = !c.vitalsHud);
-                toggle(out, "Клавиатура и мышь", "Кнопки светятся при нажатии", () -> c.keys, () -> c.keys = !c.keys);
-                toggle(out, "Броня", "Броня и её прочность", () -> c.armor, () -> c.armor = !c.armor);
-                toggle(out, "Друзья", "Кто из друзей на сервере", () -> c.friends, () -> c.friends = !c.friends);
-                toggle(out, "Полоска насыщения", "Насыщение под едой", () -> c.saturation, () -> c.saturation = !c.saturation);
-                toggle(out, "Что даст еда", "Подсказка по еде в руке", () -> c.foodPreview, () -> c.foodPreview = !c.foodPreview);
-            }
-            case 6 -> {
-                toggle(out, "Свободная камера", "Left Alt: осматривать мир, не поворачивая персонажа", () -> c.freelookEnabled, () -> c.freelookEnabled = !c.freelookEnabled);
-                open(out, "Настройки Minecraft", "Открой настройки игры, чтобы изменить клавиши Left Alt, C и Right Shift", () -> client.setScreen(new net.minecraft.client.gui.screen.option.OptionsScreen(this, client.options)));
-            }
-            case 7 -> {
-                toggle(out, "Низкий огонь", "Огонь на экране ниже", () -> c.lowFire, () -> c.lowFire = !c.lowFire);
-                toggle(out, "Низкий щит", "Щит в руке опущен ниже", () -> c.lowShield, () -> c.lowShield = !c.lowShield);
-                toggle(out, "Прочность у прицела", "Проценты прочности предмета и брони", () -> c.durability, () -> c.durability = !c.durability);
-                toggle(out, "Тотемы, яблоки, стрелы", "Счётчик нужных предметов", () -> c.items, () -> c.items = !c.items);
-                toggle(out, "Таймеры эффектов", "Сколько осталось у зелий", () -> c.effects, () -> c.effects = !c.effects);
-                toggle(out, "Здоровье под ником", "Сколько сердец у игрока рядом", () -> c.nameHealth, () -> c.nameHealth = !c.nameHealth);
-            }
-            case 8 -> {
-                open(out, "Менеджер аккаунтов", "Добавляй офлайн-профили и выбирай сохранённый аккаунт для следующего запуска", () -> client.setScreen(new AccountScreen(this)));
-                open(out, "Показать активный аккаунт", "Имя текущей игровой сессии", () -> {
+                toggle(out, "Клавиатура и мышь", "Подсветка нажатых кнопок", () -> c.keys, () -> c.keys = !c.keys);
+                toggle(out, "Броня", "Броня и оставшаяся прочность", () -> c.armor, () -> c.armor = !c.armor);
+                toggle(out, "Предметы", "Счётчик тотемов, яблок, жемчуга и стрел", () -> c.items, () -> c.items = !c.items);
+                toggle(out, "Эффекты", "Список зелий и время действия", () -> c.effects, () -> c.effects = !c.effects);
+                toggle(out, "Насыщение", "Показывает текущий уровень насыщения", () -> c.saturation, () -> c.saturation = !c.saturation);
+                toggle(out, "Подсказка по еде", "Показывает насыщение еды в руке", () -> c.foodPreview, () -> c.foodPreview = !c.foodPreview);
+                toggle(out, "Кто рядом", "Список игроков рядом с расстоянием", () -> c.nearby, () -> c.nearby = !c.nearby);
+                open(out, "Двигать HUD", "Перетащи поддерживаемые элементы HUD", () -> client.setScreen(new HudEditScreen()));
+            }            case 6 -> {
+                // Для этого порта нет надёжно реализованного зума и свободной камеры — не показываем пустые переключатели.
+            }            case 7 -> {
+                toggle(out, "Здоровье над игроками", "Показывает здоровье видимых игроков рядом", () -> c.nameHealth, () -> c.nameHealth = !c.nameHealth);
+            }            case 8 -> {
+                open(out, "Менеджер аккаунтов", "Открыть сохранённые офлайн-профили", () -> client.setScreen(new AccountScreen(this)));
+                open(out, "Показать активный аккаунт", "Показывает имя активной игровой сессии в чате", () -> {
                     if (client.inGameHud != null) client.inGameHud.getChatHud().addMessage(
-                            Text.literal("Aura: активный аккаунт — " + client.getSession().getUsername()
-                                    + ". Для смены профиля выйди из игры и выбери аккаунт в Aura Launcher."));
+                            Text.literal("Aura: активный аккаунт — " + client.getSession().getUsername()));
                 });
-            }
-            case 5 -> {
+            }            case 5 -> {
                 list(out, "Звук удара", "Локальный звук при атаке", new String[]{"выкл", "сильный удар", "критический удар", "слабый удар"}, () -> c.hitSound, v -> c.hitSound = v);
-                toggle(out, "Звуки интерфейса Aura", "Мягкий звук при уведомлениях и действиях меню", () -> c.uiSounds, () -> c.uiSounds = !c.uiSounds);
-                toggle(out, "Звуки клавиш и мыши", "Короткий звук при нажатии клавиш или кнопок мыши", () -> c.keySounds, () -> c.keySounds = !c.keySounds);
-                list(out, "Громкость звуков клавиш", "Пять уровней громкости", new String[]{"очень тихо", "тихо", "средне", "громко", "максимум"},
-                        () -> Math.max(0, Math.min(4, c.keySoundVolume - 1)),
-                        v -> c.keySoundVolume = v + 1);
+                toggle(out, "Звуки интерфейса Aura", "Короткий звук при действиях меню", () -> c.uiSounds, () -> c.uiSounds = !c.uiSounds);
                 volume(out, "Общая громкость", SoundCategory.MASTER);
                 volume(out, "Музыка", SoundCategory.MUSIC);
                 volume(out, "Блоки", SoundCategory.BLOCKS);
@@ -363,38 +295,21 @@ public class AuraScreen extends Screen {
                 volume(out, "Игроки", SoundCategory.PLAYERS);
                 volume(out, "Погода", SoundCategory.WEATHER);
                 volume(out, "Окружение", SoundCategory.AMBIENT);
-                list(out, "Частицы игры", "Все, меньше или минимум: заметно поднимает FPS", PARTICLE_LEVELS,
-                        () -> client.options.getParticles().getValue().ordinal(),
-                        v -> {
-                            var option = client.options.getParticles();
-                            var levels = option.getValue().getDeclaringClass().getEnumConstants();
-                            option.setValue(levels[Math.floorMod(v, levels.length)]);
-                        });
-            }
-            default -> {
-                open(out, "Руки и меч", "Положение и размер предмета в руках", () -> client.setScreen(new HandScreen()));
-                list(out, "Прицел", "Стиль прицела", CROSSHAIRS, () -> c.crosshair, v -> c.crosshair = v);
-                open(out, "Редактор прицела Aura", "Форма, размер, цвет, прозрачность, обводка и сохранение четырёх пресетов", () -> client.setScreen(new CrosshairScreen()));
-                open(out, "Aura Inventory", "Обзор 36 слотов, подсчёт предметов и быстрый выбор хотбара", () -> client.setScreen(new AuraInventoryScreen(this)));
-                open(out, "Ресурспаки Aura", "6 паков Aura: включи стрелкой", () -> client.setScreen(new PackScreen(client.getResourcePackManager(), manager -> {
-                    client.options.refreshResourcePacks(manager);
-                    client.setScreen(this);
-                }, client.getResourcePackDir(), Text.translatable("resourcePack.title"))));
-                open(out, "Буст FPS", "Дальность прорисовки, облака, тени", this::boost);
-                toggle(out, "Шалкер в подсказке", "Что лежит внутри шалкера", () -> c.shulkerTip, () -> c.shulkerTip = !c.shulkerTip);
-                open(out, "Профили настроек", "Сохраняй до четырёх наборов и возвращайся к ним позже", () -> client.setScreen(new ProfileScreen(this)));
-                open(out, "Aura Cloud", "Резервные копии и синхронизация настроек через OneDrive или Google Drive", () -> client.setScreen(new AuraCloudScreen(this)));
-                toggle(out, "Анимации меню", "Плавное появление меню и переходы между вкладками", () -> c.menuAnimations, () -> c.menuAnimations = !c.menuAnimations);
+            }            default -> {
+                toggle(out, "Авто-режим FPS", "Уменьшает количество локальных эффектов при низком FPS", () -> c.autoFps, () -> c.autoFps = !c.autoFps);
+                list(out, "Порог авто-режима", "Порог включения облегчённого режима", new String[]{"30 FPS", "45 FPS", "60 FPS", "90 FPS"}, () -> c.autoFpsLimit, v -> c.autoFpsLimit = v);
+                toggle(out, "Анимации меню", "Плавное появление и переходы меню", () -> c.menuAnimations, () -> c.menuAnimations = !c.menuAnimations);
                 list(out, "Скорость анимаций", "Медленно, обычно или быстро", new String[]{"медленно", "обычно", "быстро"}, () -> c.animationSpeed, v -> c.animationSpeed = v);
-                toggle(out, "Уведомления Aura", "Показывать сообщения при изменении настроек и профилей", () -> c.notifications, () -> c.notifications = !c.notifications);
-                list(out, "Длительность уведомлений", "Коротко, обычно или долго", new String[]{"коротко", "обычно", "долго"}, () -> c.notificationDuration, v -> c.notificationDuration = v);
+                toggle(out, "Уведомления Aura", "Сообщения при изменении настроек", () -> c.notifications, () -> c.notifications = !c.notifications);
+                list(out, "Тема меню", "Аура, Ember, Rose, Midnight, Emerald", THEMES, () -> c.menuTheme, v -> { c.menuTheme = v; applyTheme(); });
                 list(out, "Цвет меню", "Цвет акцента меню Aura", MENU_ACCENTS, () -> c.menuAccent, v -> { c.menuAccent = v; applyTheme(); });
                 list(out, "Цвет HUD", "Цвет фона панелей HUD", HUD_COLORS, () -> c.hudColor, v -> c.hudColor = v);
-                open(out, "Клавиши Aura", "Посмотреть стандартные клавиши и открыть их переназначение", () -> client.setScreen(new AuraKeybindScreen(this)));
-                open(out, "Редактор тем Aura", "Выбирай готовые палитры, настраивай цвета и сохраняй свои темы", () -> client.setScreen(new ThemeEditorScreen(this)));
-                open(out, "Обновления Aura", "Проверить версию, прочитать изменения и открыть скачивание", () -> client.setScreen(new UpdateScreen(this)));
-                open(out, "Галерея скриншотов", "Просмотр, открытие папки и удаление снимков Minecraft", () -> client.setScreen(new ScreenshotGalleryScreen(this)));
-                open(out, "Сбросить всё", "Вернуть все настройки по умолчанию", () -> {
+                open(out, "Буст FPS", "Настройка дальности прорисовки, облаков и теней", this::boost);
+                open(out, "Профили настроек", "Сохранять и загружать наборы настроек", () -> client.setScreen(new ProfileScreen(this)));
+                open(out, "Клавиши Aura", "Посмотреть и настроить клавиши клиента", () -> client.setScreen(new AuraKeybindScreen(this)));
+                open(out, "Редактор тем Aura", "Настройка пользовательских цветов меню", () -> client.setScreen(new ThemeEditorScreen(this)));
+                open(out, "Галерея скриншотов", "Открыть и просмотреть скриншоты Minecraft", () -> client.setScreen(new ScreenshotGalleryScreen(this)));
+                open(out, "Сбросить всё", "Вернуть настройки Aura по умолчанию", () -> {
                     AuraClient.config = new Config();
                     AuraClient.config.save();
                     rebuildCards();
