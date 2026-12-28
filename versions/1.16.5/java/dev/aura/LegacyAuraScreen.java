@@ -35,6 +35,10 @@ public final class LegacyAuraScreen extends Screen {
                 value -> AuraClient.config.hitSound = value, x, y + 184));
         this.addButton(toggle("Smooth Boot", () -> AuraClient.config.smoothBoot,
                 value -> AuraClient.config.smoothBoot = value, x, y + 207));
+        this.addButton(toggle("Dynamic Crosshair", () -> AuraClient.config.dynamicCrosshair,
+                value -> AuraClient.config.dynamicCrosshair = value, x, y + 230));
+        this.addButton(toggle("Aura Mini-map", () -> AuraClient.config.minimap,
+                value -> AuraClient.config.minimap = value, x, y + 253));
     }
 
     private ButtonWidget toggle(String name, java.util.function.BooleanSupplier getter,
