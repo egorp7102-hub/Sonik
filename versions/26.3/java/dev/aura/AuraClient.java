@@ -65,6 +65,19 @@ public final class AuraClient implements ClientModInitializer {
         if (config.showFps) {
             graphics.text(client.font, "FPS: " + client.getFps(), 8, y, 0xFFB9B3D6);
         }
+        if (config.dynamicCrosshair) {
+            double vx = client.player.getDeltaMovement().x;
+            double vz = client.player.getDeltaMovement().z;
+            float spread = (float) Math.min(7.0, Math.sqrt(vx * vx + vz * vz) * 10.0);
+            if (client.player.isSprinting()) spread += 1.5F;
+            int cx = client.getWindow().getGuiScaledWidth() / 2;
+            int cy = client.getWindow().getGuiScaledHeight() / 2;
+            int gap = 5 + Math.round(spread);
+            graphics.fill(cx - 1, cy - gap - 5, cx + 1, cy - gap, 0xFFE4C7FF);
+            graphics.fill(cx - 1, cy + gap, cx + 1, cy + gap + 5, 0xFFE4C7FF);
+            graphics.fill(cx - gap - 5, cy - 1, cx - gap, cy + 1, 0xFFE4C7FF);
+            graphics.fill(cx + gap, cy - 1, cx + gap + 5, cy + 1, 0xFFE4C7FF);
+        }
         // Key-state visualization is omitted until the Fabric SDL input API is verified.
     }
     private static void tickParticles(Minecraft client) {
