@@ -65,7 +65,7 @@ public final class AuraPacks {
                     "Тёмное оформление игровых окон и интерфейса.",
                     "1.21.4", "1.21.11", "26.3"),
             new Pack("Mickey Joe's Barely Default", "mickey-joes-relatively-improved-default",
-                    "https://modrinth.com/resourcepack/mickey-joes-relatively-improved-default", false,
+                    "https://modrinth.com/project/mickey-joes-relatively-improved-default", false,
                     "Для полного набора моделей могут потребоваться дополнительные возможности EMF/ETF.",
                     "1.21.4", "1.21.11", "26.3"),
             new Pack("GUI PurpleOLED", "gui-purpleoled",
@@ -105,7 +105,7 @@ public final class AuraPacks {
                     "Для атмосферных эффектов требуется Polytone.",
                     "1.21.11", "26.3"),
             new Pack("Clayful 512x", "clayful-512x",
-                    "https://modrinth.com/resourcepack/clayful-512x", true,
+                    "https://modrinth.com/modpack/clayful-512x", true,
                     "Только официальная страница автора; это демо/альфа 512x, не полный готовый пак.",
                     "1.16.5", "1.21.4", "1.21.11", "26.3")
     ));
