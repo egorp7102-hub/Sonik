@@ -33,6 +33,9 @@ from cloud_sync import (
 )
 from cloud_api import AuraCloudApi, AuraCloudError
 from version_support import java_major_for_minecraft
+from mod_check import check_mods
+import profiles as game_profiles
+from extras_window import ExtrasWindow
 
 try:
     from PIL import Image, ImageTk
@@ -442,7 +445,7 @@ def ely_error_text(err):
         return str(err.code)
 
 
-APP_VERSION = "5.4"
+APP_VERSION = "5.5"
 OLD_PACKS = ("AuraWeapons.zip",)
 NEW_JAR_NAME = "aura-client-1.2.0.jar"  # кладётся рядом с лаунчером после сборки на GitHub
 WEAPONS_NAME = "AuraPack.zip"
@@ -2783,6 +2786,7 @@ class AuraLauncher:
         self.mc_dir = CLEAN_MC_DIR
         self.mc_ver_var = tk.StringVar(value=settings["mc_version"] if settings["mc_version"] in MC_VERSIONS else MC_VERSION)
         self.mc_ver = self.mc_ver_var.get()
+        self.profile = game_profiles.clean_name(settings["profile"]) or ""
         self.accounts = self._load_accounts()
 
         self.build_ui()
@@ -3055,6 +3059,10 @@ class AuraLauncher:
     @property
     def game_dir(self):
         """Папка игры: у каждой версии Minecraft свои моды, настройки и ресурспаки."""
+        if self.profile:
+            path = os.path.join(self.mc_dir, "instances", "profiles", self.profile, self.mc_ver)
+            os.makedirs(path, exist_ok=True)
+            return path
         if self.mc_ver == MC_VERSION:
             return self.mc_dir
         path = os.path.join(self.mc_dir, "instances", self.mc_ver)
@@ -3065,7 +3073,7 @@ class AuraLauncher:
         return "fabric" in name.lower() and name.endswith("-" + (mc or self.mc_ver))
 
     def _load_settings(self):
-        settings = {"ram": MAX_RAM_GB, "auto_ram": True, "perf_mods": True, "hw_tune_v2": False, "perf_preset": "auto", "performance_mode": "balanced", "gfx_on": True, "gfx_auto": True, "gfx_render": 8, "gfx_sim": 6, "gfx_nograss": False, "gfx_noanim": True, "gfx_misc": True, "weapons": True, "pack": "Aura", "mc_version": MC_VERSION}
+        settings = {"ram": MAX_RAM_GB, "auto_ram": True, "perf_mods": True, "hw_tune_v2": False, "perf_preset": "auto", "performance_mode": "balanced", "gfx_on": True, "gfx_auto": True, "gfx_render": 8, "gfx_sim": 6, "gfx_nograss": False, "gfx_noanim": True, "gfx_misc": True, "weapons": True, "pack": "Aura", "mc_version": MC_VERSION, "profile": ""}
         try:
             with open(SETTINGS_FILE, "r", encoding="utf-8") as f:
                 saved = json.load(f)
@@ -3088,7 +3096,17 @@ class AuraLauncher:
             "weapons": self.weapons_var.get(),
             "pack": self.pack_var.get(),
             "mc_version": self.mc_ver,
+            "profile": self.profile,
         }
+        if self.profile:
+            path = os.path.join(DATA_DIR, "profiles.json")
+            saved = game_profiles.load(path)
+            if self.profile in saved:
+                saved[self.profile] = {key: data[key] for key in game_profiles.KEYS}
+                try:
+                    game_profiles.save(path, saved)
+                except OSError as exc:
+                    print("Не удалось сохранить профиль:", exc)
         tmp_path = SETTINGS_FILE + ".tmp"
         backup_path = SETTINGS_FILE + ".bak"
         try:
@@ -4501,6 +4519,35 @@ class AuraLauncher:
         self.account_combo.set("")
         self._refresh_account_dropdown()
         self._set_status(f"Удалён аккаунт: {nickname}", SUBTEXT_COLOR)
+
+    def open_extras(self):
+        ExtrasWindow(self, APP_VERSION, BASE_DIR, DATA_DIR)
+
+    def profile_snapshot(self):
+        return {"mc_version": self.mc_ver, "ram": self.ram_var.get(), "auto_ram": self.auto_ram_var.get(),
+                "perf_mods": self.perf_mods_var.get(), "pack": self.pack_var.get(),
+                "perf_preset": self.perf_preset}
+
+    def apply_profile(self, name, values):
+        """Переключает профиль. Пустое имя: обычные папки без профиля."""
+        self.profile = name
+        if type(values.get("ram")) is int:
+            self.ram_var.set(max(1, min(12, values["ram"])))
+        for key, var in (("auto_ram", self.auto_ram_var), ("perf_mods", self.perf_mods_var)):
+            if type(values.get(key)) is bool:
+                var.set(values[key])
+        if values.get("pack") in PACK_CHOICES:
+            self.pack_var.set(values["pack"])
+        if values.get("perf_preset") in ("auto", "weak", "mid", "strong"):
+            self.perf_preset = values["perf_preset"]
+            self.preset_var.set({"auto": "Авто", "weak": "Слабый ПК", "mid": "Средний ПК",
+                                 "strong": "Мощный ПК"}[self.perf_preset])
+        if values.get("mc_version") in MC_VERSIONS and values["mc_version"] != self.mc_ver:
+            self.mc_ver_var.set(values["mc_version"])
+            self._change_mc_version()
+        self._apply_auto_ram()
+        self._save_settings()
+        self._set_status(f"Профиль: {name}" if name else "Профиль отключён", "#38BDF8")
 
     def open_error_log(self):
         """Открывает журнал ошибок лаунчера, а если его нет, то лог игры."""
@@ -7028,6 +7075,8 @@ class AuraLauncher:
         self._small_button(actions, "Импорт настроек", self._import_settings).pack(side="left")
         self._small_button(actions, "Журнал ошибок", self.open_error_log).pack(
             side="left", padx=(0, 8))
+        self._small_button(card, "Профили и обновления", self.open_extras, bg="#6B32E8").pack(
+            anchor="w", padx=18, pady=(0, 10), before=actions)
         self._small_button(actions, "Папка Aura", lambda: open_folder(DATA_DIR)).pack(
             anchor="w", padx=18, pady=(0, 6))
         self._small_button(actions, "Папка Minecraft", lambda: open_folder(self.game_dir)).pack(
@@ -7187,6 +7236,14 @@ class AuraLauncher:
                 warnings = self._install_mods()
                 self._apply_weapons(self.pack_name != "Выключен")
                 self._export_for_mod()
+                problems = check_mods(os.path.join(self.game_dir, "mods"), self.mc_ver)
+                if problems:
+                    text = "\n".join(problems[:10])
+                    if len(problems) > 10:
+                        text += f"\nИ ещё: {len(problems) - 10}"
+                    warnings.append(f"проблем с модами: {len(problems)}")
+                    self.root.after(0, lambda: messagebox.showwarning(
+                        "Проверка модов", text, parent=self.root))
             if not self.hw:
                 self.hw = detect_hardware()
                 self.hw_plan = hardware_plan(self.hw)
