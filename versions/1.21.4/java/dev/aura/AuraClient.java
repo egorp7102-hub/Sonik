@@ -41,6 +41,7 @@ public class AuraClient implements ClientModInitializer {
         graffitiKey = register("key.aura.graffiti", GLFW.GLFW_KEY_N);
 
         Friends.load();
+        Addons.register();
         HitSound.register();
         Target.register();
 
