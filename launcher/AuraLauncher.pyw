@@ -3830,14 +3830,45 @@ class AuraLauncher:
         files = chosen["files"]
         info = next((f for f in files if f.get("primary")), files[0])
         target = os.path.join(mods_dir, os.path.basename(info["filename"]))
+        expected_sha512 = info.get("hashes", {}).get("sha512")
+        if not isinstance(expected_sha512, str) or not re.fullmatch(r"[0-9a-fA-F]{128}", expected_sha512):
+            raise RuntimeError(f"у Modrinth нет корректной SHA-512 для {os.path.basename(target)}")
+
         if os.path.isfile(target):
-            return os.path.basename(target)
+            digest = hashlib.sha512()
+            try:
+                with open(target, "rb") as existing:
+                    for chunk in iter(lambda: existing.read(1024 * 1024), b""):
+                        digest.update(chunk)
+                if digest.hexdigest().lower() == expected_sha512.lower():
+                    return os.path.basename(target)
+            except OSError:
+                pass
+
+            # Не удаляем повреждённый мод: оставляем его рядом для диагностики.
+            stamp = time.strftime("%Y%m%d-%H%M%S")
+            damaged = target + f".corrupt-{stamp}"
+            try:
+                os.replace(target, damaged)
+            except OSError as exc:
+                raise RuntimeError(f"не удалось заменить повреждённый файл {os.path.basename(target)}: {exc}") from exc
+
         data = self._download_project_file(info["url"], f"Скачивание {os.path.basename(info['filename'])}")
-        if hashlib.sha512(data).hexdigest() != info["hashes"]["sha512"]:
-            raise RuntimeError("файл скачался повреждённым")
-        with open(target + ".part", "wb") as f:
-            f.write(data)
-        os.replace(target + ".part", target)
+        if hashlib.sha512(data).hexdigest().lower() != expected_sha512.lower():
+            raise RuntimeError("файл скачался повреждённым (SHA-512 не совпала)")
+        part_path = target + ".part"
+        try:
+            with open(part_path, "wb") as f:
+                f.write(data)
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(part_path, target)
+        finally:
+            try:
+                if os.path.isfile(part_path):
+                    os.remove(part_path)
+            except OSError:
+                pass
         return os.path.basename(target)
 
     def _ask_boost(self):
