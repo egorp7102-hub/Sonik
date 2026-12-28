@@ -14,6 +14,7 @@ import threading
 import time
 import tkinter as tk
 from tkinter import filedialog, messagebox, simpledialog, ttk
+import tkinter.font as tkfont
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -21,6 +22,11 @@ import webbrowser
 import uuid
 import zipfile
 import ssl
+
+try:
+    from PIL import Image, ImageTk
+except ImportError:
+    Image = ImageTk = None
 
 
 def _use_certifi():
@@ -48,16 +54,16 @@ except ImportError:
     )
     raise SystemExit(1)
 
-BG_COLOR = "#0B0E17"
+BG_COLOR = "#0A0B14"
 PANEL_COLOR = "#151724"
-ACCENT_BASE = (120, 60, 255)
+ACCENT_BASE = (176, 92, 235)
 TEXT_COLOR = "#FFFFFF"
 SUBTEXT_COLOR = "#8A8E9E"
 SIDEBAR_W = 230
-SIDE_BG = "#0A0712"
-PAGE_BG = "#0F0B1C"
-CARD_BG = "#161229"
-ACCENT_HEX = "#783CFF"
+SIDE_BG = "#0E0F1C"
+PAGE_BG = "#0A0B14"
+CARD_BG = "#141626"
+ACCENT_HEX = "#B05CEB"
 
 # В собранном .exe __file__ указывает во временную папку, поэтому берём папку самого .exe
 BASE_DIR = os.path.dirname(
@@ -81,6 +87,7 @@ SETTINGS_FILE = os.path.join(DATA_DIR, "settings.json")
 JOURNAL_FILE = os.path.join(DATA_DIR, "journal.json")
 JOURNAL_KEEP = 200
 FRIENDS_FILE = os.path.join(DATA_DIR, "friends.json")
+FAVORITES_FILE = os.path.join(DATA_DIR, "favorites.json")
 INJECTOR_PATH = os.path.join(DATA_DIR, "authlib-injector.jar")
 
 CLEAN_MC_DIR = os.path.join(DATA_DIR, "clean_minecraft")
@@ -93,35 +100,276 @@ else:
 LOG_FILE = os.path.join(DATA_DIR, "aura_game.log")
 
 
-if IS_MAC:
-    class Button(tk.Label):
-        """Плоская кнопка: на macOS обычный tk.Button не принимает цвета."""
+class AuraButton(tk.Canvas):
+    """Canvas-кнопка Aura со скруглёнными углами."""
 
-        def __init__(self, master=None, **kw):
-            self._command = kw.pop("command", None)
-            kw.pop("activebackground", None)
-            kw.pop("activeforeground", None)
-            kw.setdefault("padx", 10)
-            kw.setdefault("pady", 4)
-            kw.pop("bd", None)
-            kw["cursor"] = "pointinghand"
-            super().__init__(master, **kw)
-            self.bind("<Button-1>", self._clicked)
+    def __init__(self, master=None, **kw):
+        self._text = kw.pop("text", "")
+        self._command = kw.pop("command", None)
+        self._bg = kw.pop("bg", "#262B45")
+        self._fg = kw.pop("fg", TEXT_COLOR)
+        self._active_bg = kw.pop("activebackground", "#403064")
+        self._active_fg = kw.pop("activeforeground", self._fg)
+        self._font = kw.pop("font", ("Segoe UI", 9, "bold"))
+        self._padx, self._pady = int(kw.pop("padx", 12)), int(kw.pop("pady", 5))
+        self._state = kw.pop("state", "normal")
+        self._outline = kw.pop("highlightbackground", "#65469A")
+        self._hover = self._pressed = False
+        cursor = kw.pop("cursor", "hand2")
+        for k in ("relief", "bd", "activeborderwidth"):
+            kw.pop(k, None)
+        try:
+            parent_bg = master.cget("bg")
+        except (AttributeError, tk.TclError):
+            parent_bg = SIDE_BG
+        self._font_obj = tkfont.Font(master=master, font=self._font)
+        width = kw.pop("width", None) or max(42, self._font_obj.measure(self._text)+self._padx*2+18)
+        height = kw.pop("height", None) or max(30, self._font_obj.metrics("linespace")+self._pady*2+10)
+        super().__init__(master, bg=parent_bg, width=width, height=height,
+                         bd=0, highlightthickness=0, cursor=cursor, takefocus=1, **kw)
+        self.bind("<Configure>", self._draw)
+        self.bind("<Enter>", lambda _e: self._set_hover(True))
+        self.bind("<Leave>", lambda _e: self._set_hover(False))
+        self.bind("<ButtonPress-1>", self._press)
+        self.bind("<ButtonRelease-1>", self._release)
+        self.bind("<Return>", self._keyboard_activate)
+        self.bind("<space>", self._keyboard_activate)
+        self._draw()
 
-        def _clicked(self, _event=None):
-            if str(self.cget("state")) != "disabled" and self._command:
-                self._command()
+    def _set_hover(self, value):
+        self._hover = value
+        if not value:
+            self._pressed = False
+        self._draw()
 
-        def configure(self, cnf=None, **kw):
-            if "command" in kw:
-                self._command = kw.pop("command")
-            kw.pop("activebackground", None)
-            kw.pop("activeforeground", None)
-            return super().configure(cnf, **kw) if (cnf or kw) else None
+    def _press(self, _event=None):
+        if self._state != "disabled":
+            self._pressed = True
+            self._draw()
 
-        config = configure
-else:
-    Button = tk.Button
+    def _release(self, _event=None):
+        pressed = self._pressed
+        self._pressed = False
+        self._draw()
+        if pressed and self._state != "disabled" and self._command:
+            self._command()
+
+    def _keyboard_activate(self, _event=None):
+        if self._state != "disabled":
+            self._pressed = True
+            self._release()
+
+    def _draw(self, _event=None):
+        self.delete("aura-button")
+        w = max(2, self.winfo_width(), int(float(super().cget("width"))))
+        h = max(2, self.winfo_height(), int(float(super().cget("height"))))
+        r = min(12, max(5, h//3), w//4)
+        pts = [r,1,w-r,1,w-1,r,w-1,h-r,w-r,h-1,r,h-1,1,h-r,1,r]
+        fill = self._active_bg if (self._hover or self._pressed) else self._bg
+        fg = self._active_fg if self._hover else self._fg
+        if self._state == "disabled":
+            fill, fg = "#292536", "#777184"
+        self.create_polygon(pts, smooth=True, splinesteps=20, fill=fill,
+                            outline=self._outline, width=1, tags="aura-button")
+        self.create_text(w/2, h/2, text=self._text, font=self._font, fill=fg, tags="aura-button")
+
+    def configure(self, cnf=None, **kw):
+        if cnf is not None and not isinstance(cnf, dict):
+            return super().configure(cnf)
+        opts = dict(cnf or {})
+        opts.update(kw)
+        canvas_opts = {}
+        for k, v in opts.items():
+            if k == "text": self._text = v
+            elif k == "command": self._command = v
+            elif k == "bg": self._bg = v
+            elif k == "fg": self._fg = v
+            elif k == "activebackground": self._active_bg = v
+            elif k == "activeforeground": self._active_fg = v
+            elif k == "font":
+                self._font = v
+                self._font_obj = tkfont.Font(master=self, font=v)
+            elif k == "padx": self._padx = int(v)
+            elif k == "pady": self._pady = int(v)
+            elif k == "state": self._state = v
+            elif k == "highlightbackground": self._outline = v
+            elif k in ("relief", "bd", "activeborderwidth", "highlightcolor", "highlightthickness"): pass
+            else: canvas_opts[k] = v
+        if canvas_opts: super().configure(**canvas_opts)
+        if any(k in opts for k in ("text","font","padx","pady")):
+            super().configure(width=max(42,self._font_obj.measure(self._text)+self._padx*2+18),
+                              height=max(30,self._font_obj.metrics("linespace")+self._pady*2+10))
+        self._draw()
+
+    config = configure
+
+    def cget(self, key):
+        props = {"state":self._state,"text":self._text,"command":self._command,"bg":self._bg,"fg":self._fg}
+        return props[key] if key in props else super().cget(key)
+
+
+class AuraEntry(tk.Frame):
+    """Поле ввода с закруглённой рамкой."""
+
+    def __init__(self, master=None, **kw):
+        self._fill = kw.pop("bg", "#0B0E15")
+        try: frame_bg = master.cget("bg")
+        except (AttributeError, tk.TclError): frame_bg = SIDE_BG
+        for k in ("relief","bd","highlightthickness"): kw.pop(k, None)
+        chars = kw.get("width", 20)
+        super().__init__(master, bg=frame_bg, bd=0, highlightthickness=0,
+                         height=38, width=max(150,int(chars)*9))
+        self.pack_propagate(False)
+        self.surface = tk.Canvas(self,bg=frame_bg,bd=0,highlightthickness=0)
+        self.surface.place(x=0,y=0,relwidth=1,relheight=1)
+        self.entry = tk.Entry(self,bg=self._fill,bd=0,relief="flat",highlightthickness=0,**kw)
+        self.entry.place(x=10,y=4,relwidth=1,relheight=1,width=-20,height=-8)
+        tk.Frame.bind(self,"<Configure>",self._redraw)
+        self.entry.bind("<FocusIn>",lambda _e:self._redraw("#B05CEB"))
+        self.entry.bind("<FocusOut>",lambda _e:self._redraw("#39285F"))
+
+    def _redraw(self, color="#39285F"):
+        w,h=max(2,self.winfo_width()),max(2,self.winfo_height())
+        r=min(11,h//3,w//5)
+        pts=[r,1,w-r,1,w-1,r,w-1,h-r,w-r,h-1,r,h-1,1,h-r,1,r]
+        self.surface.delete("field")
+        self.surface.create_polygon(pts,smooth=True,splinesteps=20,fill=self._fill,
+                                    outline=color,width=1,tags="field")
+
+    def get(self): return self.entry.get()
+    def insert(self,index,value): return self.entry.insert(index,value)
+    def delete(self,first,last=None): return self.entry.delete(first,last) if last is not None else self.entry.delete(first)
+    def bind(self,sequence=None,func=None,add=None): return self.entry.bind(sequence,func,add)
+    def focus_set(self): return self.entry.focus_set()
+
+
+class AuraCombo(tk.Frame):
+    """Закруглённая оболочка вокруг ttk.Combobox."""
+
+    def __init__(self, master=None, **kw):
+        try: frame_bg = master.cget("bg")
+        except (AttributeError, tk.TclError): frame_bg = SIDE_BG
+        style_name = kw.pop("style","Aura.Inner.TCombobox")
+        chars = int(kw.get("width",20))
+        super().__init__(master,bg=frame_bg,bd=0,highlightthickness=0,
+                         height=38,width=max(130,chars*9+28))
+        self.pack_propagate(False)
+        self.surface=tk.Canvas(self,bg=frame_bg,bd=0,highlightthickness=0)
+        self.surface.place(x=0,y=0,relwidth=1,relheight=1)
+        self.combo=ttk.Combobox(self,style=style_name,**kw)
+        self.combo.place(x=7,y=3,relwidth=1,relheight=1,width=-14,height=-6)
+        tk.Frame.bind(self,"<Configure>",self._redraw)
+        self.combo.bind("<FocusIn>",lambda _e:self._redraw("#B05CEB"))
+        self.combo.bind("<FocusOut>",lambda _e:self._redraw())
+
+    def _redraw(self,color="#39285F"):
+        w,h=max(2,self.winfo_width()),max(2,self.winfo_height())
+        r=min(11,h//3,w//5)
+        pts=[r,1,w-r,1,w-1,r,w-1,h-r,w-r,h-1,r,h-1,1,h-r,1,r]
+        self.surface.delete("field")
+        self.surface.create_polygon(pts,smooth=True,splinesteps=20,fill="#0B0E15",
+                                    outline=color,width=1,tags="field")
+
+    def bind(self,sequence=None,func=None,add=None): return self.combo.bind(sequence,func,add)
+    def configure(self,cnf=None,**kw): return self.combo.configure(cnf,**kw)
+    config=configure
+    def cget(self,key): return self.combo.cget(key)
+    def get(self): return self.combo.get()
+    def set(self,value): return self.combo.set(value)
+    def current(self,newindex=None): return self.combo.current(newindex)
+    def __getitem__(self,key): return self.combo[key]
+    def __setitem__(self,key,value): self.combo[key]=value
+
+
+Button = AuraButton
+
+
+class AuraCheckbutton(tk.Frame):
+    """Checkbox Aura с округлённым индикатором, связанный с Tk Variable."""
+
+    def __init__(self, master=None, **kw):
+        self.variable = kw.pop("variable")
+        self.command = kw.pop("command", None)
+        self.text = kw.pop("text", "")
+        self.state = kw.pop("state", "normal")
+        self.fg = kw.pop("fg", TEXT_COLOR)
+        self.bg = kw.pop("bg", CARD_BG)
+        self.font = kw.pop("font", ("Segoe UI", 10))
+        self.select_color = kw.pop("selectcolor", "#B05CEB")
+        for key in ("activebackground", "activeforeground", "onvalue", "offvalue",
+                    "indicatoron", "relief", "bd", "highlightthickness"):
+            kw.pop(key, None)
+        super().__init__(master, bg=self.bg, bd=0, highlightthickness=0, cursor="hand2", **kw)
+        self.indicator = tk.Canvas(self, width=22, height=22, bg=self.bg,
+                                   bd=0, highlightthickness=0, cursor="hand2")
+        self.indicator.pack(side="left", padx=(2, 8), pady=2)
+        self.label = tk.Label(self, text=self.text, bg=self.bg, fg=self.fg,
+                              font=self.font, anchor="w", justify="left",
+                              cursor="hand2", wraplength=700)
+        self.label.pack(side="left", fill="x", expand=True, pady=2)
+        self._hovered = False
+        self._trace_id = self.variable.trace_add("write", self._refresh)
+        for widget in (self, self.indicator, self.label):
+            widget.bind("<Button-1>", self._toggle)
+            widget.bind("<space>", self._toggle)
+            widget.bind("<Enter>", self._hover)
+            widget.bind("<Leave>", self._leave)
+        self._refresh()
+
+    def _refresh(self, *_args):
+        self.indicator.delete("check")
+        selected = bool(self.variable.get())
+        fill = self.select_color if selected else "#171326"
+        outline = "#B99BFF" if selected else "#55456F"
+        points = [5, 1, 17, 1, 21, 5, 21, 17, 17, 21, 5, 21, 1, 17, 1, 5]
+        self.indicator.create_polygon(points, smooth=True, splinesteps=12,
+                                      fill=fill, outline=outline, width=1, tags="check")
+        if selected:
+            self.indicator.create_line(6, 11, 9, 14, 16, 7, fill="#FFFFFF",
+                                       width=2, capstyle="round", joinstyle="round", tags="check")
+        self.label.configure(fg=("#D9C9FF" if self._hovered else self.fg)
+                             if self.state != "disabled" else "#777184")
+
+    def _toggle(self, _event=None):
+        if self.state == "disabled":
+            return
+        self.variable.set(not bool(self.variable.get()))
+        if self.command:
+            self.command()
+
+    def _hover(self, _event=None):
+        self._hovered = True
+        self._refresh()
+
+    def _leave(self, _event=None):
+        self._hovered = False
+        self._refresh()
+
+    def configure(self, cnf=None, **kw):
+        options = dict(cnf or {}) if cnf is None or isinstance(cnf, dict) else {}
+        options.update(kw)
+        if "text" in options:
+            self.text = options.pop("text")
+            self.label.configure(text=self.text)
+        if "fg" in options:
+            self.fg = options.pop("fg")
+        if "bg" in options:
+            self.bg = options.pop("bg")
+            super().configure(bg=self.bg)
+            self.label.configure(bg=self.bg)
+            self.indicator.configure(bg=self.bg)
+        if "font" in options:
+            self.font = options.pop("font")
+            self.label.configure(font=self.font)
+        if "state" in options:
+            self.state = options.pop("state")
+        if "command" in options:
+            self.command = options.pop("command")
+        result = super().configure(**options) if options else None
+        self._refresh()
+        return result
+
+    config = configure
 
 
 def open_folder(path):
@@ -134,7 +382,7 @@ def open_folder(path):
         subprocess.Popen(["xdg-open", path])
 
 MC_VERSION = "1.21.11"
-MC_VERSIONS = ["1.21.11", "1.21.6", "1.21.4", "1.21.1"]  # версии, которые можно поставить
+MC_VERSIONS = ["1.21.11", "1.21.4"]  # версии Aura, для которых есть исходники и сборки
 ELY_URL = "https://authserver.ely.by/auth/"
 INJECTOR_META_URL = "https://authlib-injector.yushi.moe/artifact/latest.json"
 USER_AGENT = "AuraLauncher/5.0"
@@ -168,7 +416,7 @@ def ely_error_text(err):
         return str(err.code)
 
 
-APP_VERSION = "5.3"
+APP_VERSION = "5.4"
 OLD_PACKS = ("AuraWeapons.zip",)
 NEW_JAR_NAME = "aura-client-1.2.0.jar"  # кладётся рядом с лаунчером после сборки на GitHub
 WEAPONS_NAME = "AuraPack.zip"
@@ -2487,6 +2735,7 @@ class AuraLauncher:
         self.perf_mods_var = tk.BooleanVar(value=settings["perf_mods"])
         self.hw_tune_var = tk.BooleanVar(value=settings["hw_tune_v2"])
         self.perf_preset = settings["perf_preset"] if settings["perf_preset"] in ("auto", "weak", "mid", "strong") else "auto"
+        self.performance_mode = settings["performance_mode"] if settings["performance_mode"] in ("maximum", "balanced", "battery", "custom") else "balanced"
         self.gfx_on_var = tk.BooleanVar(value=settings["gfx_on"])
         self.gfx_auto_var = tk.BooleanVar(value=settings["gfx_auto"])
         self.gfx_render_var = tk.IntVar(value=max(2, min(32, settings["gfx_render"])))
@@ -2560,9 +2809,67 @@ class AuraLauncher:
             self.ram_var.set(cap)
         if self.auto_ram_chk is not None and self.auto_ram_chk.winfo_exists():
             self.auto_ram_chk.config(text=f"Автоматически ({rec} ГБ)")
+        if getattr(self, "home_hw_label", None) is not None and self.home_hw_label.winfo_exists():
+            self.home_hw_label.config(
+                text=f"{TIER_NAMES[tier]}  •  {self.hw['ram']:.0f} ГБ RAM  •  {self.hw['cores']} ядер\\n"
+                     f"{gpu}"
+            )
         if tier == "weak":
             self.is_low_pc_mode.set(True)
         self._apply_auto_ram()
+
+    def _set_performance_mode(self, _event=None):
+        """Переключает общий режим лаунчера, не удаляя пользовательские настройки."""
+        labels = {"Максимальная производительность": "maximum", "Максимальная": "maximum",
+                  "Сбалансированный": "balanced", "Стабильная": "balanced",
+                  "Экономия ресурсов": "battery", "Пользовательский": "custom",
+                  "Производительная": "strong"}
+        self.performance_mode = labels.get(self.performance_mode_var.get(), "balanced")
+        if self.performance_mode == "maximum":
+            self.perf_preset = "strong"
+            self.preset_var.set("Мощный ПК")
+            self.is_low_pc_mode.set(False)
+        elif self.performance_mode == "balanced":
+            self.perf_preset = "auto"
+            self.preset_var.set("Авто")
+            self.is_low_pc_mode.set(False)
+        elif self.performance_mode == "battery":
+            self.perf_preset = "weak"
+            self.preset_var.set("Слабый ПК")
+            self.is_low_pc_mode.set(True)
+        elif self.performance_mode == "strong":
+            self.perf_preset = "mid"
+            self.preset_var.set("Средний ПК")
+            self.is_low_pc_mode.set(False)
+        self._save_settings()
+        self._show_hw()
+        self._refresh_home_perf_buttons()
+        if self.performance_mode == "custom":
+            self._set_status("Пользовательский режим: игровые настройки не менялись.", "#B79CFF")
+            return
+        try:
+            # Сразу применяем выбранный профиль к options.txt, меняя только параметры графики.
+            # Настройки управления, звука и интерфейса игрока остаются нетронутыми.
+            self._tune_options()
+            self._set_status(
+                f"Режим применён: {TIER_NAMES[self._tier()]}. Перезапусти игру, если она уже открыта.",
+                "#4ADE80",
+            )
+        except OSError as exc:
+            self._set_status(f"Не удалось применить режим к игре: {exc}", "#F87171")
+
+    def _restore_settings_backup(self):
+        """Восстанавливает предыдущую копию настроек; перезапуск применит её полностью."""
+        backup_path = SETTINGS_FILE + ".bak"
+        if not os.path.isfile(backup_path):
+            messagebox.showinfo("Aura Client", "Резервной копии настроек пока нет.")
+            return
+        if messagebox.askyesno("Aura Client", "Восстановить предыдущую копию настроек? Перезапусти лаунчер после этого."):
+            try:
+                shutil.copy2(backup_path, SETTINGS_FILE)
+                messagebox.showinfo("Aura Client", "Настройки восстановлены. Перезапусти лаунчер.")
+            except OSError as exc:
+                messagebox.showerror("Aura Client", f"Не удалось восстановить настройки: {exc}")
 
     def _tier(self):
         """Уровень настроек: выбранный вручную или определённый по железу."""
@@ -2571,10 +2878,14 @@ class AuraLauncher:
     def _set_preset(self, _event=None):
         names = {"Авто": "auto", "Слабый ПК": "weak", "Средний ПК": "mid", "Мощный ПК": "strong"}
         self.perf_preset = names.get(self.preset_var.get(), "auto")
+        self.performance_mode = "custom"
+        if hasattr(self, "performance_mode_var"):
+            self.performance_mode_var.set("Пользовательский")
         if hasattr(self, "gfx_auto_label"):
             self._gfx_changed(save=False)
         self._save_settings()
         self._show_hw()
+        self._refresh_home_perf_buttons()
 
     def _effective_ram(self, manual, auto):
         return self.hw_plan[1] if auto and self.hw else (MAX_RAM_GB if auto else manual)
@@ -2588,10 +2899,13 @@ class AuraLauncher:
         self._write_options(TIER_OPTIONS[self._tier()])
 
     def _write_options(self, values):
-        """Меняет в options.txt только переданные ключи."""
+        """Атомарно меняет в options.txt только переданные ключи."""
         path = os.path.join(self.game_dir, "options.txt")
+        os.makedirs(self.game_dir, exist_ok=True)
         lines = []
+        original_mode = None
         if os.path.isfile(path):
+            original_mode = os.stat(path).st_mode
             with open(path, "r", encoding="utf-8") as f:
                 lines = f.read().splitlines()
         done = set()
@@ -2601,8 +2915,18 @@ class AuraLauncher:
                 lines[i] = f"{key}:{values[key]}"
                 done.add(key)
         lines += [f"{k}:{v}" for k, v in values.items() if k not in done]
-        with open(path, "w", encoding="utf-8") as f:
-            f.write("\n".join(lines) + "\n")
+        temporary = path + ".aura-tmp"
+        try:
+            with open(temporary, "w", encoding="utf-8", newline="\n") as f:
+                f.write("\n".join(lines) + "\n")
+                f.flush()
+                os.fsync(f.fileno())
+            if original_mode is not None:
+                os.chmod(temporary, original_mode)
+            os.replace(temporary, path)
+        finally:
+            if os.path.exists(temporary):
+                os.remove(temporary)
 
     def _gfx_settings(self):
         return {"gfx_on": self.gfx_on_var.get(), "gfx_auto": self.gfx_auto_var.get(),
@@ -2715,7 +3039,7 @@ class AuraLauncher:
         return "fabric" in name.lower() and name.endswith("-" + (mc or self.mc_ver))
 
     def _load_settings(self):
-        settings = {"ram": MAX_RAM_GB, "auto_ram": True, "perf_mods": True, "hw_tune_v2": False, "perf_preset": "auto", "gfx_on": True, "gfx_auto": True, "gfx_render": 8, "gfx_sim": 6, "gfx_nograss": False, "gfx_noanim": True, "gfx_misc": True, "weapons": True, "pack": "Aura", "mc_version": MC_VERSION}
+        settings = {"ram": MAX_RAM_GB, "auto_ram": True, "perf_mods": True, "hw_tune_v2": False, "perf_preset": "auto", "performance_mode": "balanced", "gfx_on": True, "gfx_auto": True, "gfx_render": 8, "gfx_sim": 6, "gfx_nograss": False, "gfx_noanim": True, "gfx_misc": True, "weapons": True, "pack": "Aura", "mc_version": MC_VERSION}
         try:
             with open(SETTINGS_FILE, "r", encoding="utf-8") as f:
                 saved = json.load(f)
@@ -2733,15 +3057,29 @@ class AuraLauncher:
             "perf_mods": self.perf_mods_var.get(),
             "hw_tune_v2": self.hw_tune_var.get(),
             "perf_preset": self.perf_preset,
+            "performance_mode": self.performance_mode,
             **self._gfx_settings(),
             "weapons": self.weapons_var.get(),
             "pack": self.pack_var.get(),
             "mc_version": self.mc_ver,
         }
+        tmp_path = SETTINGS_FILE + ".tmp"
+        backup_path = SETTINGS_FILE + ".bak"
         try:
-            with open(SETTINGS_FILE, "w", encoding="utf-8") as f:
-                json.dump(data, f)
+            if os.path.isfile(SETTINGS_FILE):
+                try:
+                    shutil.copy2(SETTINGS_FILE, backup_path)
+                except OSError as backup_error:
+                    print("Не удалось обновить резервную копию настроек:", backup_error)
+            with open(tmp_path, "w", encoding="utf-8") as f:
+                json.dump(data, f, ensure_ascii=False, indent=2)
+            os.replace(tmp_path, SETTINGS_FILE)
         except OSError as exc:
+            try:
+                if os.path.isfile(tmp_path):
+                    os.remove(tmp_path)
+            except OSError:
+                pass
             self._set_status(f"Не удалось сохранить настройки: {exc}", "#F87171")
 
     def _apply_perf_mods(self, enabled):
@@ -2888,110 +3226,332 @@ class AuraLauncher:
         threading.Thread(target=worker, daemon=True).start()
 
     def open_profile(self):
-        if self.profile_window is not None and self.profile_window.winfo_exists():
-            self.profile_window.destroy()
-        window = tk.Toplevel(self.root)
-        self.profile_window = window
-        window.title("Скин и друзья")
-        window.geometry("540x470")
-        window.resizable(False, False)
-        window.configure(bg=PANEL_COLOR)
-        window.transient(self.root)
-        button = dict(font=("Segoe UI", 9, "bold"), bg="#262B45", fg=TEXT_COLOR, relief="flat", padx=8, pady=3)
-        label = dict(font=("Segoe UI", 9, "bold"), bg=PANEL_COLOR, fg=TEXT_COLOR)
+        self.show_page("profile")
 
-        left = tk.Frame(window, bg=PANEL_COLOR)
-        left.pack(side="left", fill="y", padx=18, pady=14)
-        caption = tk.Label(left, wraplength=200, **label)
-        caption.pack()
-        canvas = tk.Canvas(left, width=116, height=212, bg=BG_COLOR, highlightthickness=0)
-        canvas.pack(pady=8)
-        my_nick = self.nick_entry.get().strip() or "Player"
-        Button(left, text="Мой скин", command=lambda: self._show_skin(my_nick, canvas, caption), **button).pack(fill="x")
-        Button(left, text="Загрузить свой скин", command=lambda: self._choose_skin(canvas, caption), **button).pack(fill="x", pady=(6, 0))
-        Button(left, text="Убрать свой скин", command=lambda: self._remove_skin(canvas, caption), **button).pack(fill="x", pady=(6, 0))
-        Button(left, text="Изменить скин на Ely.by", command=lambda: webbrowser.open(SKIN_SITE), **button).pack(fill="x", pady=6)
+    def _build_profile(self):
+        page = tk.Frame(self.root, bg=PAGE_BG, highlightthickness=0)
+        card = self._card(page)
+        card.pack(fill="x", padx=22, pady=22)
+        self._caption(card, "ПРОФИЛЬ  /  АККАУНТЫ").pack(anchor="w", padx=18, pady=(16, 8))
+        tk.Label(card, text="Выбери аккаунт, с которого будешь заходить в Minecraft.",
+                 font=("Segoe UI", 9), fg="#A99BC8", bg=CARD_BG).pack(anchor="w", padx=18, pady=(0, 14))
+
+        # Скрытое внутреннее поле хранит выбранный ник для команды запуска Minecraft.
+        self.nick_entry = tk.Entry(self.root)
+        self.nick_entry.insert(0, "Player")
+        account_select_row = tk.Frame(card, bg=CARD_BG)
+        account_select_row.pack(fill="x", padx=18, pady=(0, 10))
+        self.account_avatar_label = tk.Label(
+            account_select_row, text="A", width=3, height=2,
+            font=("Segoe UI", 12, "bold"), fg="#D8C8FF", bg="#22243A")
+        self.account_avatar_label.pack(side="left", padx=(0, 10))
+        self.account_combo = AuraCombo(
+            account_select_row, state="readonly", font=("Segoe UI", 10), width=36)
+        self.account_combo.pack(side="left", fill="x", expand=True, ipady=3)
+        self.account_combo.bind("<<ComboboxSelected>>", self._on_account_selected)
+        self._account_avatar_request = 0
+        self._account_avatar_image = None
+
+        actions = tk.Frame(card, bg=CARD_BG)
+        actions.pack(fill="x", padx=18, pady=(0, 8))
+        self.account_type_menu = AuraCombo(
+            actions, textvariable=self.account_type_var,
+            values=("Офлайн", "Ely.by"), state="readonly",
+            width=12, font=("Segoe UI", 9, "bold"))
+        self.account_type_menu.pack(side="left")
+        self._small_button(actions, "＋  Добавить аккаунт",
+                           self.add_or_login_account, bg="#6B32E8").pack(side="left", padx=8)
+        self._small_button(actions, "Удалить",
+                           self.delete_selected_account, bg="#2A1B24",
+                           fg="#FCA5A5").pack(side="right")
+        self.profile_account_note = tk.Label(
+            card, text="Аккаунты сохраняются на этом компьютере.",
+            font=("Segoe UI", 8), fg="#8F86B8", bg=CARD_BG)
+        self.profile_account_note.pack(anchor="w", padx=18, pady=(2, 4))
+        self.account_count_label = tk.Label(
+            card, text="Сохранено аккаунтов: 0",
+            font=("Segoe UI", 8), fg="#8F86B8", bg=CARD_BG)
+        self.account_count_label.pack(anchor="w", padx=18, pady=(0, 10))
+        shortcuts = tk.Frame(card, bg=CARD_BG)
+        shortcuts.pack(fill="x", padx=18, pady=(0, 16))
+        self._small_button(shortcuts, "Открыть скины",
+                           lambda: self.show_page("skins"), bg="#22243A").pack(side="left")
+        self._small_button(shortcuts, "Открыть друзей",
+                           lambda: self.show_page("friends"), bg="#22243A").pack(side="left", padx=8)
+        return page
+
+    def _build_skins(self):
+        page = tk.Frame(self.root, bg=PAGE_BG, highlightthickness=0)
+        card = self._card(page)
+        card.pack(fill="x", padx=22, pady=22)
+        self._caption(card, "СКИНЫ").pack(anchor="w", padx=18, pady=(16, 8))
+        body = tk.Frame(card, bg=CARD_BG)
+        body.pack(fill="x", padx=18, pady=(0, 16))
+        preview = tk.Frame(body, bg=CARD_BG)
+        preview.pack(side="left", padx=(0, 24))
+        self.skin_caption = tk.Label(preview, text="Твой скин",
+                                     font=("Segoe UI", 9, "bold"), fg=TEXT_COLOR, bg=CARD_BG)
+        self.skin_caption.pack(pady=(0, 6))
+        self.skin_canvas = tk.Canvas(preview, width=150, height=250,
+                                     bg="#0A0B14", highlightthickness=0)
+        self.skin_canvas.pack()
+        controls = tk.Frame(body, bg=CARD_BG)
+        controls.pack(side="left", fill="x", expand=True, pady=12)
+        preset_row = tk.Frame(card, bg=CARD_BG)
+        preset_row.pack(fill="x", padx=18, pady=(0, 14))
+        tk.Label(preset_row, text="Готовые скины для просмотра:", font=("Segoe UI", 9, "bold"),
+                 fg="#C7B7EA", bg=CARD_BG).pack(anchor="w", pady=(0, 6))
+        preset_buttons = tk.Frame(preset_row, bg=CARD_BG)
+        preset_buttons.pack(anchor="w")
+        for preset_name in ("Steve", "Alex", "Notch", "jeb_"):
+            self._small_button(
+                preset_buttons, preset_name,
+                lambda name=preset_name: self._show_skin(name, self.skin_canvas, self.skin_caption),
+                bg="#22243A").pack(side="left", padx=(0, 7))
+        self._small_button(
+            controls, "Показать скин аккаунта",
+            lambda: self._show_skin(self.nick_entry.get().strip() or "Player",
+                                    self.skin_canvas, self.skin_caption),
+            bg="#22243A").pack(anchor="w", pady=4)
+        self._small_button(
+            controls, "Загрузить PNG-скин",
+            lambda: self._choose_skin(self.skin_canvas, self.skin_caption),
+            bg="#6B32E8").pack(anchor="w", pady=4)
+        self._small_button(
+            controls, "Убрать свой скин",
+            lambda: self._remove_skin(self.skin_canvas, self.skin_caption),
+            bg="#2A1B24", fg="#FCA5A5").pack(anchor="w", pady=4)
+        self._small_button(
+            controls, "Открыть Ely.by",
+            lambda: webbrowser.open(SKIN_SITE)).pack(anchor="w", pady=4)
+        tk.Label(controls, text="Поддерживается PNG 64×64. Локальный скин Aura применяется в игре.",
+                 font=("Segoe UI", 8), fg="#8F86B8", bg=CARD_BG,
+                 wraplength=360, justify="left").pack(anchor="w", pady=(12, 0))
+        return page
+
+    def _refresh_skin_page(self):
+        if not hasattr(self, "skin_canvas") or not self.skin_canvas.winfo_exists():
+            return
+        if not self._show_own_skin(self.skin_canvas, self.skin_caption):
+            self._show_skin(self.nick_entry.get().strip() or "Player",
+                            self.skin_canvas, self.skin_caption)
+
+    def _build_friends(self):
+        page = tk.Frame(self.root, bg=PAGE_BG, highlightthickness=0)
+        card = self._card(page)
+        card.pack(fill="both", expand=True, padx=22, pady=22)
+        self._caption(card, "ДРУЗЬЯ").pack(anchor="w", padx=18, pady=(16, 4))
         tk.Label(
-            left, text="Свой скин из файла видишь\nтолько ты (вид F5)", font=("Segoe UI", 8),
-            bg=PANEL_COLOR, fg=SUBTEXT_COLOR,
-        ).pack()
+            card,
+            text="Добавляй игроков по никнейму. Сейчас список хранится локально; "
+                 "онлайн, время в игре и сервер станут доступны только после подключения общего сервиса друзей.",
+            font=("Segoe UI", 8), fg="#A99BC8", bg=CARD_BG,
+            wraplength=680, justify="left"
+        ).pack(anchor="w", padx=18, pady=(0, 12))
+        add_row = tk.Frame(card, bg=CARD_BG)
+        add_row.pack(fill="x", padx=18, pady=(0, 10))
+        self.friend_entry = AuraEntry(add_row, bg="#0B0E15", fg=TEXT_COLOR,
+                                      insertbackground=TEXT_COLOR, font=("Segoe UI", 10), width=30)
+        self.friend_entry.pack(side="left", fill="x", expand=True, ipady=2)
+        self.friend_entry.bind("<Return>", lambda _e: self._add_friend_from_entry())
+        self._small_button(add_row, "＋  Добавить друга",
+                           self._add_friend_from_entry, bg="#6B32E8").pack(side="left", padx=(8, 0))
+        columns = ("status", "played", "server")
+        tree = ttk.Treeview(card, columns=columns, show="tree headings",
+                            style="Aura.Treeview", height=12, selectmode="browse")
+        tree.heading("#0", text="Игрок", anchor="w")
+        tree.column("#0", width=220, minwidth=140, stretch=True, anchor="w")
+        for key, title, width in (
+            ("status", "Статус", 150), ("played", "Время в игре", 125), ("server", "Сервер", 170)
+        ):
+            tree.heading(key, text=title, anchor="w")
+            tree.column(key, width=width, minwidth=85, stretch=True, anchor="w")
+        tree.pack(fill="both", expand=True, padx=18, pady=(0, 8))
+        self.friends_tree = tree
+        footer = tk.Frame(card, bg=CARD_BG)
+        footer.pack(fill="x", padx=18, pady=(0, 14))
+        self.friends_count_label = tk.Label(footer, text="0 друзей",
+                                            font=("Segoe UI", 8), fg="#8F86B8", bg=CARD_BG)
+        self.friends_count_label.pack(side="left")
+        self._small_button(footer, "Удалить выбранного",
+                           self._remove_selected_friend, bg="#2A1B24",
+                           fg="#FCA5A5").pack(side="right")
+        self._refresh_friends_page()
+        return page
 
-        right = tk.Frame(window, bg=PANEL_COLOR)
-        right.pack(side="left", fill="both", expand=True, padx=(0, 18), pady=14)
-        tk.Label(right, text="ДРУЗЬЯ (список на этом компьютере)", **label).pack(anchor="w")
-        box = tk.Listbox(right, bg=BG_COLOR, fg=TEXT_COLOR, relief="flat", font=("Segoe UI", 11), height=11)
-        box.pack(fill="both", expand=True, pady=6)
+    def _refresh_friends_page(self):
+        if not hasattr(self, "friends_tree") or not self.friends_tree.winfo_exists():
+            return
+        self.friends_tree.delete(*self.friends_tree.get_children())
         friends = self._load_friends()
-        for name in friends:
-            box.insert(tk.END, name)
+        for index, name in enumerate(friends):
+            self.friends_tree.insert(
+                "", "end", iid=f"friend-{index}",
+                text=name, values=("Не подключено", "—", "—")
+            )
+        if hasattr(self, "friends_count_label") and self.friends_count_label.winfo_exists():
+            self.friends_count_label.config(text=f"{len(friends)} друзей")
 
-        def add():
-            name = (simpledialog.askstring("Друзья", "Ник друга:", parent=window) or "").strip()
-            if not re.fullmatch(r"[A-Za-z0-9_]{3,16}", name):
-                if name:
-                    messagebox.showwarning("Друзья", "Ник: 3-16 символов, латиница, цифры и _", parent=window)
-                return
-            if name.lower() not in (f.lower() for f in friends):
-                friends.append(name)
-                box.insert(tk.END, name)
-                self._save_friends(friends)
+    def _add_friend_from_entry(self):
+        name = self.friend_entry.get().strip()
+        if not re.fullmatch(r"[A-Za-z0-9_]{3,16}", name):
+            if name:
+                messagebox.showwarning("Друзья", "Ник: 3–16 символов, латиница, цифры и _", parent=self.root)
+            return
+        friends = self._load_friends()
+        if name.lower() in (friend.lower() for friend in friends):
+            self._set_status(f"{name} уже есть в списке друзей", SUBTEXT_COLOR)
+            return
+        friends.append(name)
+        self._save_friends(friends)
+        self.friend_entry.delete(0, tk.END)
+        self._refresh_friends_page()
+        self._set_status(f"Добавлен друг: {name}", "#4ADE80")
 
-        def remove():
-            for index in reversed(box.curselection()):
-                box.delete(index)
-                del friends[index]
-            self._save_friends(friends)
-
-        def selected(_event):
-            if box.curselection():
-                self._show_skin(box.get(box.curselection()[0]), canvas, caption)
-
-        box.bind("<<ListboxSelect>>", selected)
-        Button(right, text="+ Добавить", command=add, **button).pack(side="left")
-        Button(right, text="Удалить", command=remove, **button).pack(side="right")
-        if not self._show_own_skin(canvas, caption):
-            self._show_skin(my_nick, canvas, caption)
+    def _remove_selected_friend(self):
+        selection = self.friends_tree.selection()
+        if not selection:
+            return
+        item = self.friends_tree.item(selection[0])
+        name = item.get("text", "")
+        friends = [friend for friend in self._load_friends() if friend != name]
+        self._save_friends(friends)
+        self._refresh_friends_page()
 
     def _import_legacy_files(self):
-        """Один раз копирует версии и ресурсы из .minecraft (в фоне, чтобы окно не зависало)."""
+        """Переносит игровые файлы из .minecraft в папку Aura без перезаписи файлов профиля."""
         marker = os.path.join(self.mc_dir, ".imported")
         if not os.path.exists(marker) and os.path.isdir(LEGACY_MC_DIR):
             for name in ("versions", "libraries", "assets", "runtime"):
                 src = os.path.join(LEGACY_MC_DIR, name)
                 if os.path.isdir(src):
-                    shutil.copytree(src, os.path.join(self.mc_dir, name), dirs_exist_ok=True)
+                    shutil.copytree(src, os.path.join(self.mc_dir, name), dirs_exist_ok=True,
+                                    ignore=shutil.ignore_patterns(".git", "__pycache__"))
             open(marker, "w").close()
+
+        # Отдельный маркер для контента: старый маркер .imported мог быть создан
+        # до того, как Aura начала переносить моды и визуальные пакеты.
+        content_marker = os.path.join(self.mc_dir, ".aura_content_imported_v1")
+        if not os.path.exists(content_marker) and os.path.isdir(LEGACY_MC_DIR) and self.mc_ver == MC_VERSION:
+            legacy_versions = os.path.join(LEGACY_MC_DIR, "versions")
+            has_matching_fabric = False
+            if os.path.isdir(legacy_versions):
+                try:
+                    has_matching_fabric = any(
+                        self._is_fabric_for(name, self.mc_ver) for name in os.listdir(legacy_versions)
+                    )
+                except OSError:
+                    has_matching_fabric = False
+
+            folders = ["resourcepacks", "shaderpacks"]
+            # Моды переносятся только при наличии Fabric-профиля той же версии,
+            # чтобы не подмешивать несовместимые моды в другой игровой профиль.
+            if has_matching_fabric:
+                folders.insert(0, "mods")
+
+            imported = 0
+            for name in folders:
+                src = os.path.join(LEGACY_MC_DIR, name)
+                if not os.path.isdir(src):
+                    continue
+                destination = os.path.join(self.game_dir, name)
+                os.makedirs(destination, exist_ok=True)
+                try:
+                    destination_has_files = next(os.scandir(destination), None) is not None
+                except OSError:
+                    destination_has_files = True
+                # Если в профиле Aura уже есть файлы, оставляем его без изменений.
+                if destination_has_files:
+                    continue
+                shutil.copytree(src, destination, dirs_exist_ok=True,
+                                ignore=shutil.ignore_patterns(".git", "__pycache__"))
+                for _root, _dirs, files in os.walk(destination):
+                    imported += len(files)
+
+            with open(content_marker, "w", encoding="utf-8") as marker_file:
+                marker_file.write("done\\n")
+            self.root.after(0, self._refresh_modpack_lists)
+
         self.root.after(0, self._refresh_versions)
         return "Готов к запуску"
 
-    def _start_task(self, text, func):
+    def _start_task(self, text, func, on_complete=None, on_error=None):
         """Выполняет долгую задачу в фоне и блокирует кнопки на это время."""
         self.perf_mods = self.perf_mods_var.get()
         self.hw_tune = self.hw_tune_var.get()
         self.gfx = self._gfx_settings()
         self.auto_ram = self.auto_ram_var.get()
         self.pack_name = self.pack_var.get()
+        self.task_busy = True
         self._set_busy(True)
         self._set_status(text, "#38BDF8")
 
         def worker():
             try:
                 result = func()
-                self.root.after(0, lambda: self._finish_task(result, "#4ADE80"))
+                def success():
+                    self._finish_task(result, "#4ADE80")
+                    if on_complete:
+                        on_complete(result)
+                self.root.after(0, success)
             except Exception as exc:
                 message = f"Ошибка: {exc}"
-                self.root.after(0, lambda: self._finish_task(message, "#F87171"))
+                def failure(error=exc):
+                    self._finish_task(message, "#F87171")
+                    if on_error:
+                        on_error(error)
+                self.root.after(0, failure)
 
         threading.Thread(target=worker, daemon=True).start()
 
+    def _set_mod_card_status(self, slug, text, color="#C4A5FF"):
+        widgets = getattr(self, "mod_card_widgets", {}).get(slug, {})
+        status = widgets.get("status")
+        install = widgets.get("install")
+        if status is not None and status.winfo_exists():
+            status.config(text=text, fg=color)
+        if install is not None and install.winfo_exists():
+            install.config(state="disabled" if text in ("Скачивание…", "Проверка…") else "normal")
+
+    def _download_project_file(self, url, label, timeout=120):
+        """Скачивает файл с обновлением общего статуса; запись выполняется атомарно."""
+        request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            total = int(response.headers.get("Content-Length") or 0)
+            chunks = []
+            received = 0
+            while True:
+                chunk = response.read(256 * 1024)
+                if not chunk:
+                    break
+                chunks.append(chunk)
+                received += len(chunk)
+                if total:
+                    percent = min(100, int(received * 100 / total))
+                    self.root.after(0, lambda p=percent, name=label:
+                                    self._set_status(f"{name}: {p}%", "#38BDF8"))
+                else:
+                    mb = received / (1024 * 1024)
+                    self.root.after(0, lambda amount=mb, name=label:
+                                    self._set_status(f"{name}: {amount:.1f} МБ", "#38BDF8"))
+        return b"".join(chunks)
+
     def _finish_task(self, text, color):
+        self.task_busy = False
         self._set_busy(False)
         self._set_status(text, color)
 
     def _set_busy(self, busy):
         state = "disabled" if busy else "normal"
-        for button in (self.play_btn, self.install_btn, self.login_btn):
-            button.config(state=state)
+        for button in (getattr(self, "play_btn", None), getattr(self, "install_btn", None), getattr(self, "login_btn", None)):
+            if button is not None:
+                button.config(state=state)
+        # Пока идёт установка, блокируем все карточки, чтобы не запустить
+        # параллельные загрузки в одну и ту же папку игры.
+        for widgets in getattr(self, "mod_card_widgets", {}).values():
+            install = widgets.get("install")
+            if install is not None and install.winfo_exists():
+                install.config(state="disabled" if busy else "normal")
 
     def _installed_versions(self):
         root_dir = os.path.join(self.mc_dir, "versions")
@@ -3098,7 +3658,7 @@ class AuraLauncher:
 
     def _choose_skin(self, canvas, caption):
         path = filedialog.askopenfilename(
-            parent=self.profile_window, title="Выбери скин", filetypes=[("Скин PNG", "*.png")]
+            parent=self.root, title="Выбери скин", filetypes=[("Скин PNG", "*.png")]
         )
         if not path:
             return
@@ -3114,7 +3674,7 @@ class AuraLauncher:
             self._show_own_skin(canvas, caption)
             self._set_status("Скин сохранён, перезапусти игру", "#4ADE80")
         except (OSError, ValueError, tk.TclError) as exc:
-            messagebox.showwarning("Скин", f"Не удалось: {exc}", parent=self.profile_window)
+            messagebox.showwarning("Скин", f"Не удалось: {exc}", parent=self.root)
 
     def _show_own_skin(self, canvas, caption):
         path = os.path.join(self.game_dir, "config", "aura_skin.png")
@@ -3185,11 +3745,12 @@ class AuraLauncher:
                 print("Не удалось скачать зависимость", dep_id, exc)
         files = chosen["files"]
         info = next((f for f in files if f.get("primary")), files[0])
-        with urllib.request.urlopen(urllib.request.Request(info["url"], headers=headers), timeout=120) as resp:
-            data = resp.read()
+        target = os.path.join(mods_dir, os.path.basename(info["filename"]))
+        if os.path.isfile(target):
+            return os.path.basename(target)
+        data = self._download_project_file(info["url"], f"Скачивание {os.path.basename(info['filename'])}")
         if hashlib.sha512(data).hexdigest() != info["hashes"]["sha512"]:
             raise RuntimeError("файл скачался повреждённым")
-        target = os.path.join(mods_dir, os.path.basename(info["filename"]))
         with open(target + ".part", "wb") as f:
             f.write(data)
         os.replace(target + ".part", target)
@@ -3229,7 +3790,7 @@ class AuraLauncher:
         self.version_var.set(fabric[-1] if fabric else "")
         self.install_btn.config(text=f"Установить Fabric {new}")
         if getattr(self, "side_info", None) is not None:
-            self.side_info.config(text=f"Aura {APP_VERSION}  /  Minecraft {new}")
+            self.side_info.config(text=f"Aura Client {APP_VERSION}  /  Minecraft {new}")
         canvas = self.background
         event = type("Size", (), {"width": canvas.winfo_width(), "height": canvas.winfo_height()})()
         self.bg_size = None
@@ -3277,15 +3838,49 @@ class AuraLauncher:
             message = f"Не удалось сохранить аккаунты: {exc}"
             self.root.after(0, lambda: messagebox.showerror("Аккаунты", message))
 
+    def _refresh_home_account_card(self):
+        """Обновляет компактную карточку выбранного аккаунта на главной."""
+        if not hasattr(self, "home_account_name") or not self.home_account_name.winfo_exists():
+            return
+        nickname = self.accounts.get("selectedNickname", "")
+        acc_type = self.accounts.get("selectedType", "")
+        if not nickname:
+            self.home_account_name.config(text="Аккаунт не выбран")
+            self.home_account_type.config(text="Добавь аккаунт в разделе «Профиль»")
+            self.home_account_avatar.config(text="A")
+            return
+        self.home_account_name.config(text=nickname)
+        self.home_account_type.config(text=acc_type or "Офлайн")
+        self.home_account_avatar.config(text=(nickname[:1] or "A").upper())
+
     def _refresh_account_dropdown(self):
+        profiles = self.accounts.get("profiles", [])
+        if hasattr(self, "account_count_label") and self.account_count_label.winfo_exists():
+            count = len(profiles)
+            self.account_count_label.config(
+                text=f"Сохранено аккаунтов: {count}")
         labels = [
-            f"[{p.get('type', 'Офлайн')}] {p.get('nickname', 'Player')}"
-            for p in self.accounts.get("profiles", [])
+            f"{p.get('nickname', 'Player')}  ·  {p.get('type', 'Офлайн')}"
+            for p in profiles
         ]
         self.account_combo["values"] = labels
-        if labels and not self.account_combo.get():
-            self.account_combo.current(0)
-            self._on_account_selected()
+        if not labels:
+            self.account_combo.set("")
+            self._refresh_home_account_card()
+            return
+        selected_name = self.accounts.get("selectedNickname", "")
+        selected_type = self.accounts.get("selectedType", "")
+        selected_index = next(
+            (i for i, p in enumerate(profiles)
+             if p.get("nickname") == selected_name and p.get("type", "Офлайн") == selected_type),
+            -1,
+        )
+        if selected_index < 0:
+            selected_index = self.account_combo.current()
+        if selected_index < 0 or selected_index >= len(profiles):
+            selected_index = 0
+        self.account_combo.current(selected_index)
+        self._on_account_selected()
 
     def _on_account_selected(self, _event=None):
         idx = self.account_combo.current()
@@ -3293,9 +3888,63 @@ class AuraLauncher:
         if 0 <= idx < len(profiles):
             profile = profiles[idx]
             acc_type = profile.get("type", "Офлайн")
+            nickname = profile.get("nickname", "Player")
             self.account_type_var.set(acc_type)
             self.nick_entry.delete(0, tk.END)
-            self.nick_entry.insert(0, profile.get("nickname", "Player"))
+            self.nick_entry.insert(0, nickname)
+            self._refresh_account_avatar(nickname)
+            if hasattr(self, "profile_account_note") and self.profile_account_note.winfo_exists():
+                self.profile_account_note.config(text=f"Выбран аккаунт: {nickname}  ·  {acc_type}")
+            if (self.accounts.get("selectedNickname") != nickname
+                    or self.accounts.get("selectedType") != acc_type):
+                self.accounts["selectedNickname"] = nickname
+                self.accounts["selectedType"] = acc_type
+                self._save_accounts()
+        self._refresh_home_account_card()
+
+    def _refresh_account_avatar(self, nickname):
+        """Асинхронно загружает голову игрока; интерфейс Tk обновляется только в главном потоке."""
+        if not hasattr(self, "account_avatar_label") or not self.account_avatar_label.winfo_exists():
+            return
+        self._account_avatar_request += 1
+        request_id = self._account_avatar_request
+        self._account_avatar_image = None
+        self.account_avatar_label.config(image="", text=(nickname[:1] or "A").upper())
+        cache_dir = os.path.join(DATA_DIR, "avatar_cache")
+        os.makedirs(cache_dir, exist_ok=True)
+        cache_path = os.path.join(cache_dir, hashlib.sha256(nickname.lower().encode("utf-8")).hexdigest() + ".png")
+
+        def worker():
+            try:
+                if not os.path.isfile(cache_path):
+                    url = "https://mc-heads.net/avatar/" + urllib.parse.quote(nickname) + "/48"
+                    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+                    with urllib.request.urlopen(request, timeout=12) as response:
+                        raw = response.read(256 * 1024)
+                    if raw[:8] != bytes((137, 80, 78, 71, 13, 10, 26, 10)):
+                        raise ValueError("Сервис вернул не PNG")
+                    temp_path = cache_path + ".tmp"
+                    with open(temp_path, "wb") as image_file:
+                        image_file.write(raw)
+                    os.replace(temp_path, cache_path)
+
+                def apply_image():
+                    if request_id != self._account_avatar_request:
+                        return
+                    if not self.account_avatar_label.winfo_exists():
+                        return
+                    try:
+                        avatar = tk.PhotoImage(file=cache_path)
+                        self._account_avatar_image = avatar
+                        self.account_avatar_label.config(image=avatar, text="")
+                    except Exception:
+                        self.account_avatar_label.config(image="")
+                self.root.after(0, apply_image)
+            except Exception:
+                # При недоступности сети остаётся аккуратная буквенная заглушка.
+                pass
+
+        threading.Thread(target=worker, daemon=True).start()
 
     def add_or_login_account(self):
         if self.account_type_var.get() == "Офлайн":
@@ -3406,18 +4055,34 @@ class AuraLauncher:
         self.accounts["profiles"] = updated
         self._save_accounts()
         self._refresh_account_dropdown()
-        self.account_combo.set(f"[{new_profile['type']}] {new_profile['nickname']}")
+        if self.accounts.get("profiles"):
+            self.account_combo.current(0)
+            self._on_account_selected()
 
     def delete_selected_account(self):
         idx = self.account_combo.current()
         profiles = self.accounts.get("profiles", [])
-        if 0 <= idx < len(profiles):
-            removed = profiles.pop(idx)
-            self.accounts["profiles"] = profiles
-            self._save_accounts()
-            self.account_combo.set("")
-            self._refresh_account_dropdown()
-            self._set_status(f"Удалён аккаунт: {removed.get('nickname')}", SUBTEXT_COLOR)
+        if not (0 <= idx < len(profiles)):
+            messagebox.showinfo("Аккаунты", "Сначала выбери аккаунт, который нужно удалить.",
+                                parent=self.root)
+            return
+        selected = profiles[idx]
+        nickname = selected.get("nickname", "Player")
+        if not messagebox.askyesno(
+                "Удалить аккаунт",
+                f"Удалить аккаунт «{nickname}» из списка Aura?",
+                parent=self.root):
+            return
+        profiles.pop(idx)
+        self.accounts["profiles"] = profiles
+        if (self.accounts.get("selectedNickname") == nickname
+                and self.accounts.get("selectedType") == selected.get("type", "Офлайн")):
+            self.accounts["selectedNickname"] = ""
+            self.accounts["selectedType"] = ""
+        self._save_accounts()
+        self.account_combo.set("")
+        self._refresh_account_dropdown()
+        self._set_status(f"Удалён аккаунт: {nickname}", SUBTEXT_COLOR)
 
     def open_mods_folder(self):
         mods_dir = os.path.join(self.game_dir, "mods")
@@ -3458,8 +4123,16 @@ class AuraLauncher:
         style.configure("TCombobox", fieldbackground="#0B0E15", background="#1E2133", foreground="#FFFFFF",
                         arrowcolor="#A5B4FC", bordercolor="#2A2147", lightcolor="#0B0E15", darkcolor="#0B0E15",
                         selectbackground="#0B0E15", selectforeground="#FFFFFF", padding=6)
+        style.configure("Aura.Inner.TCombobox", fieldbackground="#0B0E15", background="#0B0E15",
+                        foreground="#FFFFFF", arrowcolor="#C4A5FF", borderwidth=0, relief="flat",
+                        padding=5, arrowsize=13)
+        style.map("Aura.Inner.TCombobox",
+                  fieldbackground=[("readonly", "#0B0E15"), ("disabled", "#151229")],
+                  foreground=[("readonly", "#FFFFFF"), ("disabled", "#777184")],
+                  selectbackground=[("readonly", "#0B0E15")],
+                  selectforeground=[("readonly", "#FFFFFF")])
         style.configure("Aura.Treeview", background="#0B0E15", fieldbackground="#0B0E15", foreground="#FFFFFF",
-                        rowheight=26, borderwidth=0, font=("Segoe UI", 10))
+                        rowheight=48, borderwidth=0, font=("Segoe UI", 10))
         style.configure("Aura.Treeview.Heading", background="#1E2133", foreground="#A5B4FC", relief="flat",
                         font=("Segoe UI", 9, "bold"))
         style.map("Aura.Treeview", background=[("selected", "#6B32E8")], foreground=[("selected", "#FFFFFF")])
@@ -3470,13 +4143,52 @@ class AuraLauncher:
         self.root.option_add("*TCombobox*Listbox.selectBackground", "#6B32E8")
         self.root.option_add("*TCombobox*Listbox.selectForeground", "#FFFFFF")
 
-    def _card(self, parent):
-        return tk.Frame(parent, bg=CARD_BG, highlightthickness=1, highlightbackground="#2A2147")
+    def _rounded_surface(self,parent,fill=CARD_BG,outline="#262941",base=None,radius=18):
+        """Контейнер с округлённым фоном."""
+        if base is None:
+            try: base=parent.cget("bg")
+            except (AttributeError,tk.TclError): base=PAGE_BG
+        surface=tk.Frame(parent,bg=base,bd=0,highlightthickness=0)
+        def redraw(_event=None):
+            w,h=max(2,surface.winfo_width()),max(2,surface.winfo_height())
+            r=min(radius,max(5,h//3),max(5,w//5))
+            pts=[r,1,w-r,1,w-1,r,w-1,h-r,w-r,h-1,r,h-1,1,h-r,1,r]
+            canvas.delete("rounded-surface")
+            canvas.create_polygon(pts,smooth=True,splinesteps=24,fill=fill,
+                                  outline=outline,width=1,tags="rounded-surface")
+        canvas=tk.Canvas(surface,bg=base,bd=0,highlightthickness=0)
+        canvas.place(x=0,y=0,relwidth=1,relheight=1)
+        surface.bind("<Configure>",redraw)
+        def set_fill(color):
+            nonlocal fill
+            fill=color
+            redraw()
+        surface._aura_background=canvas
+        surface._aura_set_fill=set_fill
+        return surface
+
+    def _card(self,parent):
+        return self._rounded_surface(parent,fill=CARD_BG,outline="#262941",base=PAGE_BG,radius=18)
+
+    @staticmethod
+    def _rounded_nav_surface(row,color):
+        canvas=getattr(row,"_aura_bg_canvas",None)
+        if canvas is None: return
+        row._aura_bg_fill=color
+        w,h=max(2,row.winfo_width()),max(2,row.winfo_height())
+        r=min(12,max(5,h//3),max(5,w//5))
+        pts=[r,1,w-r,1,w-1,r,w-1,h-r,w-r,h-1,r,h-1,1,h-r,1,r]
+        canvas.delete("nav-surface")
+        canvas.create_polygon(pts,smooth=True,splinesteps=18,fill=color,
+                              outline="#493477" if color!=SIDE_BG else "",width=1,
+                              tags="nav-surface")
 
     @staticmethod
     def _small_button(parent, text, command, bg="#262B45", fg=TEXT_COLOR, **extra):
+        # Allow callers to override vertical padding without passing "pady" twice.
+        pady = extra.pop("pady", 4)
         return Button(parent, text=text, font=("Segoe UI", 9, "bold"), bg=bg, fg=fg, activebackground="#363D61",
-                         activeforeground=TEXT_COLOR, relief="flat", padx=12, pady=4, cursor="hand2",
+                         activeforeground=TEXT_COLOR, relief="flat", padx=12, pady=pady, cursor="hand2",
                          command=command, **extra)
 
     @staticmethod
@@ -3496,150 +4208,797 @@ class AuraLauncher:
         self.version_var.trace_add("write", lambda *_: self.version_title.set(self.version_var.get() or "не установлена"))
 
         self._build_sidebar()
+        # Создаём строку состояния до построения страниц: некоторые страницы
+        # обновляют статус уже во время своей инициализации.
+        self.footer_status = tk.Frame(self.root, bg="#141626",
+                                       highlightthickness=1, highlightbackground="#493477")
+        self.footer_status.place(relx=0.5, x=SIDEBAR_W // 2, rely=1.0,
+                                 y=-8, anchor="s")
+        self.footer_dot = tk.Label(self.footer_status, text="●",
+                                   font=("Segoe UI", 8, "bold"),
+                                   fg="#C76DF5", bg="#141626")
+        self.footer_dot.pack(side="left", padx=(11, 6), pady=6)
+        self.status_label = tk.Label(self.footer_status, text="Статус: Ожидание запуска",
+                                     font=("Segoe UI", 9, "bold"),
+                                     fg=SUBTEXT_COLOR, bg="#141626",
+                                     padx=0, pady=6)
+        self.status_label.pack(side="left")
+        self.footer_version = tk.Label(self.footer_status, text="  •  Minecraft: ",
+                                       font=("Segoe UI", 8), fg="#8F86B8",
+                                       bg="#141626")
+        self.footer_version.pack(side="left", padx=(8, 0))
+        self.footer_version_value = tk.Label(self.footer_status,
+                                             textvariable=self.version_title,
+                                             font=("Segoe UI", 8, "bold"),
+                                             fg="#D9C8FF", bg="#141626")
+        self.footer_version_value.pack(side="left", padx=(0, 11), pady=6)
         self.pages = {
             "home": self._build_home(),
+            "profile": self._build_profile(),
+            "skins": self._build_skins(),
+            "friends": self._build_friends(),
+            "favorites": self._build_favorites_page(),
+            "modpacks": self._build_modpacks(),
             "versions": self._build_versions(),
             "mods": self._build_mods(),
             "gfx": self._build_gfx(),
             "journal": self._build_journal(),
+            "tools": self._build_tools(),
             "settings": self._build_settings(),
+            "about": self._build_about(),
         }
-        self.status_label = tk.Label(self.root, text="Статус: Ожидание запуска", font=("Segoe UI", 9),
-                                     fg=SUBTEXT_COLOR, bg="#0A0712", padx=10, pady=3)
-        self.status_label.place(relx=0.5, x=SIDEBAR_W // 2, rely=1.0, y=-16, anchor="s")
         self.current_page = None
         self.root.bind("<Control-Return>", self._hotkey_launch)
         self._journal_refresh()
         self.show_page("home")
+        self._start_holiday_theme()
 
     def _build_sidebar(self):
         side = tk.Frame(self.root, bg=SIDE_BG)
         side.place(x=0, y=0, width=SIDEBAR_W, relheight=1)
         tk.Frame(side, bg="#1D1733", width=1).pack(side="right", fill="y")
         head = tk.Frame(side, bg=SIDE_BG)
-        head.pack(fill="x", padx=22, pady=(26, 34))
+        head.pack(fill="x", padx=18, pady=(14, 10))
         tk.Label(head, image=self.logo, bg=SIDE_BG).pack(side="left")
-        tk.Label(head, text="Aura Client", font=("Segoe UI", 13, "bold"), fg=TEXT_COLOR, bg=SIDE_BG).pack(
-            side="left", padx=(10, 0))
+        tk.Label(head, text="AURA CLIENT", font=("Segoe UI", 12, "bold"),
+                 fg="#C4A5FF", bg=SIDE_BG).pack(side="left", padx=(9, 0))
         self.nav_items = {}
-        for key, text in (("home", "Главная"), ("versions", "Версии"), ("mods", "Скачать моды"), ("gfx", "Графика"), ("journal", "Журнал"), ("settings", "Настройки"),
-                          ("profile", "Скин и друзья")):
+        entries = (
+            ("home", "⌂", "Главная"),
+            ("profile", "♙", "Профиль"),
+            ("skins", "▣", "Скины"),
+            ("friends", "♧", "Друзья"),
+            ("favorites", "★", "Избранное"),
+            ("modpacks", "▣", "Сборки"),
+            ("mods", "✣", "Моды"),
+            ("resourcepacks", "▧", "Ресурспаки"),
+            ("shaders", "☼", "Шейдеры"),
+            ("gfx", "◈", "Графика"),
+            ("journal", "◷", "Журнал"),
+            ("tools", "✦", "Инструменты"),
+            ("settings", "⚙", "Настройки"),
+            ("about", "ⓘ", "О программе"),
+        )
+        for key, glyph, title in entries:
             row = tk.Frame(side, bg=SIDE_BG, cursor="hand2")
-            row.pack(fill="x", padx=(14, 14), pady=2)
+            row.pack(fill="x", padx=11, pady=1)
+            row_bg = tk.Canvas(row, bg=SIDE_BG, bd=0, highlightthickness=0)
+            row_bg.place(x=0, y=0, relwidth=1, relheight=1)
+            row._aura_bg_canvas = row_bg
+            row._aura_bg_fill = SIDE_BG
+            row.bind("<Configure>", lambda _e, r=row: self._rounded_nav_surface(r, r._aura_bg_fill))
             bar = tk.Frame(row, bg=SIDE_BG, width=3)
-            bar.pack(side="left", fill="y", padx=(8, 12), pady=8)
-            label = tk.Label(row, text=text, font=("Segoe UI", 12, "bold"), fg=SUBTEXT_COLOR, bg=SIDE_BG,
-                             anchor="w", cursor="hand2")
-            label.pack(side="left", fill="x", expand=True, pady=8)
-            for widget in (row, bar, label):
+            bar.pack(side="left", fill="y", padx=(5, 8), pady=6)
+            icon = tk.Label(row, text=glyph, font=("Segoe UI Symbol", 16, "bold"),
+                            fg="#B995FF", bg=SIDE_BG, width=2, cursor="hand2")
+            icon.pack(side="left", pady=1)
+            label = tk.Label(row, text=title, font=("Segoe UI", 9, "bold"),
+                             fg=SUBTEXT_COLOR, bg=SIDE_BG, anchor="w", cursor="hand2")
+            label.pack(side="left", fill="x", expand=True, pady=4)
+            for widget in (row, bar, icon, label):
                 widget.bind("<Button-1>", lambda _e, k=key: self._nav(k))
                 widget.bind("<Enter>", lambda _e, k=key: self._nav_hover(k, True))
                 widget.bind("<Leave>", lambda _e, k=key: self._nav_hover(k, False))
-            self.nav_items[key] = (row, bar, label)
-        self.side_info = tk.Label(side, text=f"Aura {APP_VERSION}  /  Minecraft {self.mc_ver}", font=("Segoe UI", 8),
-                                  fg="#5E5780", bg=SIDE_BG)
-        self.side_info.pack(side="bottom", pady=18)
+            self.nav_items[key] = (row, bar, icon, label)
+        self.side_info = tk.Label(side, text=f"Aura Client  {APP_VERSION}",
+                                  font=("Segoe UI", 8), fg="#756895", bg=SIDE_BG)
+        self.side_info.pack(side="bottom", pady=16)
 
     def _nav_hover(self, key, inside):
         if key == getattr(self, "current_page", None):
             return
-        row, bar, label = self.nav_items[key]
-        color = "#14102A" if inside else SIDE_BG
-        for widget in (row, bar, label):
-            widget.config(bg=color)
+        row, bar, icon, label = self.nav_items[key]
+        color = "#1A1C30" if inside else SIDE_BG
+        self._rounded_nav_surface(row,color)
+        for widget in (bar,icon,label): widget.config(bg=color)
 
     def _nav(self, key):
-        if key == "profile":
-            self.open_profile()
-        else:
+        if key == "favorites":
             self.show_page(key)
-            if key == "mods" and not self.mod_loaded:
-                self._search_mods()
+            self._refresh_favorites_page()
+            return
+        if key in ("mods", "resourcepacks", "shaders"): 
+            category = {"mods": "mod", "resourcepacks": "resourcepack", "shaders": "shader"}[key]
+            self.mod_category = category
+            self.mod_offset = 0
+            self.mod_loaded = False
+            if hasattr(self, "mod_loader_box"):
+                self.mod_loader_box.config(state="readonly" if category == "mod" else "disabled")
+            titles = {"mod": "МОДЫ", "resourcepack": "РЕСУРСПАКИ", "shader": "ШЕЙДЕРЫ"}
+            self.mod_title_label.config(text=titles[category])
+            self.mod_tree.delete(*self.mod_tree.get_children())
+            self.mod_info = {}
+            self.show_page(key)
+            self._search_mods(reset=True)
+            return
+        self.show_page(key)
 
     def show_page(self, key):
-        for name, page in self.pages.items():
+        page_key = {"resourcepacks": "mods", "shaders": "mods"}.get(key, key)
+        for page in self.pages.values():
             page.place_forget()
         self.current_page = key
-        if key == "journal":
+        if page_key == "journal":
             self._journal_refresh()
-        for name, (row, bar, label) in self.nav_items.items():
+        if page_key == "friends":
+            self._refresh_friends_page()
+        if page_key == "skins":
+            self._refresh_skin_page()
+        for name, (row, bar, icon, label) in self.nav_items.items():
             active = name == key
-            row.config(bg="#1A1530" if active else SIDE_BG)
-            bar.config(bg=ACCENT_HEX if active else SIDE_BG)
-            label.config(bg="#1A1530" if active else SIDE_BG, fg=TEXT_COLOR if active else SUBTEXT_COLOR)
-        self._place_page(self.pages[key])
+            bg = "#C76DF5" if active else SIDE_BG
+            self._rounded_nav_surface(row, bg)
+            bar.config(bg=bg)
+            icon.config(bg=bg, fg="#FFFFFF" if active else "#8A8E9E")
+            label.config(bg=bg, fg=TEXT_COLOR if active else SUBTEXT_COLOR)
+        self._place_page(self.pages[page_key])
 
     def _place_page(self, page):
-        width = max(380, min(720, self.root.winfo_width() - SIDEBAR_W - 60))
-        page.place(relx=0.5, x=SIDEBAR_W // 2, rely=0.30, anchor="n", width=width)
+        # Страницы занимают всё рабочее пространство справа от новой боковой панели.
+        width = max(380, self.root.winfo_width() - SIDEBAR_W - 48)
+        height = max(420, self.root.winfo_height() - 44)
+        page.place(x=SIDEBAR_W + 18, y=22, width=width, height=height)
 
     def open_settings(self):
         self.show_page("settings")
 
+    def check_updates(self):
+        """Проверяет последний опубликованный релиз Aura на GitHub без блокировки окна."""
+        self._set_status("Проверяю обновления Aura...")
+
+        def worker():
+            message = ""
+            try:
+                request = urllib.request.Request(
+                    "https://api.github.com/repos/egorp7102-hub/Sonik/releases/latest",
+                    headers={"Accept": "application/vnd.github+json", "User-Agent": USER_AGENT},
+                )
+                with urllib.request.urlopen(request, timeout=12) as response:
+                    release = json.loads(response.read().decode("utf-8"))
+                tag = str(release.get("tag_name") or "без номера")
+                url = str(release.get("html_url") or "https://github.com/egorp7102-hub/Sonik/releases")
+                if tag.lower().startswith("launcher-v"):
+                    latest = tuple(int(x) for x in re.findall(r"\d+", tag)[:3])
+                    current = tuple(int(x) for x in re.findall(r"\d+", APP_VERSION)[:3])
+                    if latest > current:
+                        message = f"Доступна новая версия лаунчера: {tag}\n\nОткрыть страницу релиза?"
+                    else:
+                        message = f"У тебя актуальная версия лаунчера {APP_VERSION}. Последний релиз: {tag}."
+                else:
+                    message = f"Последний опубликованный релиз проекта: {tag}.\nПроверь описание релиза, чтобы узнать, есть ли обновление лаунчера."
+                self.root.after(0, lambda: self._show_update_result(message, url))
+            except urllib.error.HTTPError as exc:
+                if exc.code == 404:
+                    message = "Пока нет опубликованного релиза. Готовые сборки можно найти во вкладке Actions на GitHub."
+                else:
+                    message = f"GitHub вернул ошибку HTTP {exc.code}."
+                self.root.after(0, lambda: messagebox.showinfo("Обновления Aura", message, parent=self.root))
+            except Exception as exc:
+                message = f"Не удалось проверить обновления: {exc}"
+                self.root.after(0, lambda: messagebox.showinfo("Обновления Aura", message, parent=self.root))
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _show_update_result(self, message, url):
+        if message.startswith("Доступна новая версия"):
+            if messagebox.askyesno("Обновления Aura", message, parent=self.root):
+                webbrowser.open(url)
+        else:
+            messagebox.showinfo("Обновления Aura", message, parent=self.root)
+            if "Последний опубликованный релиз" in message:
+                if messagebox.askyesno("Обновления Aura", "Открыть страницу релиза?", parent=self.root):
+                    webbrowser.open(url)
+
+    def _choose_home_performance(self, label):
+        """Выбирает режим производительности с главного экрана."""
+        if not hasattr(self, "performance_mode_var"):
+            return
+        self.performance_mode_var.set(label)
+        self._set_performance_mode()
+        self._refresh_home_perf_buttons()
+
+    def _refresh_home_perf_buttons(self):
+        controls = getattr(self, "home_perf_controls", [])
+        current = getattr(self, "performance_mode", "balanced")
+        selected = {
+            "maximum": "Максимальная производительность",
+            "balanced": "Сбалансированный",
+            "battery": "Экономия ресурсов",
+            "custom": "Пользовательский",
+            "strong": "Производительная",
+        }.get(current, "Сбалансированный")
+        for button, mode in controls:
+            button.configure(
+                bg="#2E3150" if mode == selected else "#181A2C",
+                highlightbackground="#C76DF5" if mode == selected else "#262941"
+            )
+
     def _build_home(self):
-        page = tk.Frame(self.root, bg=PAGE_BG, highlightthickness=1, highlightbackground="#2A2147")
-        row = tk.Frame(page, bg=PAGE_BG)
-        row.pack(fill="x", padx=22, pady=(22, 8))
-        row.columnconfigure(0, weight=1, uniform="cards")
-        row.columnconfigure(1, weight=1, uniform="cards")
+        page = tk.Frame(self.root, bg=PAGE_BG, highlightthickness=0)
 
-        version_card = self._card(row)
-        version_card.grid(row=0, column=0, sticky="nsew", padx=(0, 8))
-        self._caption(version_card, "ВЕРСИЯ").pack(anchor="w", padx=18, pady=(16, 6))
-        line = tk.Frame(version_card, bg=CARD_BG)
-        line.pack(fill="x", padx=18)
-        tk.Label(line, textvariable=self.version_title, font=("Segoe UI", 12, "bold"), fg=TEXT_COLOR,
-                 bg=CARD_BG, wraplength=170, justify="left").pack(side="left")
-        tk.Label(line, text="Fabric", font=("Segoe UI", 8, "bold"), fg="#C9BDFF", bg="#2A2147",
-                 padx=8, pady=2).pack(side="left", padx=(8, 0))
-        self._small_button(version_card, "Сменить", lambda: self.show_page("versions")).pack(
-            anchor="w", padx=18, pady=(14, 18))
+        # нижняя панель: версия и запуск
+        dock = tk.Frame(page, bg="#0E0F1C")
+        dock.pack(side="bottom", fill="x", pady=(0, 40))
+        tk.Label(dock, text="Версия Minecraft", font=("Segoe UI", 8),
+                 fg=SUBTEXT_COLOR, bg="#0E0F1C").pack(side="left", padx=(24, 8))
+        self.home_version_combo = AuraCombo(
+            dock, textvariable=self.mc_ver_var, values=MC_VERSIONS,
+            state="readonly", width=10, font=("Segoe UI", 10))
+        self.home_version_combo.pack(side="left", pady=14)
+        self.home_version_combo.bind("<<ComboboxSelected>>", self._change_mc_version)
+        self.btn_glow = self._rounded_surface(dock, fill="#B05CEB", outline="#D9A6FF",
+                                              base="#0E0F1C", radius=18)
+        self.btn_glow.pack(side="right", padx=24, pady=10)
+        self.play_btn = Button(
+            self.btn_glow, text="▶   Запустить игру", font=("Segoe UI", 13, "bold"),
+            bg="#B05CEB", fg="#FFFFFF", activebackground="#C76DF5",
+            activeforeground="#FFFFFF", relief="flat", padx=36, pady=10,
+            cursor="hand2", command=self.launch_game)
+        self.play_btn.pack(padx=4, pady=4)
 
-        nick_card = self._card(row)
-        nick_card.grid(row=0, column=1, sticky="nsew", padx=(8, 0))
-        self._caption(nick_card, "НИКНЕЙМ").pack(anchor="w", padx=18, pady=(16, 6))
-        entry_row = tk.Frame(nick_card, bg=CARD_BG)
-        entry_row.pack(fill="x", padx=18)
-        self.nick_entry = tk.Entry(entry_row, font=("Segoe UI", 11), bg="#0B0E15", fg=TEXT_COLOR,
-                                   insertbackground=TEXT_COLOR, relief="flat", bd=7, width=10)
-        self.nick_entry.insert(0, "Player")
-        self.nick_entry.pack(side="left", fill="x", expand=True)
-        self.login_btn = Button(entry_row, text="+", font=("Segoe UI", 13, "bold"), bg="#262B45", fg=TEXT_COLOR,
-                                   activebackground="#363D61", activeforeground=TEXT_COLOR, relief="flat",
-                                   width=3, cursor="hand2", command=self.add_or_login_account)
-        self.login_btn.pack(side="left", padx=(6, 0), fill="y")
-        self.account_combo = ttk.Combobox(nick_card, state="readonly", font=("Segoe UI", 10))
-        self.account_combo.pack(fill="x", padx=18, pady=(8, 0))
-        self.account_combo.bind("<<ComboboxSelected>>", self._on_account_selected)
-        bottom = tk.Frame(nick_card, bg=CARD_BG)
-        bottom.pack(fill="x", padx=18, pady=(8, 16))
-        type_menu = tk.OptionMenu(bottom, self.account_type_var, "Офлайн", "Ely.by")
-        type_menu.config(bg="#1E2133", fg=TEXT_COLOR, activebackground="#2A2E47", activeforeground=TEXT_COLOR,
-                         relief="flat", highlightthickness=0, font=("Segoe UI", 9, "bold"))
-        type_menu["menu"].config(bg="#0B0E15", fg=TEXT_COLOR)
-        type_menu.pack(side="left")
-        self._small_button(bottom, "Удалить", self.delete_selected_account, bg="#2A1B24", fg="#FCA5A5").pack(
-            side="right")
+        hero = tk.Canvas(page, height=170, bg="#141030", bd=0, highlightthickness=0)
+        hero.pack(fill="x", padx=24, pady=(18, 12))
 
-        self.btn_glow = tk.Frame(page, bg=ACCENT_HEX, padx=2, pady=2)
-        self.btn_glow.pack(pady=(14, 24))
-        self.play_btn = Button(self.btn_glow, text="Запустить", font=("Segoe UI", 15, "bold"), bg="#ECE8FA",
-                                  fg="#14102A", activebackground="#FFFFFF", activeforeground="#14102A",
-                                  relief="flat", padx=110, pady=12, cursor="hand2", command=self.launch_game)
-        self.play_btn.pack()
+        def draw_hero(_event=None):
+            hero.delete("all")
+            w = max(hero.winfo_width(), 520)
+            for n, color in enumerate(("#141030", "#1C1442", "#261A55", "#332268")):
+                hero.create_rectangle(0, n * 43, w, n * 43 + 43, fill=color, outline="")
+            rnd = random.Random(7)
+            for _ in range(60):
+                x, y = rnd.randrange(w), rnd.randrange(100)
+                hero.create_rectangle(x, y, x + 2, y + 2, fill="#CFC3FF", outline="")
+            hero.create_rectangle(w - 110, 28, w - 70, 68, fill="#E9DDFF", outline="")
+            for base, color in ((118, "#3A2275"), (142, "#160F2E")):
+                top = base
+                for x in range(0, w, 20):
+                    top = max(base - 30, min(base + 20, top + rnd.choice((-10, 0, 10))))
+                    hero.create_rectangle(x, top, x + 20, 170, fill=color, outline="")
+            hero.create_text(24, 50, anchor="w", text="Твой мир,", fill="#FFFFFF",
+                             font=("Segoe UI", 24, "bold"))
+            hero.create_text(24, 90, anchor="w", text="твои правила.", fill="#FFFFFF",
+                             font=("Segoe UI", 24, "bold"))
+        hero.bind("<Configure>", draw_hero)
+
+        perf_section = tk.Frame(page, bg=PAGE_BG)
+        perf_section.pack(fill="x", padx=24, pady=(0, 8))
+        tk.Label(perf_section, text="РЕЖИМ ПРОИЗВОДИТЕЛЬНОСТИ",
+                 font=("Segoe UI", 9, "bold"), fg="#C7A9FF", bg=PAGE_BG).pack(anchor="w", pady=(0, 5))
+        self.home_perf_buttons = tk.Frame(perf_section, bg=PAGE_BG)
+        self.home_perf_buttons.pack(fill="x")
+        for col in range(4):
+            self.home_perf_buttons.grid_columnconfigure(col, weight=1, uniform="perf")
+        self.home_perf_controls = []
+        perf_choices = (
+            ("🚀  Максимальная", "Максимальная производительность"),
+            ("◆  Стабильная", "Сбалансированный"),
+            ("♧  Экономия ресурсов", "Экономия ресурсов"),
+            ("⚙  Своя настройка", "Пользовательский"),
+        )
+        for index, (title, mode) in enumerate(perf_choices):
+            control = self._small_button(
+                self.home_perf_buttons, title,
+                lambda value=mode: self._choose_home_performance(value),
+                bg="#181A2C", pady=2, font=("Segoe UI", 8)
+            )
+            control.grid(row=0, column=index, sticky="ew", padx=3)
+            self.home_perf_controls.append((control, mode))
+        self._refresh_home_perf_buttons()
+
+        # Компактная карточка новостей и обновлений Aura на главном экране.
+        news = self._rounded_surface(page, fill="#141626", outline="#262941",
+                                     base=PAGE_BG, radius=14)
+        news.pack(fill="x", padx=24, pady=(0, 9))
+        news_row = tk.Frame(news, bg="#141626")
+        news_row.pack(fill="x", padx=14, pady=10)
+        news_text = tk.Frame(news_row, bg="#141626")
+        news_text.pack(side="left", fill="x", expand=True)
+        tk.Label(news_text, text="✦  НОВОСТИ И ОБНОВЛЕНИЯ AURA",
+                 font=("Segoe UI", 9, "bold"), fg="#D4BEFF",
+                 bg="#141626").pack(anchor="w")
+        tk.Label(news_text, text="27.12.2026  •  ОБНОВЛЕНИЕ ЛАУНЧЕРА",
+                 font=("Segoe UI", 7, "bold"), fg="#C76DF5",
+                 bg="#141626").pack(anchor="w", pady=(5, 1))
+        tk.Label(news_text, text="Обновлены карточки аккаунта, версии и режимов производительности.",
+                 font=("Segoe UI", 8), fg="#C4B8DA",
+                 bg="#141626", wraplength=390, justify="left").pack(anchor="w")
+        tk.Label(news_text, text="Следи за новыми версиями и изменениями проекта.",
+                 font=("Segoe UI", 8), fg="#8F86B8",
+                 bg="#141626").pack(anchor="w", pady=(3, 0))
+        self._small_button(news_row, "Проверить", self.check_updates,
+                           bg="#2A2140").pack(side="right", padx=(8, 0))
+
+        # Карточка текущего аккаунта с переходом к существующему менеджеру.
+        account_card = self._rounded_surface(page, fill="#141626", outline="#262941",
+                                             base=PAGE_BG, radius=14)
+        account_card.pack(fill="x", padx=24, pady=(0, 9))
+        account_row = tk.Frame(account_card, bg="#141626")
+        account_row.pack(fill="x", padx=14, pady=10)
+        self.home_account_avatar = tk.Label(
+            account_row, text="A", width=3, height=2,
+            font=("Segoe UI", 12, "bold"), fg="#E4D7FF", bg="#22243A")
+        self.home_account_avatar.pack(side="left", padx=(0, 10))
+        account_info = tk.Frame(account_row, bg="#141626")
+        account_info.pack(side="left", fill="x", expand=True)
+        tk.Label(account_info, text="АКТИВНЫЙ АККАУНТ",
+                 font=("Segoe UI", 8, "bold"), fg="#B99BFF",
+                 bg="#141626").pack(anchor="w")
+        self.home_account_name = tk.Label(
+            account_info, text="Загрузка аккаунта...",
+            font=("Segoe UI", 10, "bold"), fg="#FFFFFF", bg="#141626")
+        self.home_account_name.pack(anchor="w", pady=(2, 0))
+        self.home_account_type = tk.Label(
+            account_info, text="", font=("Segoe UI", 8),
+            fg="#A99BC8", bg="#141626")
+        self.home_account_type.pack(anchor="w")
+        self._small_button(account_row, "Управление",
+                           lambda: self.show_page("profile"),
+                           bg="#2A2140").pack(side="right")
+
+        return page
+
+    # ---------------- дополнительные инструменты Aura ----------------
+    def _build_tools(self):
+        page = tk.Frame(self.root, bg=PAGE_BG, highlightthickness=0)
+        card = self._card(page)
+        card.pack(fill="both", expand=True, padx=22, pady=22)
+        self._caption(card, "ИНСТРУМЕНТЫ AURA").pack(anchor="w", padx=18, pady=(16, 6))
+        tk.Label(card, text="Резервные копии, сборки, скриншоты и синхронизация.",
+                 font=("Segoe UI", 9), fg="#A99BC8", bg=CARD_BG).pack(anchor="w", padx=18, pady=(0, 12))
+
+        rows = [
+            ("Галерея скриншотов", "Открыть папку screenshots и просмотреть изображения Minecraft.",
+             self.open_screenshots_folder),
+            ("Создать резервную копию", "Сохранить моды, ресурспаки, шейдеры, конфиги и настройки игры в ZIP.",
+             self.create_game_backup),
+            ("Восстановить резервную копию", "Вернуть файлы из ранее созданного архива Aura.",
+             self.restore_game_backup),
+            ("Экспортировать сборку", "Упаковать моды, ресурспаки, шейдеры и конфиги в переносимый ZIP.",
+             self.export_modpack),
+            ("Импортировать сборку", "Установить содержимое совместимой сборки из ZIP.",
+             self.import_modpack),
+            ("Папка Aura Cloud", "Выбрать папку облачного диска, например синхронизируемую папку OneDrive или Google Drive.",
+             self.choose_cloud_folder),
+            ("Синхронизировать резервную копию", "Скопировать последний ZIP-бэкап в выбранную облачную папку.",
+             self.sync_backup_to_cloud),
+        ]
+        for title, description, command in rows:
+            row = tk.Frame(card, bg=CARD_BG)
+            row.pack(fill="x", padx=18, pady=5)
+            body = tk.Frame(row, bg=CARD_BG)
+            body.pack(side="left", fill="x", expand=True)
+            tk.Label(body, text=title, font=("Segoe UI", 9, "bold"),
+                     fg="#F0E5FF", bg=CARD_BG).pack(anchor="w")
+            tk.Label(body, text=description, font=("Segoe UI", 8),
+                     fg="#8F86B8", bg=CARD_BG, wraplength=430,
+                     justify="left").pack(anchor="w", pady=(2, 0))
+            self._small_button(row, "Открыть", command, bg="#493477").pack(side="right", padx=(8, 0))
+        self._caption(card, "ТЕМА ЛАУНЧЕРА").pack(anchor="w", padx=18, pady=(16, 5))
+        theme_row = tk.Frame(card, bg=CARD_BG)
+        theme_row.pack(fill="x", padx=18, pady=(0, 16))
+        self.launcher_theme_var = tk.StringVar(value=self._load_extra_settings().get("theme", "Фиолетовая"))
+        theme_box = AuraCombo(theme_row, textvariable=self.launcher_theme_var,
+                              values=("Фиолетовая", "Синяя", "Бирюзовая", "Розовая"),
+                              state="readonly", width=18)
+        theme_box.pack(side="left")
+        theme_box.bind("<<ComboboxSelected>>", self._save_launcher_theme)
+        tk.Label(theme_row, text="Цвет акцента сохраняется в настройках Aura.",
+                 font=("Segoe UI", 8), fg="#8F86B8", bg=CARD_BG).pack(side="left", padx=10)
+        return page
+
+    @staticmethod
+    def _load_extra_settings():
+        path = os.path.join(DATA_DIR, "aura_extras.json")
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            return data if isinstance(data, dict) else {}
+        except (OSError, ValueError):
+            return {}
+
+    def _save_extra_settings(self, values):
+        path = os.path.join(DATA_DIR, "aura_extras.json")
+        data = {**self._load_extra_settings(), **values}
+        temp = path + ".tmp"
+        try:
+            with open(temp, "w", encoding="utf-8") as f:
+                json.dump(data, f, ensure_ascii=False, indent=2)
+            os.replace(temp, path)
+        except OSError as exc:
+            self._set_status(f"Не удалось сохранить дополнительные настройки: {exc}", "#F87171")
+
+    def _save_launcher_theme(self, _event=None):
+        theme = self.launcher_theme_var.get()
+        colors = {"Фиолетовая": "#B05CEB", "Синяя": "#3978F6",
+                  "Бирюзовая": "#16A6A1", "Розовая": "#D14D9B"}
+        self._save_extra_settings({"theme": theme, "theme_accent": colors.get(theme, "#B05CEB")})
+        self._set_status(f"Тема «{theme}» сохранена. Полное применение темы будет расширено в следующем этапе.", "#4ADE80")
+
+    def open_screenshots_folder(self):
+        folder = os.path.join(self.game_dir, "screenshots")
+        os.makedirs(folder, exist_ok=True)
+        try:
+            open_folder(folder)
+            self._set_status(f"Папка скриншотов: {folder}", "#4ADE80")
+        except Exception as exc:
+            messagebox.showerror("Галерея Aura", f"Не удалось открыть папку: {exc}", parent=self.root)
+
+    def _modpack_files(self, folder):
+        """Возвращает файлы выбранной категории из текущего профиля Minecraft."""
+        base = os.path.join(self.game_dir, folder)
+        os.makedirs(base, exist_ok=True)
+        result = []
+        for root, dirs, files in os.walk(base):
+            dirs[:] = [d for d in dirs if d not in (".git", "__pycache__")]
+            for filename in sorted(files):
+                full = os.path.join(root, filename)
+                if os.path.isfile(full) and not os.path.islink(full):
+                    result.append(os.path.relpath(full, self.game_dir).replace(os.sep, "/"))
+        return result
+
+    def _build_modpacks(self):
+        page = tk.Frame(self.root, bg=PAGE_BG, highlightthickness=0)
+        header = self._card(page)
+        header.pack(fill="x", padx=22, pady=(22, 12))
+        tk.Label(header, text="AURA MODPACK BUILDER", font=("Segoe UI", 17, "bold"),
+                 fg="#D9C5FF", bg=CARD_BG).pack(anchor="w", padx=18, pady=(14, 4))
+        tk.Label(header, text="Собирай свои наборы модов, ресурспаков и шейдеров в один ZIP-архив.",
+                 font=("Segoe UI", 9), fg=SUBTEXT_COLOR, bg=CARD_BG).pack(anchor="w", padx=18, pady=(0, 12))
+        controls = self._card(page)
+        controls.pack(fill="x", padx=22, pady=(0, 12))
+        tk.Label(controls, text="Название сборки", font=("Segoe UI", 9, "bold"),
+                 fg=TEXT_COLOR, bg=CARD_BG).pack(anchor="w", padx=14, pady=(10, 3))
+        self.modpack_name_var = tk.StringVar(value="Моя сборка Aura")
+        tk.Entry(controls, textvariable=self.modpack_name_var, bg="#0D0B18", fg=TEXT_COLOR,
+                 insertbackground=TEXT_COLOR, relief="flat").pack(fill="x", padx=14, ipady=7)
+        columns = tk.Frame(page, bg=PAGE_BG)
+        columns.pack(fill="both", expand=True, padx=22, pady=(0, 10))
+        self.modpack_lists = {}
+        for key, title, folder in (("mods", "Моды", "mods"),
+                                   ("resourcepacks", "Ресурспаки", "resourcepacks"),
+                                   ("shaderpacks", "Шейдеры", "shaderpacks")):
+            card = self._card(columns)
+            card.pack(side="left", fill="both", expand=True, padx=(0, 8))
+            tk.Label(card, text=title, font=("Segoe UI", 10, "bold"),
+                     fg="#C7AEFF", bg=CARD_BG).pack(anchor="w", padx=10, pady=(9, 5))
+            listing = tk.Listbox(card, selectmode="extended", bg="#0D0B18", fg=TEXT_COLOR,
+                                 selectbackground="#6540A8", relief="flat", highlightthickness=0,
+                                 font=("Segoe UI", 8), exportselection=False)
+            listing.pack(fill="both", expand=True, padx=8, pady=(0, 9))
+            self.modpack_lists[key] = listing
+        actions = self._card(page)
+        actions.pack(fill="x", padx=22, pady=(0, 22))
+        self._small_button(actions, "Обновить список", self._refresh_modpack_lists).pack(side="left", padx=8, pady=10)
+        self._small_button(actions, "Создать ZIP-сборку", self._export_modpack, bg="#6336B5").pack(side="left", padx=8, pady=10)
+        self._small_button(actions, "Импортировать ZIP", self._import_modpack).pack(side="left", padx=8, pady=10)
+        self._small_button(actions, "Выбрать всё", self._select_all_modpack_files).pack(side="left", padx=8, pady=10)
+        self._refresh_modpack_lists()
+        return page
+
+    def _refresh_modpack_lists(self):
+        if not hasattr(self, "modpack_lists"):
+            return
+        for category, listing in self.modpack_lists.items():
+            listing.delete(0, "end")
+            folder = {"mods": "mods", "resourcepacks": "resourcepacks", "shaderpacks": "shaderpacks"}[category]
+            files = self._modpack_files(folder)
+            for relative in files:
+                listing.insert("end", relative)
+            if not files:
+                listing.insert("end", "— папка пуста —")
+        self._set_status("Список файлов сборки обновлён")
+
+    def _select_all_modpack_files(self):
+        for listing in self.modpack_lists.values():
+            if listing.size() and listing.get(0) != "— папка пуста —":
+                listing.selection_set(0, "end")
+
+    def _selected_modpack_files(self):
+        selected = []
+        for listing in self.modpack_lists.values():
+            for index in listing.curselection():
+                value = listing.get(index)
+                if value and not value.startswith("—"):
+                    selected.append(value)
+        return selected
+
+    def _export_modpack(self):
+        name = self.modpack_name_var.get().strip() or "Aura Modpack"
+        selected = self._selected_modpack_files()
+        if not selected:
+            messagebox.showwarning("Aura Modpack Builder", "Выбери хотя бы один файл в списке.", parent=self.root)
+            return
+        safe_name = re.sub(r"[^A-Za-zА-Яа-яЁё0-9._ -]+", "", name).strip() or "Aura-Modpack"
+        target = filedialog.asksaveasfilename(parent=self.root, defaultextension=".zip",
+            initialfile=safe_name.replace(" ", "-") + ".zip", filetypes=[("Aura Modpack ZIP", "*.zip")])
+        if not target:
+            return
+        manifest = {"format": "aura-modpack", "format_version": 1, "name": name,
+                    "minecraft_version": self.mc_ver, "loader": "Fabric",
+                    "files": selected, "created": time.strftime("%Y-%m-%d %H:%M:%S")}
+        try:
+            with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as archive:
+                archive.writestr("aura-modpack.json", json.dumps(manifest, ensure_ascii=False, indent=2))
+                for relative in selected:
+                    source = os.path.join(self.game_dir, *relative.split("/"))
+                    if os.path.isfile(source) and not os.path.islink(source):
+                        archive.write(source, relative)
+            self._set_status("Aura-сборка успешно создана", "#4ADE80")
+            messagebox.showinfo("Aura Modpack Builder", f"Сборка «{name}» сохранена. Файлов: {len(selected)}", parent=self.root)
+        except (OSError, zipfile.BadZipFile) as exc:
+            messagebox.showerror("Aura Modpack Builder", f"Не удалось создать сборку: {exc}", parent=self.root)
+
+    @staticmethod
+    def _safe_modpack_path(name):
+        normalized = os.path.normpath(name.replace("\\\\", "/").replace("\\", "/"))
+        if normalized in ("", ".", "..") or normalized.startswith(".." + os.sep) or os.path.isabs(normalized):
+            return False
+        parts = normalized.replace("\\\\", "/").split("/")
+        if len(parts) < 2 or parts[0].lower() not in {"mods", "resourcepacks", "shaderpacks", "config"}:
+            return False
+        return all(part not in ("", ".", "..") for part in parts)
+
+    def _import_modpack(self):
+        source = filedialog.askopenfilename(parent=self.root, filetypes=[("Aura Modpack ZIP", "*.zip"), ("Все файлы", "*.*")])
+        if not source:
+            return
+        try:
+            with zipfile.ZipFile(source, "r") as archive:
+                try:
+                    manifest = json.loads(archive.read("aura-modpack.json").decode("utf-8"))
+                except (KeyError, ValueError, UnicodeDecodeError):
+                    raise ValueError("В архиве нет корректного aura-modpack.json")
+                if not isinstance(manifest, dict) or manifest.get("format") != "aura-modpack" or manifest.get("format_version") != 1:
+                    raise ValueError("Неизвестный формат Aura-сборки")
+                files = manifest.get("files")
+                if (not isinstance(files, list) or len(files) > 10000
+                        or any(not isinstance(item, str) or not self._safe_modpack_path(item) for item in files)
+                        or len(set(files)) != len(files)):
+                    raise ValueError("Некорректный список файлов")
+                total_size = 0
+                allowed = set(files)
+                for info in archive.infolist():
+                    if info.filename == "aura-modpack.json" or info.is_dir():
+                        continue
+                    if info.filename not in allowed or not self._safe_modpack_path(info.filename):
+                        raise ValueError("В архиве обнаружен файл вне списка сборки")
+                    mode = (info.external_attr >> 16) & 0o170000
+                    if mode == 0o120000:
+                        raise ValueError("Сборка содержит символическую ссылку")
+                    total_size += info.file_size
+                    if total_size > 1024 * 1024 * 1024:
+                        raise ValueError("Размер сборки превышает 1 ГБ")
+                if len([x for x in archive.infolist() if not x.is_dir() and x.filename != "aura-modpack.json"]) != len(files):
+                    raise ValueError("Список файлов в архиве не совпадает с манифестом")
+                pack_name = str(manifest.get("name") or "Aura Modpack")
+                if not messagebox.askyesno("Импорт Aura-сборки",
+                    f"Установить «{pack_name}» в профиль Minecraft {self.mc_ver}?\nСуществующие файлы с такими именами будут заменены.",
+                    parent=self.root):
+                    return
+                os.makedirs(self.game_dir, exist_ok=True)
+                extracted = 0
+                for info in archive.infolist():
+                    if info.is_dir() or info.filename == "aura-modpack.json":
+                        continue
+                    destination = os.path.realpath(os.path.join(self.game_dir, *info.filename.split("/")))
+                    base = os.path.realpath(self.game_dir)
+                    if os.path.commonpath((base, destination)) != base:
+                        raise ValueError("Небезопасный путь в архиве")
+                    os.makedirs(os.path.dirname(destination), exist_ok=True)
+                    with archive.open(info, "r") as src, open(destination, "wb") as dst:
+                        shutil.copyfileobj(src, dst)
+                    extracted += 1
+            self._refresh_modpack_lists()
+            self._set_status(f"Aura-сборка импортирована: {extracted} файлов", "#4ADE80")
+            messagebox.showinfo("Aura Modpack Builder", f"Импорт завершён. Файлов: {extracted}", parent=self.root)
+        except (OSError, zipfile.BadZipFile, ValueError) as exc:
+            messagebox.showerror("Aura Modpack Builder", f"Не удалось импортировать сборку: {exc}", parent=self.root)
+
+    def _archive_game_paths(self):
+        allowed = ("mods", "resourcepacks", "shaderpacks", "config", "saves")
+        paths = [name for name in allowed if os.path.isdir(os.path.join(self.game_dir, name))]
+        for name in ("options.txt", "servers.dat"):
+            if os.path.isfile(os.path.join(self.game_dir, name)):
+                paths.append(name)
+        return paths
+
+    def create_game_backup(self):
+        target = filedialog.asksaveasfilename(
+            parent=self.root, defaultextension=".zip",
+            initialfile=f"aura-backup-{time.strftime('%Y%m%d-%H%M%S')}.zip",
+            filetypes=[("ZIP архив", "*.zip")])
+        if not target:
+            return
+        try:
+            os.makedirs(self.game_dir, exist_ok=True)
+            with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as archive:
+                for name in self._archive_game_paths():
+                    source = os.path.join(self.game_dir, name)
+                    if os.path.isfile(source):
+                        archive.write(source, name)
+                    else:
+                        for root, dirs, files in os.walk(source):
+                            dirs[:] = [d for d in dirs if d not in (".git", "__pycache__")]
+                            for filename in files:
+                                full = os.path.join(root, filename)
+                                relative = os.path.relpath(full, self.game_dir)
+                                archive.write(full, relative)
+            self._save_extra_settings({"last_backup": target})
+            self._set_status("Резервная копия игры создана", "#4ADE80")
+            messagebox.showinfo("Aura Backup", "Резервная копия создана. Аккаунты и токены авторизации в архив не включаются.", parent=self.root)
+        except (OSError, zipfile.BadZipFile) as exc:
+            messagebox.showerror("Aura Backup", f"Не удалось создать архив: {exc}", parent=self.root)
+
+    @staticmethod
+    def _safe_archive_name(name):
+        normalized = os.path.normpath(name.replace("\\", "/"))
+        if normalized.startswith("/") or normalized == ".." or normalized.startswith(".." + os.sep):
+            return False
+        first = normalized.split(os.sep, 1)[0].lower()
+        return first in {"mods", "resourcepacks", "shaderpacks", "config", "saves", "options.txt", "servers.dat"}
+
+    def _extract_safe_game_archive(self, archive, replace_existing=False):
+        for info in archive.infolist():
+            if not self._safe_archive_name(info.filename):
+                continue
+            mode = (info.external_attr >> 16) & 0o170000
+            if mode == 0o120000:
+                continue
+            destination = os.path.realpath(os.path.join(self.game_dir, info.filename))
+            base = os.path.realpath(self.game_dir)
+            if os.path.commonpath((base, destination)) != base:
+                continue
+            if info.is_dir():
+                os.makedirs(destination, exist_ok=True)
+                continue
+            os.makedirs(os.path.dirname(destination), exist_ok=True)
+            with archive.open(info) as source, open(destination, "wb") as target:
+                shutil.copyfileobj(source, target)
+
+    def restore_game_backup(self):
+        source = filedialog.askopenfilename(parent=self.root, filetypes=[("ZIP архив", "*.zip")])
+        if not source:
+            return
+        if not messagebox.askyesno("Aura Backup", "Восстановить файлы из архива? Существующие файлы с теми же именами будут заменены.", parent=self.root):
+            return
+        try:
+            with zipfile.ZipFile(source, "r") as archive:
+                self._extract_safe_game_archive(archive)
+            self._set_status("Файлы из резервной копии восстановлены", "#4ADE80")
+            messagebox.showinfo("Aura Backup", "Готово. Для применения некоторых изменений перезапусти Minecraft.", parent=self.root)
+        except (OSError, zipfile.BadZipFile, ValueError) as exc:
+            messagebox.showerror("Aura Backup", f"Архив не удалось восстановить: {exc}", parent=self.root)
+
+    def export_modpack(self):
+        target = filedialog.asksaveasfilename(parent=self.root, defaultextension=".zip",
+            initialfile="aura-modpack.zip", filetypes=[("Сборка Minecraft", "*.zip")])
+        if not target:
+            return
+        manifest = {"name": os.path.splitext(os.path.basename(target))[0],
+                    "minecraft": self.mc_ver, "loader": "Fabric", "format": 1}
+        try:
+            with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as archive:
+                archive.writestr("aura-modpack.json", json.dumps(manifest, ensure_ascii=False, indent=2))
+                for name in ("mods", "resourcepacks", "shaderpacks", "config"):
+                    folder = os.path.join(self.game_dir, name)
+                    if not os.path.isdir(folder):
+                        continue
+                    for root, dirs, files in os.walk(folder):
+                        dirs[:] = [d for d in dirs if d not in (".git", "__pycache__")]
+                        for filename in files:
+                            full = os.path.join(root, filename)
+                            archive.write(full, os.path.relpath(full, self.game_dir))
+            self._set_status("Сборка Aura экспортирована", "#4ADE80")
+            messagebox.showinfo("Aura Modpacks", "Сборка экспортирована. Перед передачей другим игрокам проверь лицензии включённых модов и ресурспаков.", parent=self.root)
+        except (OSError, zipfile.BadZipFile) as exc:
+            messagebox.showerror("Aura Modpacks", f"Не удалось экспортировать сборку: {exc}", parent=self.root)
+
+    def import_modpack(self):
+        source = filedialog.askopenfilename(parent=self.root, filetypes=[("Сборка Minecraft", "*.zip")])
+        if not source:
+            return
+        if not messagebox.askyesno("Aura Modpacks", "Установить моды, ресурспаки, шейдеры и конфиги из этой сборки? Совпадающие файлы могут быть заменены.", parent=self.root):
+            return
+        try:
+            with zipfile.ZipFile(source, "r") as archive:
+                if "aura-modpack.json" not in archive.namelist():
+                    raise ValueError("Это не сборка Aura: не найден aura-modpack.json")
+                self._extract_safe_game_archive(archive)
+            self._set_status("Сборка Aura импортирована", "#4ADE80")
+            messagebox.showinfo("Aura Modpacks", "Сборка установлена. Проверь совместимость с выбранной версией Minecraft.", parent=self.root)
+        except (OSError, zipfile.BadZipFile, ValueError) as exc:
+            messagebox.showerror("Aura Modpacks", f"Не удалось импортировать сборку: {exc}", parent=self.root)
+
+    def choose_cloud_folder(self):
+        folder = filedialog.askdirectory(parent=self.root, title="Выбери папку синхронизируемого облачного диска")
+        if not folder:
+            return
+        self._save_extra_settings({"cloud_folder": folder})
+        self._set_status("Папка Aura Cloud сохранена", "#4ADE80")
+        messagebox.showinfo("Aura Cloud", "Выбрана локальная папка облачного сервиса. Aura сможет копировать туда архивы, а синхронизацию с интернетом выполняет сам облачный сервис.", parent=self.root)
+
+    def sync_backup_to_cloud(self):
+        settings = self._load_extra_settings()
+        folder = settings.get("cloud_folder")
+        if not folder or not os.path.isdir(folder):
+            messagebox.showinfo("Aura Cloud", "Сначала выбери существующую папку синхронизируемого облачного диска.", parent=self.root)
+            return
+        source = settings.get("last_backup")
+        if not source or not os.path.isfile(source):
+            source = filedialog.askopenfilename(parent=self.root, filetypes=[("ZIP архив", "*.zip")])
+        if not source:
+            return
+        try:
+            destination = os.path.join(folder, os.path.basename(source))
+            shutil.copy2(source, destination)
+            self._set_status("Резервная копия скопирована в Aura Cloud", "#4ADE80")
+            messagebox.showinfo("Aura Cloud", f"Архив скопирован:\n{destination}", parent=self.root)
+        except OSError as exc:
+            messagebox.showerror("Aura Cloud", f"Не удалось скопировать архив: {exc}", parent=self.root)
+
+    def _build_about(self):
+        page = tk.Frame(self.root, bg=PAGE_BG, highlightthickness=0)
+        card = self._card(page)
+        card.pack(fill="x", padx=22, pady=(22, 10))
+        self._caption(card, "AURA CLIENT").pack(anchor="w", padx=18, pady=(16, 8))
+        tk.Label(card, text=f"Версия {APP_VERSION}", font=("Segoe UI", 14, "bold"),
+                 fg="#F0E5FF", bg=CARD_BG).pack(anchor="w", padx=18, pady=4)
+        tk.Label(card, text="Играй. Настраивай. Твой мир — твои правила.",
+                 font=("Segoe UI", 10), fg="#B99BFF", bg=CARD_BG).pack(anchor="w", padx=18)
+        self._small_button(card, "Проверить обновления", self.check_updates,
+                           bg="#6B32E8").pack(anchor="w", padx=18, pady=(12, 16))
+
+        news = self._card(page)
+        news.pack(fill="x", padx=22, pady=(0, 18))
+        self._caption(news, "НОВОСТИ AURA").pack(anchor="w", padx=18, pady=(14, 6))
+        for title, description in (
+            ("Aura Client", "Обновлённый интерфейс клиента и управление профилями."),
+            ("Каталог Modrinth", "Отдельные разделы для модов, ресурспаков и шейдеров."),
+            ("Друзья", "Локальный список игроков с возможностью добавить никнейм."),
+        ):
+            row = tk.Frame(news, bg=CARD_BG)
+            row.pack(fill="x", padx=18, pady=4)
+            tk.Label(row, text="✦", font=("Segoe UI", 12, "bold"),
+                     fg="#B995FF", bg=CARD_BG).pack(side="left", padx=(0, 9))
+            text_area = tk.Frame(row, bg=CARD_BG)
+            text_area.pack(side="left", fill="x", expand=True)
+            tk.Label(text_area, text=title, font=("Segoe UI", 9, "bold"),
+                     fg="#F0E5FF", bg=CARD_BG).pack(anchor="w")
+            tk.Label(text_area, text=description, font=("Segoe UI", 8),
+                     fg="#A99BC8", bg=CARD_BG, wraplength=620, justify="left").pack(anchor="w")
         return page
 
     def _build_versions(self):
-        page = tk.Frame(self.root, bg=PAGE_BG, highlightthickness=1, highlightbackground="#2A2147")
+        page = tk.Frame(self.root, bg=PAGE_BG, highlightthickness=0)
         card = self._card(page)
         card.pack(fill="x", padx=22, pady=22)
         self._caption(card, "ВЕРСИЯ MINECRAFT").pack(anchor="w", padx=18, pady=(16, 6))
-        mc_box = ttk.Combobox(card, textvariable=self.mc_ver_var, values=MC_VERSIONS, state="readonly",
+        mc_box = AuraCombo(card, textvariable=self.mc_ver_var, values=MC_VERSIONS, state="readonly",
                               font=("Segoe UI", 10))
         mc_box.pack(fill="x", padx=18)
         mc_box.bind("<<ComboboxSelected>>", self._change_mc_version)
         self._caption(card, "УСТАНОВЛЕННАЯ ВЕРСИЯ").pack(anchor="w", padx=18, pady=(14, 6))
-        self.version_combo = ttk.Combobox(card, textvariable=self.version_var, state="readonly",
+        self.version_combo = AuraCombo(card, textvariable=self.version_var, state="readonly",
                                           font=("Segoe UI", 10))
         self.version_combo.pack(fill="x", padx=18)
         buttons = tk.Frame(card, bg=CARD_BG)
@@ -3656,98 +5015,959 @@ class AuraLauncher:
     def _build_mods(self):
         self.mod_loaded = False
         self.mod_info = {}
-        page = tk.Frame(self.root, bg=PAGE_BG, highlightthickness=1, highlightbackground="#2A2147")
+        self.mod_offset = 0
+        self.mod_limit = 30
+        self.mod_total = 0
+        self.mod_has_next = False
+        self.mod_category = "mod"
+        self.mod_page_busy = False
+        self.mod_request_id = 0
+        page = tk.Frame(self.root, bg=PAGE_BG, highlightthickness=0)
         card = self._card(page)
-        card.pack(fill="x", padx=22, pady=22)
-        self._caption(card, "СКАЧАТЬ МОД С MODRINTH").pack(anchor="w", padx=18, pady=(16, 6))
+        card.pack(fill="both", expand=True, padx=22, pady=22)
+        self.mod_title_label = self._caption(card, "МОДЫ")
+        self.mod_title_label.pack(anchor="w", padx=18, pady=(16, 6))
+
         bar = tk.Frame(card, bg=CARD_BG)
         bar.pack(fill="x", padx=18)
         self.mod_query = tk.StringVar()
-        entry = tk.Entry(bar, textvariable=self.mod_query, bg="#0B0E15", fg=TEXT_COLOR, insertbackground=TEXT_COLOR,
+        self.mod_sort_var = tk.StringVar(value="Популярные")
+        self.mod_sort_values = {"По релевантности": "relevance", "Популярные": "downloads",
+                                "Новые": "newest", "По подпискам": "follows"}
+        entry = AuraEntry(bar, textvariable=self.mod_query, bg="#0B0E15", fg=TEXT_COLOR, insertbackground=TEXT_COLOR,
                          relief="flat", font=("Segoe UI", 10))
         entry.pack(side="left", fill="x", expand=True, ipady=6)
-        entry.bind("<Return>", lambda _e: self._search_mods())
-        self._small_button(bar, "Найти", self._search_mods, bg="#6B32E8").pack(side="left", padx=(8, 0))
-        tree = ttk.Treeview(card, columns=("name", "author", "downloads"), show="headings", height=8,
+        entry.bind("<Return>", lambda _e: self._search_mods(reset=True))
+        self._small_button(bar, "Найти", lambda: self._search_mods(reset=True), bg="#6B32E8").pack(side="left", padx=(8, 0))
+        sort_box = AuraCombo(bar, textvariable=self.mod_sort_var, values=list(self.mod_sort_values),
+                                state="readonly", width=17, font=("Segoe UI", 9))
+        sort_box.pack(side="left", padx=(8, 0))
+        sort_box.bind("<<ComboboxSelected>>", lambda _e: self._search_mods(reset=True))
+
+        # Фильтры каталога: версия игры, загрузчик и порядок выдачи.
+        filters = tk.Frame(card, bg=CARD_BG)
+        filters.pack(fill="x", padx=18, pady=(8, 0))
+        tk.Label(filters, text="Minecraft:", font=("Segoe UI", 8, "bold"),
+                 fg="#A99BCB", bg=CARD_BG).pack(side="left", padx=(0, 5))
+        self.mod_version_var = tk.StringVar(value=self.mc_ver)
+        version_values = list(dict.fromkeys([
+            self.mc_ver, "Все версии", "1.21.11", "1.21.10", "1.21.9", "1.21.8",
+            "1.21.7", "1.21.6", "1.21.5", "1.21.4", "1.20.6", "1.20.4",
+            "1.20.1", "1.19.4", "1.18.2", "1.16.5"
+        ]))
+        self.mod_version_box = AuraCombo(filters, textvariable=self.mod_version_var,
+                                         values=version_values, state="readonly",
+                                         width=12, font=("Segoe UI", 8))
+        self.mod_version_box.pack(side="left")
+        self.mod_version_box.bind("<<ComboboxSelected>>",
+                                  lambda _e: self._search_mods(reset=True))
+        tk.Label(filters, text="Загрузчик:", font=("Segoe UI", 8, "bold"),
+                 fg="#A99BCB", bg=CARD_BG).pack(side="left", padx=(12, 5))
+        self.mod_loader_var = tk.StringVar(value="Fabric")
+        self.mod_loader_box = AuraCombo(filters, textvariable=self.mod_loader_var,
+                                        values=("Любой", "Fabric", "Forge", "NeoForge"),
+                                        state="readonly", width=11, font=("Segoe UI", 8))
+        self.mod_loader_box.pack(side="left")
+        self.mod_loader_box.bind("<<ComboboxSelected>>",
+                                 lambda _e: self._search_mods(reset=True))
+        self._small_button(filters, "Сбросить фильтры",
+                           self._reset_mod_filters).pack(side="left", padx=(10, 0))
+
+        self.mod_icon_cache = {}
+        self.mod_icon_pending = set()
+        self.mod_icon_refs = {}
+        self.mod_icon_placeholders = {}
+        self.mod_icons_dir = os.path.join(DATA_DIR, "modrinth_icons")
+        os.makedirs(self.mod_icons_dir, exist_ok=True)
+
+        tree = ttk.Treeview(card, columns=("name", "author", "downloads"), show="tree headings", height=10,
                             style="Aura.Treeview", selectmode="browse")
-        for key, title, width in (("name", "Мод", 280), ("author", "Автор", 140), ("downloads", "Скачиваний", 110)):
-            tree.heading(key, text=title)
-            tree.column(key, width=width, anchor="w")
-        tree.pack(fill="x", padx=18, pady=(10, 0))
-        tree.bind("<<TreeviewSelect>>", self._show_mod_desc)
+        tree.heading("#0", text="", anchor="center")
+        tree.column("#0",width=52,minwidth=52,stretch=False,anchor="center")
+        for key,title,width in (("name","Проект",330),("author","Автор",150),("downloads","Скачиваний",115)):
+            tree.heading(key,text=title)
+            tree.column(key,width=width,minwidth=90 if key=="name" else 70,
+                        stretch=(key=="name"),anchor="w")
+        # Treeview сохраняется как источник выбора для старых функций установки,
+        # но пользователю показываем адаптивную сетку карточек.
         self.mod_tree = tree
-        self.mod_desc = tk.Label(card, text="Выбери мод в списке", font=("Segoe UI", 9), fg="#8F86B8", bg=CARD_BG,
+        tree.bind("<<TreeviewSelect>>", self._show_mod_desc)
+        self.mod_autoload_after = None
+        cards_shell = tk.Frame(card, bg=CARD_BG)
+        cards_shell.pack(fill="both", expand=True, padx=18, pady=(10, 0))
+        self.mod_cards_canvas = tk.Canvas(cards_shell, bg=CARD_BG, highlightthickness=0, bd=0)
+        self.mod_cards_scroll = ttk.Scrollbar(cards_shell, orient="vertical",
+                                              command=self.mod_cards_canvas.yview)
+        self.mod_cards_canvas.configure(yscrollcommand=self._on_mod_cards_scroll)
+        self.mod_cards_canvas.pack(side="left", fill="both", expand=True)
+        self.mod_cards_scroll.pack(side="right", fill="y")
+        self.mod_cards_inner = tk.Frame(self.mod_cards_canvas, bg=CARD_BG)
+        self.mod_cards_window = self.mod_cards_canvas.create_window(
+            (0, 0), window=self.mod_cards_inner, anchor="nw")
+        self.mod_cards_inner.bind("<Configure>", self._on_mod_cards_inner_configure)
+        self.mod_cards_canvas.bind("<Configure>", self._on_mod_cards_canvas_configure)
+        self.mod_card_widgets = {}
+        # Карточка выбранного проекта: подробности и отдельное действие установки.
+        self.mod_detail = tk.Frame(card, bg="#171329", highlightthickness=1, highlightbackground="#38285D")
+        self.mod_detail.pack(fill="x", padx=18, pady=(10, 0))
+        detail_top = tk.Frame(self.mod_detail, bg="#171329")
+        detail_top.pack(fill="x", padx=12, pady=(10, 4))
+        self.mod_detail_icon = tk.Label(detail_top, text="A", font=("Segoe UI", 18, "bold"),
+                                        fg="#D8C7FF", bg="#30204D", width=3, height=2)
+        self.mod_detail_icon.pack(side="left", padx=(0, 10))
+        detail_head = tk.Frame(detail_top, bg="#171329")
+        detail_head.pack(side="left", fill="x", expand=True)
+        self.mod_detail_title = tk.Label(detail_head, text="Выбери проект в списке",
+                                         font=("Segoe UI", 11, "bold"), fg=TEXT_COLOR,
+                                         bg="#171329", anchor="w")
+        self.mod_detail_title.pack(fill="x")
+        self.mod_detail_meta = tk.Label(detail_head, text="Информация о проекте появится здесь",
+                                        font=("Segoe UI", 8), fg="#A99BCB",
+                                        bg="#171329", anchor="w")
+        self.mod_detail_meta.pack(fill="x", pady=(3, 0))
+        self.mod_detail_compat = tk.Label(self.mod_detail, text="Совместимость: выбери проект",
+                                          font=("Segoe UI", 8, "bold"), fg="#BFA7FF",
+                                          bg="#171329", anchor="w")
+        self.mod_detail_compat.pack(fill="x", padx=12, pady=(2, 4))
+        self.mod_desc = tk.Label(self.mod_detail, text="Выбери категорию и нажми «Найти».",
+                                 font=("Segoe UI", 9), fg="#C2B8D8", bg="#171329",
                                  wraplength=540, justify="left", anchor="w")
-        self.mod_desc.pack(fill="x", padx=18, pady=(8, 0))
-        buttons = tk.Frame(card, bg=CARD_BG)
-        buttons.pack(fill="x", padx=18, pady=(10, 16))
-        self._small_button(buttons, "Установить выбранный мод", self._install_selected_mod, bg="#6B32E8").pack(
-            side="left")
-        self._small_button(buttons, "Папка модов", self.open_mods_folder).pack(side="left", padx=(8, 0))
+        self.mod_desc.pack(fill="x", padx=12, pady=(0, 10))
+        detail_actions = tk.Frame(self.mod_detail, bg="#171329")
+        detail_actions.pack(fill="x", padx=12, pady=(0, 10))
+        self.mod_detail_install = self._small_button(
+            detail_actions, "Установить выбранный", self._install_selected_mod, bg="#6B32E8")
+        self.mod_detail_install.pack(side="left")
+        self.mod_detail_install.config(state="disabled")
+
+        footer = tk.Frame(card, bg=CARD_BG)
+        footer.pack(fill="x", padx=18, pady=(10, 16))
+        self.mod_page_label = tk.Label(footer, text="Страница 1", font=("Segoe UI", 9), fg="#8F86B8", bg=CARD_BG)
+        self.mod_page_label.pack(side="left")
+        self.mod_prev_btn = self._small_button(footer, "← Назад", lambda: self._change_mod_page(-1))
+        self.mod_prev_btn.pack(side="left", padx=(10, 4))
+        self.mod_next_btn = self._small_button(footer, "Дальше →", lambda: self._change_mod_page(1))
+        self.mod_next_btn.pack(side="left", padx=(0, 8))
+        self.mod_prev_btn.config(state="disabled")
+        self.mod_next_btn.config(state="disabled")
+        self._small_button(footer, "Установить выбранный", self._install_selected_mod, bg="#6B32E8").pack(side="left")
+        self._small_button(footer, "Папка", self.open_mods_folder).pack(side="left", padx=(8, 0))
         return page
 
-    def _search_mods(self):
+    def _on_mod_cards_inner_configure(self, _event=None):
+        if hasattr(self, "mod_cards_canvas"):
+            self.mod_cards_canvas.configure(scrollregion=self.mod_cards_canvas.bbox("all"))
+
+    def _on_mod_cards_canvas_configure(self, event):
+        if hasattr(self, "mod_cards_canvas"):
+            self.mod_cards_canvas.itemconfigure(self.mod_cards_window, width=event.width)
+
+    def _on_mod_cards_scroll(self, first, last):
+        self.mod_cards_scroll.set(first, last)
+        try:
+            near_bottom = float(last) >= 0.88
+        except (TypeError, ValueError):
+            near_bottom = False
+        if (near_bottom and getattr(self, "mod_loaded", False)
+                and self.mod_has_next and not self.mod_page_busy
+                and getattr(self, "mod_autoload_after", None) is None):
+            self.mod_page_label.config(text="Следующая страница загрузится через 2,5 сек…")
+            self.mod_autoload_after = self.root.after(2500, self._load_next_mod_page)
+
+    def _select_mod_card(self, slug):
+        if not self.mod_tree.exists(slug):
+            return
+        self.mod_tree.selection_set(slug)
+        self.mod_tree.focus(slug)
+        self._show_mod_desc()
+        for key, widgets in getattr(self, "mod_card_widgets", {}).items():
+            frame = widgets.get("frame")
+            if frame is not None:
+                frame.config(highlightbackground="#B05CEB" if key == slug else "#38285D",
+                             highlightthickness=2 if key == slug else 1)
+
+    def _install_mod_card(self, slug):
+        if getattr(self, "task_busy", False):
+            return
+        self._select_mod_card(slug)
+        self._install_selected_mod()
+
+
+    def _load_favorites(self):
+        try:
+            with open(FAVORITES_FILE, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            return data if isinstance(data, list) else []
+        except (OSError, ValueError):
+            return []
+
+    def _save_favorites(self):
+        try:
+            os.makedirs(DATA_DIR, exist_ok=True)
+            temp = FAVORITES_FILE + ".tmp"
+            with open(temp, "w", encoding="utf-8") as f:
+                json.dump(self.favorites, f, ensure_ascii=False, indent=2)
+            os.replace(temp, FAVORITES_FILE)
+            return True
+        except OSError as exc:
+            messagebox.showerror("Избранное", f"Не удалось сохранить избранное: {exc}")
+            return False
+
+    def _favorite_key(self, slug, category):
+        return f"{category}:{slug}"
+
+    def _is_favorite(self, slug, category):
+        key = self._favorite_key(slug, category)
+        return any(item.get("key") == key for item in getattr(self, "favorites", []))
+
+    def _toggle_favorite(self, slug, category):
+        if not hasattr(self, "favorites"):
+            self.favorites = self._load_favorites()
+        key = self._favorite_key(slug, category)
+        if any(item.get("key") == key for item in self.favorites):
+            self.favorites = [item for item in self.favorites if item.get("key") != key]
+        else:
+            hit = getattr(self, "mod_info", {}).get(slug, {})
+            self.favorites.append({
+                "key": key, "slug": slug, "category": category,
+                "title": str(hit.get("title") or slug),
+                "author": str(hit.get("author") or "Автор неизвестен"),
+                "project_id": hit.get("project_id") or slug,
+                "downloads": int(hit.get("downloads") or 0),
+                "icon_url": hit.get("icon_url") or "",
+            })
+        if self._save_favorites():
+            if hasattr(self, "mod_card_widgets") and slug in self.mod_card_widgets:
+                button = self.mod_card_widgets[slug].get("favorite")
+                if button is not None and button.winfo_exists():
+                    button.config(text="★" if self._is_favorite(slug, category) else "☆")
+            if getattr(self, "current_page", None) == "favorites":
+                self._refresh_favorites_page()
+
+    def _build_favorites_page(self):
+        page = tk.Frame(self.root, bg=PAGE_BG, highlightthickness=0)
+        card = self._card(page)
+        card.pack(fill="both", expand=True, padx=22, pady=22)
+        self._caption(card, "СОХРАНЁННЫЕ ПРОЕКТЫ").pack(anchor="w", padx=18, pady=(16, 4))
+        tk.Label(card, text="Моды, ресурспаки и шейдеры, отмеченные звёздочкой.",
+                 font=("Segoe UI", 9), fg="#B9ADCF", bg=CARD_BG).pack(anchor="w", padx=18, pady=(0, 10))
+        self.favorites_list = tk.Frame(card, bg=CARD_BG)
+        self.favorites_list.pack(fill="both", expand=True, padx=18, pady=(0, 16))
+        self.favorites = self._load_favorites()
+        return page
+
+    def _refresh_favorites_page(self):
+        if not hasattr(self, "favorites_list"):
+            return
+        for child in self.favorites_list.winfo_children():
+            child.destroy()
+        self.favorites = self._load_favorites()
+        if not self.favorites:
+            tk.Label(self.favorites_list, text="Пока пусто. Нажми ☆ на карточке проекта в каталоге.",
+                     font=("Segoe UI", 10), fg="#A99BCB", bg=CARD_BG).pack(anchor="w", pady=12)
+            return
+        labels = {"mod": "Мод", "resourcepack": "Ресурспак", "shader": "Шейдер"}
+        for item in self.favorites:
+            row = tk.Frame(self.favorites_list, bg="#171329", highlightthickness=1,
+                           highlightbackground="#38285D")
+            row.pack(fill="x", pady=4)
+            info = tk.Frame(row, bg="#171329")
+            info.pack(side="left", fill="x", expand=True, padx=12, pady=9)
+            title_label = tk.Label(info, text=item.get("title") or item.get("slug", "Проект"),
+                                    font=("Segoe UI", 10, "bold"), fg=TEXT_COLOR, bg="#171329",
+                                    anchor="w", cursor="hand2")
+            title_label.pack(fill="x")
+            title_label.bind("<Button-1>", lambda _e, saved=dict(item): self._open_favorite(saved))
+            meta = f"{labels.get(item.get('category'), 'Проект')} · {item.get('author', 'Автор неизвестен')}"
+            tk.Label(info, text=meta, font=("Segoe UI", 8), fg="#A99BCB",
+                     bg="#171329", anchor="w").pack(fill="x", pady=(3, 0))
+            actions = tk.Frame(row, bg="#171329")
+            actions.pack(side="right", padx=10, pady=8)
+            self._small_button(actions, "Открыть",
+                               lambda saved=dict(item): self._open_favorite(saved),
+                               bg="#262941").pack(side="left", padx=(0, 6))
+            self._small_button(actions, "Установить",
+                               lambda saved=dict(item): self._open_favorite(saved, install=True),
+                               bg="#6B32E8").pack(side="left", padx=(0, 6))
+            self._small_button(actions, "Убрать",
+                               lambda key=item.get("key"): self._remove_favorite(key),
+                               bg="#30204D").pack(side="left")
+
+    def _open_favorite(self, item, install=False):
+        """Открывает сохранённый проект в соответствующем каталоге."""
+        category = str(item.get("category") or "mod")
+        page_key = {"mod": "mods", "resourcepack": "resourcepacks",
+                    "shader": "shaders"}.get(category)
+        if not page_key:
+            messagebox.showinfo("Избранное", "Неизвестный тип проекта.", parent=self.root)
+            return
+        slug = str(item.get("slug") or item.get("project_id") or "")
+        if not slug:
+            self._set_status("У избранного проекта нет идентификатора", "#F87171")
+            return
+        self._favorite_open_target = {
+            "slug": slug,
+            "project_id": str(item.get("project_id") or slug),
+            "install": bool(install),
+        }
+        if hasattr(self, "mod_query"):
+            self.mod_query.set(str(item.get("title") or slug))
+        self._nav(page_key)
+
+    def _remove_favorite(self, key):
+        self.favorites = [item for item in self._load_favorites() if item.get("key") != key]
+        if self._save_favorites():
+            self._refresh_favorites_page()
+
+    def _render_mod_cards(self):
+        if not hasattr(self, "mod_cards_inner"):
+            return
+        for child in self.mod_cards_inner.winfo_children():
+            child.destroy()
+        self.mod_card_widgets = {}
+        items = [slug for slug in self.mod_info if self.mod_tree.exists(slug)]
+        if not items:
+            return
+        try:
+            width = max(320, self.mod_cards_canvas.winfo_width())
+        except Exception:
+            width = 640
+        columns = 2 if width < 900 else 3
+        for index, slug in enumerate(items):
+            hit = self.mod_info.get(slug, {})
+            title = str(hit.get("title") or slug)
+            author = str(hit.get("author") or "Автор неизвестен")
+            description = str(hit.get("description") or "Описание отсутствует.")
+            downloads = f"{int(hit.get('downloads', 0)):,}".replace(",", " ")
+            icon = self.mod_icon_refs.get(slug) or self.mod_icon_placeholders.get(slug)
+            card = tk.Frame(self.mod_cards_inner, bg="#171329", highlightthickness=1,
+                            highlightbackground="#B05CEB" if self.mod_tree.selection() and self.mod_tree.selection()[0] == slug else "#38285D")
+            card.grid(row=index // columns, column=index % columns, sticky="nsew",
+                      padx=6, pady=6)
+            self.mod_cards_inner.grid_columnconfigure(index % columns, weight=1, uniform="modcards")
+            top = tk.Frame(card, bg="#171329")
+            top.pack(fill="x", padx=10, pady=(10, 5))
+            icon_label = tk.Label(top, image=icon, text="" if icon else "A",
+                                  font=("Segoe UI", 15, "bold"), fg="#D8C7FF",
+                                  bg="#30204D", width=3, height=2)
+            icon_label.pack(side="left", padx=(0, 8))
+            heading = tk.Frame(top, bg="#171329")
+            heading.pack(side="left", fill="x", expand=True)
+            tk.Label(heading, text=title, font=("Segoe UI", 10, "bold"), fg=TEXT_COLOR,
+                     bg="#171329", anchor="w", justify="left", wraplength=220).pack(fill="x")
+            tk.Label(heading, text=author, font=("Segoe UI", 8), fg="#A99BCB",
+                     bg="#171329", anchor="w").pack(fill="x", pady=(3, 0))
+            tk.Label(card, text=description, font=("Segoe UI", 8), fg="#C2B8D8",
+                     bg="#171329", anchor="nw", justify="left", wraplength=300,
+                     height=3).pack(fill="x", padx=10, pady=(2, 5))
+            category_names = {"mod": "Мод", "resourcepack": "Ресурспак", "shader": "Шейдер"}
+            compat = f"{category_names.get(self.mod_category, 'Проект')} · Minecraft {self.mc_ver}"
+            if self.mod_category == "mod":
+                compat += " · Fabric"
+            tk.Label(card, text=compat, font=("Segoe UI", 8, "bold"), fg="#BFA7FF",
+                     bg="#171329", anchor="w").pack(fill="x", padx=10)
+            bottom = tk.Frame(card, bg="#171329")
+            bottom.pack(fill="x", padx=10, pady=(8, 10))
+            tk.Label(bottom, text=f"↓ {downloads}", font=("Segoe UI", 8), fg="#8F86B8",
+                     bg="#171329").pack(side="left")
+            status = tk.Label(bottom, text="", font=("Segoe UI", 8), fg="#C4A5FF",
+                              bg="#171329")
+            status.pack(side="left", padx=(8, 0))
+            install = self._small_button(bottom, "Установить",
+                                         lambda project=slug: self._install_mod_card(project),
+                                         bg="#6B32E8")
+            install.pack(side="right")
+            fav = self._small_button(bottom, "★" if self._is_favorite(slug, self.mod_category) else "☆",
+                                     lambda project=slug, category=self.mod_category: self._toggle_favorite(project, category),
+                                     bg="#30204D", fg="#E8D8FF")
+            fav.pack(side="right", padx=(0, 6))
+            self.mod_card_widgets[slug] = {"frame": card, "icon": icon_label,
+                                           "status": status, "install": install, "favorite": fav}
+            for widget in (card, top, icon_label, heading):
+                widget.bind("<Button-1>", lambda _event, project=slug: self._select_mod_card(project))
+        self.mod_cards_inner.update_idletasks()
+        self.mod_cards_canvas.configure(scrollregion=self.mod_cards_canvas.bbox("all"))
+
+    def _on_mod_tree_scroll(self, first, last):
+        self.mod_tree_scrollbar.set(first, last)
+        try:
+            near_bottom = float(last) >= 0.88
+        except (TypeError, ValueError):
+            near_bottom = False
+        if (near_bottom and getattr(self, "mod_loaded", False)
+                and self.mod_has_next and not self.mod_page_busy
+                and getattr(self, "mod_autoload_after", None) is None):
+            self.mod_page_label.config(text="Следующая страница загрузится через 2,5 сек…")
+            self.mod_autoload_after = self.root.after(2500, self._load_next_mod_page)
+
+    def _load_next_mod_page(self):
+        self.mod_autoload_after = None
+        if self.current_page not in ("mods", "resourcepacks", "shaders") or self.mod_page_busy or not self.mod_has_next:
+            return
+        self._search_mods(reset=False, direction=1, append=True)
+
+    def _set_mod_category(self, category):
+        if category == self.mod_category:
+            return
+        self.mod_category = category
+        self.mod_offset = 0
+        self._search_mods(reset=True)
+
+    def _change_mod_page(self, direction):
+        """Переключение страниц каталога с проверкой границ и состояния загрузки."""
+        if self.mod_page_busy or direction not in (-1, 1):
+            return
+        target_offset = self.mod_offset + direction * self.mod_limit
+        if target_offset < 0:
+            return
+        if direction > 0 and not self.mod_has_next:
+            return
+        self._search_mods(reset=False, direction=direction)
+
+    def _reset_mod_filters(self):
+        """Возвращает каталог к текущей версии, Fabric и сортировке по популярности."""
+        self.mod_version_var.set(self.mc_ver)
+        self.mod_loader_var.set("Fabric")
+        self.mod_sort_var.set("Популярные")
+        self._search_mods(reset=True)
+
+    def _search_mods(self, reset=True, direction=0, append=False):
+        # Сначала вычисляем новую страницу, затем запускаем запрос.
+        # При переключении нельзя менять offset, пока предыдущая страница загружается.
+        if not reset and self.mod_page_busy:
+            return
+        if reset:
+            next_offset = 0
+        else:
+            next_offset = self.mod_offset + direction * self.mod_limit
+            if next_offset < 0 or (direction > 0 and not self.mod_has_next):
+                return
+        self.mod_offset = next_offset
+
+        # Новая навигация/поиск всегда получает свой номер: медленный старый ответ
+        # не должен затирать результаты уже выбранной категории.
+        self.mod_request_id += 1
+        request_id = self.mod_request_id
         query = self.mod_query.get().strip()
-        mc = self.mc_ver
-        self.mod_loaded = True
-        self.mod_desc.config(text="Ищу на Modrinth...")
+        selected_version = self.mod_version_var.get() if hasattr(self, "mod_version_var") else self.mc_ver
+        mc = self.mc_ver if selected_version == "Все версии" else selected_version
+        category = self.mod_category
+        selected_loader = self.mod_loader_var.get() if hasattr(self, "mod_loader_var") else "Fabric"
+        offset = self.mod_offset
+        # Tkinter variables читаем только в главном GUI-потоке.
+        # Фоновый поток получает готовые значения фильтров.
+        sort_index = self.mod_sort_values.get(self.mod_sort_var.get(), "downloads")
+        mod_limit = self.mod_limit
+        self.mod_page_busy = True
+        self.mod_loaded = False
+        if hasattr(self, "mod_prev_btn"):
+            self.mod_prev_btn.config(state="disabled")
+            self.mod_next_btn.config(state="disabled")
+        self.mod_append_request = bool(append and not reset)
+        self.mod_desc.config(text=f"Загружаю { {'mod':'моды','resourcepack':'ресурспаки','shader':'шейдеры'}.get(category, 'проекты') } с Modrinth...")
+        if not self.mod_append_request:
+            self.mod_tree.delete(*self.mod_tree.get_children())
+            self.mod_tree.insert("", "end", iid="__loading__", values=("Загрузка списка…", "Modrinth", ""))
+            self.mod_info = {}
+        else:
+            self.mod_page_label.config(text="Загружаю продолжение каталога…")
 
         def work():
-            params = {
-                "query": query,
-                "facets": json.dumps([[f"versions:{mc}"], ["categories:fabric"], ["project_type:mod"]]),
-                "limit": "30",
-                "index": "relevance" if query else "downloads",
-            }
-            url = "https://api.modrinth.com/v2/search?" + urllib.parse.urlencode(params)
+            base_facets = [[f"project_type:{category}"]]
+            loader_facets = []
+            if category == "mod" and selected_loader != "Любой":
+                loader_tag = {"Fabric": "fabric", "Forge": "forge",
+                              "NeoForge": "neoforge"}.get(selected_loader)
+                if loader_tag:
+                    loader_facets.append([f"categories:{loader_tag}"])
+            base_facets.extend(loader_facets)
+            # Не снимаем выбранный фильтр автоматически: пустая выдача
+            # должна означать, что подходящих проектов действительно не найдено.
+            facet_options = ([[[f"versions:{mc}"], *base_facets]]
+                             if selected_version != "Все версии" else [base_facets])
+            hits, total, error = [], 0, None
+            last_error = None
+            response_succeeded = False
+            for facets in facet_options:
+                params = {
+                    "query": query,
+                    "facets": json.dumps(facets),
+                    "limit": str(mod_limit),
+                    "offset": str(offset),
+                    "index": sort_index,
+                }
+                url = "https://api.modrinth.com/v2/search?" + urllib.parse.urlencode(params)
+                try:
+                    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+                    with urllib.request.urlopen(request, timeout=25) as resp:
+                        payload = json.loads(resp.read().decode("utf-8"))
+                    hits = payload.get("hits", [])
+                    total = int(payload.get("total", 0))
+                    response_succeeded = True
+                    if hits or facets is facet_options[-1]:
+                        break
+                except Exception as exc:
+                    last_error = exc
+            if not response_succeeded and last_error:
+                error = last_error
             try:
-                with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": USER_AGENT}),
-                                            timeout=20) as resp:
-                    hits = json.loads(resp.read().decode("utf-8")).get("hits", [])
-                error = None
-            except Exception as exc:
-                hits, error = [], exc
-            self.root.after(0, lambda: self._fill_mods(hits, error, mc))
+                self.root.after(0, lambda rid=request_id, add=self.mod_append_request: self._fill_mods(
+                    hits, error, mc, category, offset, total, rid, add))
+            except Exception:
+                pass
 
         threading.Thread(target=work, daemon=True).start()
 
-    def _fill_mods(self, hits, error, mc):
-        self.mod_tree.delete(*self.mod_tree.get_children())
-        self.mod_info = {}
-        if error:
-            self.mod_loaded = False
-            self.mod_desc.config(text=f"Не удалось получить список: {error}")
+    def _fill_mods(self, hits, error, mc, category, offset, total, request_id=None, append=False):
+        if request_id is not None and request_id != self.mod_request_id:
             return
+        self.mod_page_busy = False
+        self.mod_loaded = not bool(error)
+        if not append:
+            self.mod_tree.delete(*self.mod_tree.get_children())
+            self.mod_info = {}
+        else:
+            for marker in ("__loading__", "__error__", "__empty__"):
+                if self.mod_tree.exists(marker):
+                    self.mod_tree.delete(marker)
+        if error:
+            message = f"Не удалось загрузить каталог: {error}"
+            self.mod_tree.insert("", "end", iid="__error__",values=("Ошибка загрузки",str(error),""))
+            self.mod_page_label.config(text="Ошибка загрузки продолжения" if append else "Каталог недоступен")
+            if hasattr(self, "mod_prev_btn"):
+                self.mod_prev_btn.config(state="normal" if self.mod_offset > 0 else "disabled")
+                self.mod_next_btn.config(state="normal" if self.mod_has_next else "disabled")
+            self.mod_desc.config(text=message+" Проверь подключение к интернету и прокрути вниз, чтобы повторить.")
+            return
+        self.mod_total = max(0, int(total or 0))
+        self.mod_has_next = offset + self.mod_limit < self.mod_total
         for hit in hits:
-            slug = hit.get("slug") or hit.get("project_id")
-            self.mod_info[slug] = hit.get("description", "")
-            downloads = f"{int(hit.get('downloads', 0)):,}".replace(",", " ")
-            self.mod_tree.insert("", "end", iid=slug, values=(hit.get("title", slug), hit.get("author", ""), downloads))
-        self.mod_desc.config(text=f"Найдено модов для Fabric {mc}: {len(hits)}" if hits else
-                             f"Для Fabric {mc} ничего не найдено")
+            project_id = hit.get("project_id")
+            slug = hit.get("slug") or project_id
+            if not slug:
+                continue
+            self.mod_info[slug] = hit
+            downloads=f"{int(hit.get('downloads',0)):,}".replace(","," ")
+            icon=self.mod_icon_refs.get(slug)
+            if icon is None:
+                icon=self.mod_icon_placeholders.get(slug)
+                if icon is None:
+                    icon=self._make_mod_placeholder()
+                    self.mod_icon_placeholders[slug]=icon
+            title=str(hit.get("title") or slug)
+            author=str(hit.get("author") or "Автор неизвестен")
+            self.mod_tree.insert("", "end", iid=slug,image=icon,values=(title,author,downloads))
+            icon_url=hit.get("icon_url")
+            if icon_url:
+                self._queue_mod_icon(slug, icon_url)
+        loaded_count = len([item for item in self.mod_tree.get_children() if not item.startswith("__")])
+        page_number = offset // self.mod_limit + 1
+        self.mod_page_label.config(
+            text=f"Стр. {page_number} · показано {loaded_count:,} из {total:,}".replace(",", " "))
+        if hasattr(self, "mod_prev_btn"):
+            self.mod_prev_btn.config(state="normal" if offset > 0 else "disabled")
+            self.mod_next_btn.config(state="normal" if self.mod_has_next else "disabled")
+        if not hits:
+            message = f"В этой категории пока нет результатов для Minecraft {mc}. Попробуй изменить запрос."
+            self.mod_tree.insert("", "end", iid="__empty__", values=("Ничего не найдено", "", ""))
+            if hasattr(self, "mod_next_btn"):
+                self.mod_next_btn.config(state="disabled")
+            self.mod_desc.config(text=message)
+            self._render_mod_cards()
+            return
+        names = {"mod": "модов", "resourcepack": "ресурс-паков", "shader": "шейдеров",
+                 "datapack": "датапаков", "plugin": "плагинов", "modpack": "сборок"}
+        self.mod_desc.config(text=f"Найдено {names.get(category, 'проектов')} для Minecraft {mc}: "
+                                  f"{len(hits)} на этой странице. Выбери проект для описания.")
+        self._render_mod_cards()
+        pending = getattr(self, "_favorite_open_target", None)
+        if pending:
+            match = next((slug for slug, hit in self.mod_info.items()
+                          if slug == pending.get("slug")
+                          or str(hit.get("project_id") or "") == pending.get("project_id")), None)
+            self._favorite_open_target = None
+            if match:
+                self._select_mod_card(match)
+                if pending.get("install"):
+                    self.root.after(150, self._install_selected_mod)
+            else:
+                self._set_status("Проект не найден в текущей выдаче. Попробуй открыть его по названию.", "#FBBF24")
 
-    def _show_mod_desc(self, _event=None):
+    @staticmethod
+    def _make_mod_placeholder():
+        """Фирменная заглушка для проекта, пока не загрузилась его обложка."""
+        photo=tk.PhotoImage(width=36,height=36)
+        photo.put("#24183B",to=(0,0,36,36))
+        photo.put("#62439A",to=(2,2,34,4))
+        photo.put("#262941",to=(2,32,34,34))
+        photo.put("#B05CEB",to=(5,9,31,27))
+        photo.put("#C4A5FF",to=(9,13,27,23))
+        return photo
+
+    def _queue_mod_icon(self, slug, icon_url):
+        """Загружает миниатюру Modrinth в фоне; Tk/Pillow-объект создаётся только в GUI-потоке."""
+        if slug in self.mod_icon_refs or slug in self.mod_icon_pending:
+            return
+        self.mod_icon_pending.add(slug)
+        cache_path = os.path.join(self.mod_icons_dir, re.sub(r"[^a-zA-Z0-9_-]", "_", slug) + ".png")
+
+        def worker():
+            try:
+                if os.path.isfile(cache_path):
+                    with open(cache_path, "rb") as image_file:
+                        raw = image_file.read()
+                else:
+                    request = urllib.request.Request(icon_url, headers={"User-Agent": USER_AGENT})
+                    with urllib.request.urlopen(request, timeout=12) as response:
+                        raw = response.read(2 * 1024 * 1024 + 1)
+                    if len(raw) > 2 * 1024 * 1024:
+                        raise ValueError("Слишком большая иконка")
+                self.root.after(0, lambda data=raw: self._apply_mod_icon(slug, cache_path, data))
+            except Exception:
+                self.root.after(0, lambda: self.mod_icon_pending.discard(slug))
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _apply_mod_icon(self,slug,cache_path,raw):
+        self.mod_icon_pending.discard(slug)
+        try:
+            if Image is not None and ImageTk is not None:
+                image=Image.open(io.BytesIO(raw)).convert("RGBA")
+                image.thumbnail((36,36),Image.Resampling.LANCZOS)
+                photo=ImageTk.PhotoImage(image)
+                if not os.path.isfile(cache_path): image.save(cache_path,format="PNG")
+            else:
+                photo=tk.PhotoImage(data=base64.b64encode(raw))
+                while photo.width()>36 or photo.height()>36: photo=photo.subsample(2,2)
+                if not os.path.isfile(cache_path):
+                    with open(cache_path,"wb") as icon_file: icon_file.write(raw)
+            self.mod_icon_refs[slug]=photo
+            if self.mod_tree.exists(slug):
+                self.mod_tree.item(slug,image=photo)
+                if self.mod_tree.selection() and self.mod_tree.selection()[0] == slug:
+                    self.mod_detail_icon.config(image=photo, text="")
+                    self.mod_detail_icon.image = photo
+                card_widgets = getattr(self, "mod_card_widgets", {}).get(slug, {})
+                icon_label = card_widgets.get("icon")
+                if icon_label is not None and icon_label.winfo_exists():
+                    icon_label.config(image=photo, text="")
+                    icon_label.image = photo
+        except Exception:
+            # Заглушка остаётся на месте, если конкретная миниатюра не прочиталась.
+            return
+
+    def _show_mod_desc(self,_event=None):
         selected = self.mod_tree.selection()
-        if selected:
-            self.mod_desc.config(text=self.mod_info.get(selected[0], ""))
+        if not selected:
+            return
+        hit = self.mod_info.get(selected[0], {})
+        if not hit:
+            return
+        title = str(hit.get("title") or hit.get("slug") or "Проект")
+        author = str(hit.get("author") or "Автор неизвестен")
+        description = str(hit.get("description") or "У проекта нет описания.")
+        downloads = f"{int(hit.get('downloads', 0)):,}".replace(",", " ")
+        categories = hit.get("categories") or []
+        versions = hit.get("versions") or []
+        category_names = {
+            "mod": "Мод", "resourcepack": "Ресурспак", "shader": "Шейдер",
+            "datapack": "Датапак", "modpack": "Сборка", "plugin": "Плагин",
+        }
+        category_label = category_names.get(self.mod_category, "Проект")
+        self.mod_detail_title.config(text=title)
+        self.mod_detail_meta.config(text=f"{category_label} · {author} · {downloads} скачиваний")
+        if versions:
+            compatible = self.mc_ver in versions
+            compatibility = f"Совместимость: {'подтверждена' if compatible else 'версия не указана'} · Minecraft {self.mc_ver}"
+        else:
+            compatibility = f"Версия Minecraft: {self.mc_ver} · проверь совместимость на странице проекта"
+        if self.mod_category == "mod":
+            compatibility += " · Fabric"
+        if categories:
+            compatibility += " · " + ", ".join(str(item) for item in categories[:4])
+        self.mod_detail_compat.config(text=compatibility)
+        self.mod_desc.config(text=description)
+        icon = self.mod_icon_refs.get(selected[0]) or self.mod_icon_placeholders.get(selected[0])
+        if icon is not None:
+            self.mod_detail_icon.config(image=icon, text="")
+            self.mod_detail_icon.image = icon
+        else:
+            self.mod_detail_icon.config(image="", text="A")
+            self.mod_detail_icon.image = None
+        self.mod_detail_install.config(state="normal")
+
+    def _choose_datapack_world(self):
+        """Выбирает существующий мир, не позволяя установить датапак в случайную папку."""
+        saves_dir = os.path.join(self.game_dir, "saves")
+        try:
+            worlds = sorted(
+                name for name in os.listdir(saves_dir)
+                if os.path.isfile(os.path.join(saves_dir, name, "level.dat"))
+            )
+        except OSError:
+            worlds = []
+        if not worlds:
+            messagebox.showinfo("Datapacks", "Сначала создай или открой хотя бы один мир Minecraft.",
+                                parent=self.root)
+            return None
+        prompt = "Доступные миры:\n" + "\n".join(worlds[:20])
+        if len(worlds) > 20:
+            prompt += f"\n…и ещё {len(worlds) - 20}"
+        prompt += "\n\nВведи точное имя папки мира:"
+        name = simpledialog.askstring("Выбор мира", prompt, parent=self.root)
+        if not name:
+            return None
+        name = name.strip()
+        if name not in worlds:
+            messagebox.showwarning("Datapacks", "Такого мира нет в списке. Ничего не установлено.",
+                                   parent=self.root)
+            return None
+        return os.path.join(saves_dir, name)
+
+    def _import_selected_modpack(self, slug, hit):
+        """Импортирует клиентскую Fabric-сборку .mrpack в текущую папку игры."""
+        if not messagebox.askyesno(
+            "Импорт сборки Modrinth",
+            "Сборка будет добавлена в текущий профиль Minecraft. Её моды попадут в mods, "
+            "а клиентские настройки — в папки overrides. Совпадающие файлы могут быть заменены. "
+            "Продолжить?",
+            parent=self.root,
+        ):
+            return
+
+        def task():
+            headers = {"User-Agent": USER_AGENT}
+            project_id = hit.get("project_id") or slug
+            params = urllib.parse.urlencode({"game_versions": json.dumps([self.mc_ver])})
+            versions_url = MODRINTH_URL.format(project_id) + params
+            with urllib.request.urlopen(urllib.request.Request(versions_url, headers=headers), timeout=25) as resp:
+                versions = json.loads(resp.read().decode("utf-8"))
+            if not versions:
+                raise RuntimeError(f"Нет сборки для Minecraft {self.mc_ver}")
+            releases = [v for v in versions if v.get("version_type") == "release"]
+            chosen = (releases or versions)[0]
+            files = chosen.get("files", [])
+            info = next((f for f in files if f.get("primary")), files[0] if files else None)
+            if not info:
+                raise RuntimeError("У сборки нет файла для скачивания")
+            with urllib.request.urlopen(urllib.request.Request(info["url"], headers=headers), timeout=120) as resp:
+                archive_data = resp.read(500 * 1024 * 1024 + 1)
+            if len(archive_data) > 500 * 1024 * 1024:
+                raise RuntimeError("Архив сборки слишком большой (лимит 500 МБ)")
+            hashes = info.get("hashes", {})
+            if hashes.get("sha512") and hashlib.sha512(archive_data).hexdigest() != hashes["sha512"]:
+                raise RuntimeError("Архив сборки повреждён (SHA-512 не совпал)")
+            if hashes.get("sha1") and hashlib.sha1(archive_data).hexdigest() != hashes["sha1"]:
+                raise RuntimeError("Архив сборки повреждён (SHA-1 не совпал)")
+
+            import io
+            with zipfile.ZipFile(io.BytesIO(archive_data)) as pack:
+                if pack.testzip() is not None:
+                    raise RuntimeError("Архив сборки повреждён")
+                try:
+                    manifest = json.loads(pack.read("modrinth.index.json").decode("utf-8"))
+                except (KeyError, ValueError) as exc:
+                    raise RuntimeError("В архиве нет корректного modrinth.index.json") from exc
+                if manifest.get("game") != "minecraft":
+                    raise RuntimeError("Это не сборка Minecraft")
+                deps = manifest.get("dependencies", {})
+                if deps.get("minecraft") != self.mc_ver:
+                    raise RuntimeError(f"Сборка рассчитана на Minecraft {deps.get('minecraft')}, выбран {self.mc_ver}")
+                loader_version = deps.get("fabric-loader")
+                if not loader_version:
+                    raise RuntimeError("Поддерживается импорт только сборок Fabric. Forge/NeoForge/Quilt пока не поддерживаются.")
+                if not re.fullmatch(r"[0-9A-Za-z.+-]{1,40}", str(loader_version)):
+                    raise RuntimeError("В манифесте указан некорректный Fabric Loader")
+                # Устанавливаем именно ту версию Fabric Loader, которую требует сборка.
+                minecraft_launcher_lib.fabric.install_fabric(
+                    self.mc_ver, self.mc_dir, loader_version=loader_version,
+                    callback=self._progress_callback(), java=self._find_java(self.mc_ver)
+                )
+                profile_id = f"fabric-loader-{loader_version}-{self.mc_ver}"
+                self.root.after(0, lambda v=profile_id: (self.version_var.set(v), self._refresh_versions()))
+                mod_files = []
+                for entry in manifest.get("files", []):
+                    env = entry.get("env") or {}
+                    if env.get("client") == "unsupported":
+                        continue
+                    rel = entry.get("path", "").replace("\\", "/")
+                    parts = rel.split("/")
+                    if not rel or rel.startswith("/") or any(p in ("", ".", "..") for p in parts):
+                        raise RuntimeError("В манифесте сборки найден небезопасный путь")
+                    urls = entry.get("downloads") or []
+                    if urls and urllib.parse.urlparse(urls[0]).scheme != "https":
+                        raise RuntimeError(f"Небезопасная ссылка для файла сборки: {rel}")
+                    if not urls:
+                        if entry.get("required", True):
+                            raise RuntimeError(f"Нет ссылки для обязательного файла: {rel}")
+                        continue
+                    mod_files.append((rel, urls[0], entry.get("hashes", {}), entry.get("required", True)))
+                game_root = self.game_dir
+                mods_dir = os.path.join(game_root, "mods")
+                os.makedirs(mods_dir, exist_ok=True)
+                installed = 0
+                for rel, download_url, expected, required in mod_files:
+                    try:
+                        with urllib.request.urlopen(urllib.request.Request(download_url, headers=headers), timeout=120) as resp:
+                            data = resp.read(200 * 1024 * 1024 + 1)
+                        if len(data) > 200 * 1024 * 1024:
+                            raise RuntimeError("файл больше 200 МБ")
+                        if expected.get("sha512") and hashlib.sha512(data).hexdigest() != expected["sha512"]:
+                            raise RuntimeError("SHA-512 не совпал")
+                        if expected.get("sha1") and hashlib.sha1(data).hexdigest() != expected["sha1"]:
+                            raise RuntimeError("SHA-1 не совпал")
+                        target = os.path.join(game_root, *rel.split("/"))
+                        os.makedirs(os.path.dirname(target), exist_ok=True)
+                        with open(target + ".part", "wb") as f:
+                            f.write(data)
+                        os.replace(target + ".part", target)
+                        installed += 1
+                    except Exception:
+                        if required:
+                            raise
+                # Клиентские overrides содержат конфиги и ресурсы. Серверные файлы не извлекаем.
+                extracted_total = 0
+                for prefix in ("overrides/", "client-overrides/"):
+                    for member in pack.infolist():
+                        if not member.filename.startswith(prefix) or member.is_dir():
+                            continue
+                        extracted_total += member.file_size
+                        if member.file_size > 100 * 1024 * 1024 or extracted_total > 500 * 1024 * 1024:
+                            raise RuntimeError("Папка настроек сборки превышает безопасный лимит распаковки")
+                        rel = member.filename[len(prefix):].replace("\\", "/")
+                        parts = rel.split("/")
+                        if not rel or rel.startswith("/") or any(p in ("", ".", "..") for p in parts):
+                            raise RuntimeError("В overrides найден небезопасный путь")
+                        mode = (member.external_attr >> 16) & 0o170000
+                        if mode == 0o120000:
+                            raise RuntimeError("Символические ссылки в сборке запрещены")
+                        target = os.path.join(game_root, *parts)
+                        os.makedirs(os.path.dirname(target), exist_ok=True)
+                        data = pack.read(member)
+                        with open(target + ".part", "wb") as f:
+                            f.write(data)
+                        os.replace(target + ".part", target)
+                return f"Сборка «{manifest.get('name') or slug}» импортирована: {installed} файлов. Перезапусти Minecraft."
+        self._start_task(f"Импортирую сборку {slug}...", task)
 
     def _install_selected_mod(self):
         selected = self.mod_tree.selection()
         if not selected:
-            self._set_status("Выбери мод в списке", "#F87171")
+            self._set_status("Выбери проект в списке", "#F87171")
             return
         slug = selected[0]
+        hit = self.mod_info.get(slug, {})
+        category = self.mod_category
+        if getattr(self, "task_busy", False):
+            self._set_mod_card_status(slug, "Другая задача…", "#FBBF24")
+            return
+        self._set_mod_card_status(slug, "Скачивание…", "#38BDF8")
+        if category == "plugin":
+            self._set_mod_card_status(slug, "Недоступно", "#FBBF24")
+            messagebox.showinfo("Плагины Modrinth",
+                                "Плагины устанавливаются в папку plugins на сервере Minecraft. "
+                                "Этот лаунчер управляет клиентской игрой, поэтому здесь их установка недоступна.",
+                                parent=self.root)
+            return
+        if category == "modpack":
+            self._set_mod_card_status(slug, "Импорт сборки…", "#38BDF8")
+            self._import_selected_modpack(slug, hit)
+            return
+        if category == "datapack":
+            world_dir = self._choose_datapack_world()
+            if not world_dir:
+                return
+
+            def install_datapack():
+                target_dir = os.path.join(world_dir, "datapacks")
+                os.makedirs(target_dir, exist_ok=True)
+                params = urllib.parse.urlencode({"game_versions": json.dumps([self.mc_ver])})
+                url = MODRINTH_URL.format(hit.get("project_id") or slug) + params
+                headers = {"User-Agent": USER_AGENT}
+                with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=25) as resp:
+                    versions = json.loads(resp.read().decode("utf-8"))
+                if not versions:
+                    raise RuntimeError(f"Нет версии для Minecraft {self.mc_ver}")
+                releases = [v for v in versions if v.get("version_type") == "release"]
+                chosen = (releases or versions)[0]
+                files = chosen.get("files", [])
+                if not files:
+                    raise RuntimeError("У датапака нет файла для скачивания")
+                info = next((f for f in files if f.get("primary")), files[0])
+                with urllib.request.urlopen(urllib.request.Request(info["url"], headers=headers), timeout=120) as resp:
+                    data = resp.read()
+                hashes = info.get("hashes", {})
+                if hashes.get("sha512") and hashlib.sha512(data).hexdigest() != hashes["sha512"]:
+                    raise RuntimeError("Датапак скачался повреждённым")
+                if hashes.get("sha1") and hashlib.sha1(data).hexdigest() != hashes["sha1"]:
+                    raise RuntimeError("Датапак скачался повреждённым")
+                filename = os.path.basename(info.get("filename") or slug + ".zip")
+                if not filename.lower().endswith(".zip"):
+                    raise RuntimeError("Файл датапака должен быть ZIP-архивом")
+                import io
+                try:
+                    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+                        if archive.testzip() is not None or "pack.mcmeta" not in archive.namelist():
+                            raise RuntimeError("ZIP не похож на корректный датапак Minecraft")
+                except zipfile.BadZipFile as exc:
+                    raise RuntimeError("Скачанный файл не является корректным ZIP-архивом") from exc
+                target = os.path.join(target_dir, filename)
+                with open(target + ".part", "wb") as f:
+                    f.write(data)
+                os.replace(target + ".part", target)
+                return f"Датапак установлен в мир «{os.path.basename(world_dir)}»: {filename}"
+
+            self._start_task(
+                f"Скачиваю датапак {slug}...", install_datapack,
+                on_complete=lambda _result, project=slug: self._set_mod_card_status(project, "Установлено", "#4ADE80"),
+                on_error=lambda _error, project=slug: self._set_mod_card_status(project, "Ошибка установки", "#F87171"))
+            return
 
         def task():
-            mods_dir = os.path.join(self.game_dir, "mods")
-            os.makedirs(mods_dir, exist_ok=True)
-            name = self._download_mod(slug, mods_dir)
-            return f"Мод установлен: {name}"
+            if category == "mod":
+                target_dir = os.path.join(self.game_dir, "mods")
+                os.makedirs(target_dir, exist_ok=True)
+                name = self._download_mod(slug, target_dir)
+                if not name:
+                    return "Мод уже был обработан или установлен"
+                return f"Мод установлен: {name}"
+            folder = "resourcepacks" if category == "resourcepack" else "shaderpacks"
+            target_dir = os.path.join(self.game_dir, folder)
+            os.makedirs(target_dir, exist_ok=True)
+            params = urllib.parse.urlencode({"game_versions": json.dumps([self.mc_ver])})
+            url = MODRINTH_URL.format(hit.get("project_id") or slug) + params
+            headers = {"User-Agent": USER_AGENT}
+            with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=25) as resp:
+                versions = json.loads(resp.read().decode("utf-8"))
+            if not versions:
+                raise RuntimeError(f"Нет совместимой версии для Minecraft {self.mc_ver}")
+            releases = [v for v in versions if v.get("version_type") == "release"]
+            chosen = (releases or versions)[0]
+            files = chosen.get("files", [])
+            if not files:
+                raise RuntimeError("У проекта нет файла для скачивания")
+            info = next((f for f in files if f.get("primary")), files[0])
+            target_name = os.path.basename(info.get("filename") or slug + ".zip")
+            target = os.path.join(target_dir, target_name)
+            if os.path.isfile(target):
+                return f"Уже установлено: {target_name}"
+            data = self._download_project_file(info["url"], f"Скачивание {slug}")
+            if info.get("hashes", {}).get("sha512") and hashlib.sha512(data).hexdigest() != info["hashes"]["sha512"]:
+                raise RuntimeError("Файл скачался повреждённым")
+            target = os.path.join(target_dir, target_name)
+            with open(target + ".part", "wb") as f:
+                f.write(data)
+            os.replace(target + ".part", target)
+            label = "Ресурс-пак" if category == "resourcepack" else "Шейдер"
+            return f"{label} установлен: {os.path.basename(target)}"
 
-        self._start_task(f"Скачиваю {slug}...", task)
+        self._start_task(
+            f"Скачиваю {slug}...", task,
+            on_complete=lambda _result, project=slug: self._set_mod_card_status(project, "Установлено", "#4ADE80"),
+            on_error=lambda _error, project=slug: self._set_mod_card_status(project, "Ошибка установки", "#F87171"))
 
     def _build_gfx(self):
-        page = tk.Frame(self.root, bg=PAGE_BG, highlightthickness=1, highlightbackground="#2A2147")
+        page = tk.Frame(self.root, bg=PAGE_BG, highlightthickness=0)
         card = self._card(page)
         card.pack(fill="x", padx=22, pady=22)
         self._caption(card, "ГРАФИКА И FPS").pack(anchor="w", padx=18, pady=(16, 0))
@@ -3756,9 +5976,9 @@ class AuraLauncher:
         scale = dict(orient="horizontal", font=("Segoe UI", 9, "bold"), bg=CARD_BG, fg=SUBTEXT_COLOR,
                      troughcolor="#0B0E15", highlightthickness=0, activebackground="#6B32E8",
                      command=lambda _v: self._gfx_changed())
-        tk.Checkbutton(card, text="Применять при каждом запуске игры", variable=self.gfx_on_var,
+        AuraCheckbutton(card, text="Применять при каждом запуске игры", variable=self.gfx_on_var,
                        command=self._gfx_changed, **style).pack(anchor="w", padx=14, pady=(6, 0))
-        tk.Checkbutton(card, text="Авто: лаунчер сам выберет дальность по моему железу", variable=self.gfx_auto_var,
+        AuraCheckbutton(card, text="Авто: лаунчер сам выберет дальность по моему железу", variable=self.gfx_auto_var,
                        command=self._gfx_changed, **style).pack(anchor="w", padx=14)
         self.gfx_auto_label = tk.Label(card, text="", font=("Segoe UI", 9), fg="#8F86B8", bg=CARD_BG, anchor="w")
         self.gfx_auto_label.pack(anchor="w", padx=18)
@@ -3769,11 +5989,11 @@ class AuraLauncher:
                                       label="ДАЛЬНОСТЬ СИМУЛЯЦИИ (чанков)", **scale)
         self.gfx_sim_scale.pack(fill="x", padx=18)
         self._caption(card, "УБРАТЬ ЛИШНЕЕ").pack(anchor="w", padx=18, pady=(10, 2))
-        tk.Checkbutton(card, text="Без травы (трава, папоротники, высокая трава)", variable=self.gfx_nograss_var,
+        AuraCheckbutton(card, text="Без травы (трава, папоротники, высокая трава)", variable=self.gfx_nograss_var,
                        command=self._gfx_changed, **style).pack(anchor="w", padx=14)
-        tk.Checkbutton(card, text="Без анимации воды, лавы, огня и портала (нужен Sodium Extra)",
+        AuraCheckbutton(card, text="Без анимации воды, лавы, огня и портала (нужен Sodium Extra)",
                        variable=self.gfx_noanim_var, command=self._gfx_changed, **style).pack(anchor="w", padx=14)
-        tk.Checkbutton(card, text="Без дряни: частицы минимум, тени мобов, сглаживание, VSync, мягкое освещение",
+        AuraCheckbutton(card, text="Без дряни: частицы минимум, тени мобов, сглаживание, VSync, мягкое освещение",
                        variable=self.gfx_misc_var, command=self._gfx_changed, **style).pack(anchor="w", padx=14,
                                                                                             pady=(0, 16))
         self._gfx_changed(save=False)
@@ -3794,9 +6014,51 @@ class AuraLauncher:
             self._save_settings()
 
     def _build_settings(self):
-        page = tk.Frame(self.root, bg=PAGE_BG, highlightthickness=1, highlightbackground="#2A2147")
-        card = self._card(page)
-        card.pack(fill="x", padx=22, pady=22)
+        page = tk.Frame(self.root, bg=PAGE_BG, highlightthickness=0)
+        shell = tk.Frame(page, bg=PAGE_BG)
+        shell.pack(fill="both", expand=True, padx=10, pady=10)
+        canvas = tk.Canvas(shell, bg=PAGE_BG, highlightthickness=0, height=560)
+        scrollbar = ttk.Scrollbar(shell, orient="vertical", command=canvas.yview)
+        canvas.configure(yscrollcommand=scrollbar.set)
+        scrollbar.pack(side="right", fill="y")
+        canvas.pack(side="left", fill="both", expand=True)
+        content = tk.Frame(canvas, bg=PAGE_BG)
+        window_id = canvas.create_window((0, 0), window=content, anchor="nw")
+
+        def update_scroll_region(_event=None):
+            canvas.configure(scrollregion=canvas.bbox("all"))
+
+        def resize_content(event):
+            canvas.itemconfigure(window_id, width=event.width)
+
+        content.bind("<Configure>", update_scroll_region)
+        canvas.bind("<Configure>", resize_content)
+
+        def on_mousewheel(event):
+            # Поддержка колеса мыши на Windows/macOS и Linux.
+            if getattr(event, "num", None) == 4:
+                canvas.yview_scroll(-3, "units")
+            elif getattr(event, "num", None) == 5:
+                canvas.yview_scroll(3, "units")
+            elif getattr(event, "delta", 0):
+                step = -1 if event.delta > 0 else 1
+                canvas.yview_scroll(step * max(1, abs(int(event.delta)) // 120), "units")
+
+        def enable_mousewheel(_event=None):
+            canvas.bind_all("<MouseWheel>", on_mousewheel)
+            canvas.bind_all("<Button-4>", on_mousewheel)
+            canvas.bind_all("<Button-5>", on_mousewheel)
+
+        def disable_mousewheel(_event=None):
+            canvas.unbind_all("<MouseWheel>")
+            canvas.unbind_all("<Button-4>")
+            canvas.unbind_all("<Button-5>")
+
+        canvas.bind("<Enter>", enable_mousewheel)
+        canvas.bind("<Leave>", disable_mousewheel)
+
+        card = self._card(content)
+        card.pack(fill="x", padx=12, pady=12)
         self._caption(card, "НАСТРОЙКИ").pack(anchor="w", padx=18, pady=(16, 0))
         self.ram_scale = tk.Scale(card, from_=1, to=MAX_RAM_GB, orient="horizontal", variable=self.ram_var,
                                   label="ПАМЯТЬ (ГБ)", font=("Segoe UI", 9, "bold"), bg=CARD_BG, fg=SUBTEXT_COLOR,
@@ -3810,32 +6072,53 @@ class AuraLauncher:
             self._apply_auto_ram()
             self._save_settings()
 
-        self.auto_ram_chk = tk.Checkbutton(card, text=f"Автоматически ({self.hw_plan[1]} ГБ)",
+        self.auto_ram_chk = AuraCheckbutton(card, text=f"Автоматически ({self.hw_plan[1]} ГБ)",
                                            variable=self.auto_ram_var, command=toggle_auto, **style)
         self.auto_ram_chk.pack(anchor="w", padx=14)
-        tk.Checkbutton(card, text="Буст FPS: Sodium, Lithium, FerriteCore, Entity Culling, ImmediatelyFast, ModernFix",
+        AuraCheckbutton(card, text="Буст FPS: Sodium, Lithium, FerriteCore, Entity Culling, ImmediatelyFast, ModernFix",
                        variable=self.perf_mods_var, command=self._toggle_perf_mods, **style).pack(
             anchor="w", padx=14, pady=(8, 0))
-        tk.Checkbutton(card, text="Подбирать настройки игры под моё железо при запуске", variable=self.hw_tune_var,
+        AuraCheckbutton(card, text="Подбирать настройки игры под моё железо при запуске", variable=self.hw_tune_var,
                        command=self._save_settings, **style).pack(anchor="w", padx=14, pady=(4, 0))
         self.hw_label = tk.Label(card, text="Определяю железо...", font=("Segoe UI", 9), fg="#8F86B8", bg=CARD_BG,
                                  justify="left", anchor="w", wraplength=560)
         self.hw_label.pack(anchor="w", padx=18, pady=(8, 0))
+        self._caption(card, "РЕЖИМ ПРОИЗВОДИТЕЛЬНОСТИ").pack(anchor="w", padx=18, pady=(10, 4))
+        mode_labels = {"maximum": "Максимальная", "balanced": "Стабильная",
+                       "battery": "Экономия ресурсов", "strong": "Производительная",
+                       "custom": "Пользовательский"}
+        self.performance_mode_var = tk.StringVar(value=mode_labels[self.performance_mode])
+        mode_box = AuraCombo(card, textvariable=self.performance_mode_var, values=list(mode_labels.values()),
+                                state="readonly", font=("Segoe UI", 10))
+        mode_box.pack(anchor="w", padx=18, pady=(0, 6))
+        mode_box.bind("<<ComboboxSelected>>", self._set_performance_mode)
+        self._small_button(card, "Восстановить резервную копию настроек", self._restore_settings_backup,
+                           bg="#493477").pack(anchor="w", padx=18, pady=(4, 0))
         self._caption(card, "УРОВЕНЬ НАСТРОЕК ИГРЫ").pack(anchor="w", padx=18, pady=(10, 4))
         labels = {"auto": "Авто", "weak": "Слабый ПК", "mid": "Средний ПК", "strong": "Мощный ПК"}
         self.preset_var = tk.StringVar(value=labels[self.perf_preset])
-        preset_box = ttk.Combobox(card, textvariable=self.preset_var, values=list(labels.values()), state="readonly",
+        preset_box = AuraCombo(card, textvariable=self.preset_var, values=list(labels.values()), state="readonly",
                                   font=("Segoe UI", 10))
         preset_box.pack(anchor="w", padx=18)
         preset_box.bind("<<ComboboxSelected>>", self._set_preset)
         self._small_button(card, "Подобрать под моё железо", self._tune_now, bg="#6B32E8").pack(
             anchor="w", padx=18, pady=(8, 0))
-        tk.Checkbutton(card, text="Слабый ПК (без анимации кнопки)", variable=self.is_low_pc_mode,
-                       **style).pack(anchor="w", padx=14, pady=(4, 0))
+        AuraCheckbutton(card, text="Слабый ПК (без анимации кнопки)", variable=self.is_low_pc_mode,
+                       command=self._save_settings, **style).pack(anchor="w", padx=14, pady=(4, 0))
         self._caption(card, "РЕСУРСПАК").pack(anchor="w", padx=18, pady=(14, 4))
-        pack_box = ttk.Combobox(card, textvariable=self.pack_var, values=PACK_CHOICES, state="readonly")
-        pack_box.pack(fill="x", padx=18, pady=(0, 18))
+        pack_box = AuraCombo(card, textvariable=self.pack_var, values=PACK_CHOICES, state="readonly")
+        pack_box.pack(fill="x", padx=18, pady=(0, 12))
         pack_box.bind("<<ComboboxSelected>>", lambda _event: self._toggle_weapons())
+
+        self._caption(card, "РЕЗЕРВНЫЕ КОПИИ И ПАПКИ").pack(anchor="w", padx=18, pady=(4, 4))
+        actions = tk.Frame(card, bg=CARD_BG)
+        actions.pack(fill="x", padx=18, pady=(0, 10))
+        self._small_button(actions, "Экспорт настроек", self._export_settings).pack(side="left", padx=(0, 6))
+        self._small_button(actions, "Импорт настроек", self._import_settings).pack(side="left")
+        self._small_button(actions, "Папка Aura", lambda: open_folder(DATA_DIR)).pack(
+            anchor="w", padx=18, pady=(0, 6))
+        self._small_button(actions, "Папка Minecraft", lambda: open_folder(self.game_dir)).pack(
+            anchor="w", padx=18, pady=(0, 16))
         return page
 
     def _redraw_background(self, event):
@@ -3847,6 +6130,18 @@ class AuraLauncher:
         canvas.delete("all")
         width, height = size
         draw_mountain(canvas, width, height)
+        # Фирменная энергетическая сфера Aura и орбитальные кольца.
+        orb_x = SIDEBAR_W + int((width - SIDEBAR_W) * 0.82)
+        orb_y = int(height * 0.17)
+        for radius, color in ((74, "#30205C"), (58, "#3B2675"), (42, "#5635A0"), (26, "#7850D0")):
+            canvas.create_oval(orb_x - radius, orb_y - radius, orb_x + radius, orb_y + radius,
+                               fill=color, outline="", stipple="gray50")
+        canvas.create_oval(orb_x - 20, orb_y - 20, orb_x + 20, orb_y + 20,
+                           fill="#C76DF5", outline="#D8CCFF", width=2)
+        canvas.create_oval(orb_x - 92, orb_y - 30, orb_x + 92, orb_y + 30,
+                           outline="#B05CEB", width=2)
+        canvas.create_oval(orb_x - 102, orb_y - 42, orb_x + 102, orb_y + 42,
+                           outline="#493477", width=1)
         cx = SIDEBAR_W + (width - SIDEBAR_W) // 2
         canvas.create_text(cx, int(height * 0.135), text="Aura Client", fill="#FFFFFF",
                            font=("Segoe UI", max(24, min(44, int(height * 0.06))), "bold"))
@@ -3854,12 +6149,67 @@ class AuraLauncher:
                            text=" ".join(f"CLIENT AURA | MINECRAFT {self.mc_ver}"), fill="#B79CFF",
                            font=("Segoe UI", 8))
         if getattr(self, "current_page", None):
-            self._place_page(self.pages[self.current_page])
+            page_key = {"resourcepacks": "mods", "shaders": "mods"}.get(self.current_page, self.current_page)
+            if page_key in self.pages:
+                self._place_page(self.pages[page_key])
+
+    def _start_holiday_theme(self):
+        """Лёгкая новогодняя анимация на фоне всех страниц лаунчера."""
+        self._holiday_particles = [
+            [random.random(), random.random(), random.uniform(0.0015, 0.0045),
+             random.uniform(1.2, 3.0), random.uniform(0, math.tau)]
+            for _ in range(42)
+        ]
+        self._holiday_tick = 0
+        self._animate_holiday_theme()
+
+    def _animate_holiday_theme(self):
+        if not self.root.winfo_exists():
+            return
+        canvas = self.background
+        width = max(1, canvas.winfo_width())
+        height = max(1, canvas.winfo_height())
+        self._holiday_tick += 1
+        canvas.delete("holiday")
+        # Гирлянда: тонкий провод и мягко меняющие яркость лампочки.
+        points = []
+        for x in range(0, width + 30, 30):
+            y = 13 + 7 * math.sin(x / max(80, width) * math.pi * 2)
+            points.extend((x, y))
+        if len(points) >= 4:
+            canvas.create_line(*points, smooth=True, fill="#6B4A79",
+                               width=2, tags="holiday")
+        bulbs = ("#FF6B8A", "#FFD166", "#78E6B0", "#82B8FF", "#C6A0FF")
+        for n, x in enumerate(range(16, width, 34)):
+            y = 13 + 7 * math.sin(x / max(80, width) * math.pi * 2)
+            glow = 1.0 + 0.35 * math.sin(self._holiday_tick * 0.16 + n)
+            color = bulbs[n % len(bulbs)]
+            r = 2.8 * glow
+            canvas.create_oval(x-r-2, y-r-2, x+r+2, y+r+2,
+                               fill="#30213D", outline="", tags="holiday")
+            canvas.create_oval(x-r, y-r, x+r, y+r,
+                               fill=color, outline="#F5DDFB", width=1,
+                               tags="holiday")
+        # Снежинки движутся независимо и мягко дрейфуют в стороны.
+        for p in self._holiday_particles:
+            # Диагональный снег: из правого верхнего угла в левый нижний.
+            p[1] += p[2]
+            p[0] -= p[2] * 0.72
+            p[0] += math.sin(self._holiday_tick * 0.035 + p[4]) * 0.00025
+            if p[1] > 1.02 or p[0] < -0.03:
+                p[1] = random.uniform(-0.16, -0.02)
+                p[0] = random.uniform(0.78, 1.04)
+            x, y = p[0] * width, p[1] * height
+            r = p[3] * (0.85 + 0.15 * math.sin(self._holiday_tick * 0.08 + p[4]))
+            canvas.create_oval(x-r, y-r, x+r, y+r, fill="#E9E4FF",
+                               outline="", stipple="gray50", tags="holiday")
+        # Обновление не чаще ~16 кадров/с, чтобы не нагружать слабые ПК.
+        self.root.after(60, self._animate_holiday_theme)
 
     def animate_pulse(self):
-        if self.is_low_pc_mode.get():
-            self.btn_glow.config(bg="#783CFF")
-            self.root.after(250, self.animate_pulse)
+        if self.is_low_pc_mode.get() or self.performance_mode == "battery":
+            self.btn_glow._aura_set_fill("#B05CEB")
+            self.root.after(1000, self.animate_pulse)
             return
 
         factor = 0.7 + 0.3 * math.sin(self.pulse_phase)
@@ -3868,11 +6218,13 @@ class AuraLauncher:
         b = int(ACCENT_BASE[2] * factor)
         glow_hex = f"#{r:02x}{g:02x}{b:02x}"
 
-        self.btn_glow.config(bg=glow_hex)
+        self.btn_glow._aura_set_fill(glow_hex)
         self.pulse_phase += 0.15
-        self.root.after(50, self.animate_pulse)
+        # Редкая анимация уменьшает нагрузку самого лаунчера; она не влияет на FPS игры.
+        interval = 250 if self.performance_mode == "maximum" else 180
+        self.root.after(interval, self.animate_pulse)
 
-    def _set_status(self, text, color):
+    def _set_status(self, text, color=SUBTEXT_COLOR):
         self.status_label.config(text=text, fg=color)
 
     def launch_game(self):
@@ -3996,7 +6348,7 @@ class AuraLauncher:
         self.journal_label.config(text=text)
 
     def _build_journal(self):
-        page = tk.Frame(self.root, bg=PAGE_BG, highlightthickness=1, highlightbackground="#2A2147")
+        page = tk.Frame(self.root, bg=PAGE_BG, highlightthickness=0)
         card = self._card(page)
         card.pack(fill="x", padx=22, pady=22)
         self._caption(card, "ЖУРНАЛ ЗАПУСКОВ").pack(anchor="w", padx=18, pady=(16, 6))
@@ -4007,9 +6359,9 @@ class AuraLauncher:
         row.pack(fill="x", padx=18, pady=(12, 16), anchor="w")
         btn = dict(font=("Segoe UI", 10, "bold"), bg=ACCENT_HEX, fg="#FFFFFF", relief="flat", padx=12, pady=6,
                    cursor="hand2", activebackground="#6B32E8", activeforeground="#FFFFFF")
-        tk.Button(row, text="Экспорт настроек", command=self._export_settings, **btn).pack(side="left")
-        tk.Button(row, text="Импорт настроек", command=self._import_settings, **btn).pack(side="left", padx=(10, 0))
-        tk.Button(row, text="Очистить журнал", command=self._journal_clear, **btn).pack(side="left", padx=(10, 0))
+        Button(row, text="Экспорт настроек", command=self._export_settings, **btn).pack(side="left")
+        Button(row, text="Импорт настроек", command=self._import_settings, **btn).pack(side="left", padx=(10, 0))
+        Button(row, text="Очистить журнал", command=self._journal_clear, **btn).pack(side="left", padx=(10, 0))
         return page
 
     def _journal_clear(self):
@@ -4026,35 +6378,65 @@ class AuraLauncher:
                                             filetypes=[("JSON", "*.json")])
         if not path:
             return
-        options = ""
-        opt_path = os.path.join(self.game_dir, "options.txt")
-        if os.path.isfile(opt_path):
-            with open(opt_path, "r", encoding="utf-8") as f:
-                options = f.read()
-        data = {"launcher": self._gfx_and_settings_snapshot(), "options_txt": options}
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump(data, f, ensure_ascii=False, indent=1)
-        self._set_status("Настройки сохранены в файл", "#4ADE80")
+        try:
+            options = ""
+            opt_path = os.path.join(self.game_dir, "options.txt")
+            if os.path.isfile(opt_path):
+                with open(opt_path, "r", encoding="utf-8") as f:
+                    options = f.read()
+            data = {"launcher": self._gfx_and_settings_snapshot(), "options_txt": options}
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(data, f, ensure_ascii=False, indent=2)
+            self._set_status("Настройки сохранены в файл", "#4ADE80")
+        except (OSError, ValueError) as exc:
+            messagebox.showerror("Экспорт", f"Не удалось сохранить настройки: {exc}")
 
     def _import_settings(self):
         path = filedialog.askopenfilename(filetypes=[("JSON", "*.json")])
         if not path:
             return
         try:
+            if os.path.getsize(path) > 2 * 1024 * 1024:
+                raise ValueError("file too large")
             with open(path, "r", encoding="utf-8") as f:
                 data = json.load(f)
+            if not isinstance(data, dict):
+                raise ValueError("root")
             launcher = data.get("launcher", {})
-            if not isinstance(launcher, dict):
-                raise ValueError("launcher")
+            options_txt = data.get("options_txt", "")
+            if not isinstance(launcher, dict) or not isinstance(options_txt, str):
+                raise ValueError("invalid fields")
+            if len(options_txt) > 1024 * 1024:
+                raise ValueError("options too large")
+
             os.makedirs(DATA_DIR, exist_ok=True)
-            with open(SETTINGS_FILE, "w", encoding="utf-8") as f:
-                json.dump({**self._load_settings_file(), **launcher}, f, ensure_ascii=False, indent=2)
-            if isinstance(data.get("options_txt"), str) and data["options_txt"]:
-                os.makedirs(self.game_dir, exist_ok=True)
-                with open(os.path.join(self.game_dir, "options.txt"), "w", encoding="utf-8") as f:
-                    f.write(data["options_txt"])
-        except (OSError, ValueError):
-            messagebox.showerror("Импорт", "Файл настроек не читается. Выбери файл, сохранённый этой кнопкой.")
+            os.makedirs(self.game_dir, exist_ok=True)
+            merged = {**self._load_settings_file(), **launcher}
+            settings_tmp = SETTINGS_FILE + ".import.tmp"
+            options_path = os.path.join(self.game_dir, "options.txt")
+            options_tmp = options_path + ".import.tmp"
+
+            # Сохраняем текущие файлы перед заменой и используем временные файлы,
+            # чтобы прерванный импорт не оставил пустые или частично записанные настройки.
+            if os.path.isfile(SETTINGS_FILE):
+                shutil.copy2(SETTINGS_FILE, SETTINGS_FILE + ".bak")
+            if options_txt and os.path.isfile(options_path):
+                shutil.copy2(options_path, options_path + ".bak")
+            with open(settings_tmp, "w", encoding="utf-8") as f:
+                json.dump(merged, f, ensure_ascii=False, indent=2)
+            os.replace(settings_tmp, SETTINGS_FILE)
+            if options_txt:
+                with open(options_tmp, "w", encoding="utf-8") as f:
+                    f.write(options_txt)
+                os.replace(options_tmp, options_path)
+        except (OSError, ValueError, TypeError) as exc:
+            for temp_path in (locals().get("settings_tmp"), locals().get("options_tmp")):
+                if temp_path and os.path.isfile(temp_path):
+                    try:
+                        os.remove(temp_path)
+                    except OSError:
+                        pass
+            messagebox.showerror("Импорт", f"Файл не удалось импортировать: {exc}")
             return
         messagebox.showinfo("Импорт", "Настройки загружены. Перезапусти лаунчер, чтобы всё применилось.")
 
