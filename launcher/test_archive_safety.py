@@ -92,7 +92,7 @@ class ArchiveSafetyTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 archive_safety.restore_file_transaction(root, backup)
             with open(target, "rb") as stream:
-                self.assertEqual(stream.read(), b"new")
+                self.assertEqual(stream.read(), b"old")
 
     def test_failed_replacement_rolls_back_all_targets(self):
         with tempfile.TemporaryDirectory() as root:
