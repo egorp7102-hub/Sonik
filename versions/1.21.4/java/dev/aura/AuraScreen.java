@@ -340,6 +340,7 @@ public class AuraScreen extends Screen {
                 list(out, "Тема меню", "Аура, Ember, Rose, Midnight, Emerald", THEMES, () -> c.menuTheme, v -> { c.menuTheme = v; applyTheme(); });
                 list(out, "Цвет меню", "Цвет акцента меню Aura", MENU_ACCENTS, () -> c.menuAccent, v -> { c.menuAccent = v; applyTheme(); });
                 list(out, "Цвет HUD", "Цвет фона панелей HUD", HUD_COLORS, () -> c.hudColor, v -> c.hudColor = v);
+                open(out, "Ресурспаки Aura", "Каталог из 13 паков с проверкой версии и официальной установкой", () -> client.setScreen(new AuraPacksScreen(this, "1.21.4")));
                 open(out, "Буст FPS", "Настройка дальности прорисовки, облаков и теней", this::boost);
                 toggle(out, "Smooth Boot (Reloaded)", "Снижает приоритет только фоновых потоков загрузки ресурсов", () -> c.smoothBoot, () -> c.smoothBoot = !c.smoothBoot);
                 toggle(out, "Shulker Box Tooltip", "Показывает содержимое шалкера прямо в подсказке предмета", () -> c.shulkerTip, () -> c.shulkerTip = !c.shulkerTip);
