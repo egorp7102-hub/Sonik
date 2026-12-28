@@ -24,6 +24,7 @@ class AuraClientStructureTests(unittest.TestCase):
         cls.cosmetics_feature = source("CosmeticsFeature.java")
         cls.keybind_screen = source("AuraKeybindScreen.java")
         cls.keyviz = source("KeyViz.java")
+        cls.hit_sound = source("HitSound.java")
 
     def test_all_main_menu_categories_are_present(self):
         match = re.search(r'TABS\s*=\s*\{([^}]+)\}', self.screen)
@@ -49,6 +50,11 @@ class AuraClientStructureTests(unittest.TestCase):
         self.assertIn("GLFW.glfwGetKey", self.keyviz)
         self.assertIn("GLFW.glfwGetMouseButton", self.keyviz)
         self.assertIn("client.player.playSound", self.keyviz)
+
+    def test_hit_sound_is_exposed_and_registered(self):
+        self.assertIn('"Звук удара"', self.screen)
+        self.assertIn("HitSound.register()", self.client)
+        self.assertIn("AttackEntityCallback.EVENT.register", self.hit_sound)
 
     def test_keybinding_editor_opens_minecraft_controls(self):
         self.assertIn("KeyBindingHelper.registerKeyBinding", self.client)
