@@ -3595,6 +3595,90 @@ class AuraLauncher:
             pass
         return None
 
+    def _verify_base_game_files(self):
+        """Проверяет основной client.jar Minecraft по SHA-1 из официального version JSON.
+
+        Восстанавливает только файлы базовой версии игры. Миры, настройки,
+        ресурспаки и прочее содержимое gameDirectory не удаляются.
+        """
+        version_dir = os.path.join(self.mc_dir, "versions", self.mc_ver)
+        metadata_path = os.path.join(version_dir, f"{self.mc_ver}.json")
+        jar_path = os.path.join(version_dir, f"{self.mc_ver}.jar")
+        expected_sha1 = None
+        metadata_ok = False
+
+        try:
+            with open(metadata_path, "r", encoding="utf-8") as f:
+                metadata = json.load(f)
+            client = metadata.get("downloads", {}).get("client", {})
+            expected_sha1 = client.get("sha1")
+            metadata_ok = (
+                isinstance(expected_sha1, str)
+                and re.fullmatch(r"[0-9a-fA-F]{40}", expected_sha1) is not None
+                and isinstance(client.get("url"), str)
+                and client["url"].startswith("https://")
+            )
+        except (OSError, ValueError, AttributeError, TypeError):
+            metadata_ok = False
+
+        jar_ok = False
+        if metadata_ok and os.path.isfile(jar_path):
+            digest = hashlib.sha1()
+            try:
+                with open(jar_path, "rb") as f:
+                    for chunk in iter(lambda: f.read(1024 * 1024), b""):
+                        digest.update(chunk)
+                jar_ok = digest.hexdigest().lower() == expected_sha1.lower()
+            except OSError:
+                jar_ok = False
+
+        if metadata_ok and jar_ok:
+            return False
+
+        self.root.after(0, lambda: self._set_status(
+            f"Проверка Minecraft {self.mc_ver}: восстановление файлов...", "#38BDF8"
+        ))
+
+        # Повреждённый JAR не удаляем безвозвратно: сохраняем диагностическую копию.
+        if os.path.isfile(jar_path) and not jar_ok:
+            stamp = time.strftime("%Y%m%d-%H%M%S")
+            damaged_path = jar_path + f".corrupt-{stamp}"
+            try:
+                os.replace(jar_path, damaged_path)
+            except OSError:
+                # Установщик ниже попробует исправить файл штатным способом.
+                pass
+
+        # Если метаданные отсутствуют или повреждены, сохраняем их перед переустановкой.
+        if not metadata_ok and os.path.isfile(metadata_path):
+            stamp = time.strftime("%Y%m%d-%H%M%S")
+            try:
+                os.replace(metadata_path, metadata_path + f".broken-{stamp}")
+            except OSError:
+                pass
+
+        callback = self._progress_callback()
+        minecraft_launcher_lib.install.install_minecraft_version(
+            self.mc_ver, self.mc_dir, callback=callback
+        )
+
+        # Повторная проверка после установки: не продолжаем запуск с неверным JAR.
+        try:
+            with open(metadata_path, "r", encoding="utf-8") as f:
+                repaired = json.load(f)
+            repaired_sha1 = repaired["downloads"]["client"]["sha1"]
+            if not os.path.isfile(jar_path):
+                raise RuntimeError("Minecraft не восстановил client.jar")
+            digest = hashlib.sha1()
+            with open(jar_path, "rb") as f:
+                for chunk in iter(lambda: f.read(1024 * 1024), b""):
+                    digest.update(chunk)
+            if digest.hexdigest().lower() != str(repaired_sha1).lower():
+                raise RuntimeError("Проверка SHA-1 не пройдена после восстановления Minecraft")
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            raise RuntimeError(f"Не удалось проверить файлы Minecraft {self.mc_ver}: {exc}") from exc
+        return True
+
     def _install_fabric_files(self):
         callback = self._progress_callback()
         minecraft_launcher_lib.install.install_minecraft_version(self.mc_ver, self.mc_dir, callback=callback)
@@ -6252,6 +6336,7 @@ class AuraLauncher:
             nonlocal version
             if not version:
                 version = self._install_fabric_files()
+            self._verify_base_game_files()
             warnings = []
             if "fabric" in version.lower():
                 if self._loader_too_old(version):
