@@ -60,9 +60,11 @@ public final class AuraCloudScreen extends Screen {
                     .map(container -> container.getMetadata().getVersion().getFriendlyString())
                     .orElse("unknown");
             AuraCloudSync.Snapshot snapshot = AuraCloudSync.createSnapshot(AuraClient.config, version);
-            status = snapshot.cloud
-                    ? "Копия сохранена локально и в облачную папку"
-                    : "Копия сохранена локально. Выбери облачную папку в Aura Launcher";
+            status = snapshot.remoteServer
+                    ? "Копия сохранена на сервере Aura Cloud"
+                    : snapshot.cloud
+                        ? "Копия сохранена локально и в облачную папку"
+                        : "Копия сохранена локально. Войди в Aura Cloud через лаунчер";
             refresh();
         } catch (IOException | RuntimeException e) {
             status = "Не удалось создать копию: " + e.getMessage();
@@ -81,14 +83,18 @@ public final class AuraCloudScreen extends Screen {
             status = "Сохранённых копий пока нет";
             return;
         }
-        String source = latest.cloud ? "из облачной папки" : "с этого компьютера";
+        String source = latest.remoteServer ? "с сервера Aura Cloud"
+                : latest.cloud ? "из папки облачного диска" : "с этого компьютера";
+        String snapshotLabel = latest.remoteServer
+                ? "устройство " + latest.deviceId
+                : latest.path == null ? "облачная копия" : latest.path.getFileName().toString();
         client.setScreen(new ConfirmScreen(confirmed -> {
             if (client == null) return;
             client.setScreen(this);
             if (confirmed) restore(latest);
         }, Text.literal("Восстановить настройки Aura?"),
-                Text.literal("Последняя копия " + source + ": " + latest.path.getFileName()
-                        + ". Текущие настройки сначала будут сохранены."),
+                Text.literal("Последняя копия " + source + " (" + snapshotLabel
+                        + "). Текущие настройки сначала будут сохранены."),
                 Text.literal("Восстановить"), Text.literal("Отмена")));
     }
 
