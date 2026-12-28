@@ -37,10 +37,7 @@ public final class AuraClient implements ClientModInitializer {
             while (hudKey.consumeClick()) {
                 config.showName = !config.showName;
                 config.save();
-                if (client.player != null) {
-                    client.gui.setOverlayMessage(net.minecraft.network.chat.Component.literal(
-                            "Aura HUD: " + (config.showName ? "включён" : "выключен")), false);
-                }
+                LOGGER.info("Aura HUD name toggle: {}", config.showName);
             }
         });
         LOGGER.info("Aura Client functional base loaded for Minecraft 26.3 (Java 25).");
