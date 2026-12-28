@@ -135,7 +135,7 @@ public final class AuraCloudSync {
                 published = cloudFolder.resolve(filename);
                 writeAtomic(published, encoded);
             }
-        } catch (IOException ignored) {
+        } catch (IOException | RuntimeException ignored) {
             // Keep the local snapshot even when the provider drive is temporarily offline.
         }
         return published != null ? readSnapshot(published, true) : readSnapshot(local, false);
@@ -152,7 +152,7 @@ public final class AuraCloudSync {
                 Files.createDirectories(folder);
                 scanSnapshots(folder, true, byId);
             }
-        } catch (IOException ignored) {
+        } catch (IOException | RuntimeException ignored) {
             // Local restore points remain available while the sync provider is offline.
         }
         List<Snapshot> result = new ArrayList<>(byId.values());
