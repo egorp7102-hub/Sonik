@@ -12,6 +12,7 @@
     "HeldItemMixin",
     "ItemStateMixin",
     "ItemPhysicsMixin",
+    "DynamicLightMixin",
     "HitboxMixin",
     "PostEffectInvoker",
     "FireMixin",
