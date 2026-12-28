@@ -31,9 +31,11 @@ public final class AuraScreen extends Screen {
         }).bounds(x, y + 104, 210, 20).build());
         this.addRenderableWidget(toggle("Smooth Boot", () -> AuraClient.config.smoothBoot,
                 value -> AuraClient.config.smoothBoot = value, x, y + 130));
+        this.addRenderableWidget(toggle("Dynamic Crosshair", () -> AuraClient.config.dynamicCrosshair,
+                value -> AuraClient.config.dynamicCrosshair = value, x, y + 156));
         this.addRenderableWidget(Button.builder(Component.literal("Закрыть"),
                 button -> Minecraft.getInstance().gui.setScreen(null))
-                .bounds(x, y + 156, 210, 20).build());
+                .bounds(x, y + 182, 210, 20).build());
     }
 
     private Button toggle(String name, java.util.function.BooleanSupplier getter,
@@ -63,7 +65,7 @@ public final class AuraScreen extends Screen {
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
         graphics.fill(0, 0, this.width, this.height, 0xC0080712);
         graphics.fill(this.width / 2 - 120, this.height / 2 - 70,
-                this.width / 2 + 120, this.height / 2 + 138, 0xF2101020);
+                this.width / 2 + 120, this.height / 2 + 164, 0xF2101020);
         graphics.centeredText(this.font, "AURA CLIENT · 26.3",
                 this.width / 2, this.height / 2 - 60, 0xFFE6C7FF);
         super.extractRenderState(graphics, mouseX, mouseY, delta);
