@@ -2,9 +2,11 @@ package dev.aura;
 
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.screen.ConfirmScreen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.text.Text;
+import net.minecraft.util.Util;
 
 import java.io.IOException;
 
@@ -54,8 +56,42 @@ public class ProfileScreen extends Screen {
                     ? "Последняя резервная копия восстановлена"
                     : "Резервных копий пока нет";
         })).dimensions(center + 5, top + 108, 150, 20).build());
+        addDrawableChild(ButtonWidget.builder(Text.literal("Экспорт"), b -> run(() -> {
+            java.nio.file.Path file = ConfigProfiles.exportCurrentSettings();
+            status = "Экспорт готов: " + file.getFileName();
+        })).dimensions(center - 155, top + 135, 98, 20).build());
+        addDrawableChild(ButtonWidget.builder(Text.literal("Импорт"), b -> confirmTransferImport())
+                .dimensions(center - 51, top + 135, 98, 20).build());
+        addDrawableChild(ButtonWidget.builder(Text.literal("Папка"), b -> run(() ->
+                Util.getOperatingSystem().open(ConfigProfiles.transferFolder().toFile())))
+                .dimensions(center + 53, top + 135, 102, 20).build());
         addDrawableChild(ButtonWidget.builder(Text.literal("Назад"), b -> close())
-                .dimensions(center - 75, top + 138, 150, 20).build());
+                .dimensions(center - 75, top + 158, 150, 20).build());
+    }
+
+    private void confirmTransferImport() {
+        final java.nio.file.Path file;
+        try {
+            file = ConfigProfiles.latestTransfer();
+        } catch (IOException e) {
+            status = "Не удалось прочитать папку обмена: " + e.getMessage();
+            return;
+        }
+        if (file == null) {
+            status = "Нет экспорта. Скопируй aura-export-*.json в config/aura-transfer";
+            return;
+        }
+        client.setScreen(new ConfirmScreen(confirmed -> {
+            if (client == null) return;
+            client.setScreen(this);
+            if (confirmed) run(() -> {
+                ConfigProfiles.importTransfer(file);
+                status = "Настройки импортированы из " + file.getFileName();
+            });
+        }, Text.literal("Импортировать настройки Aura?"),
+                Text.literal("Текущие настройки будут сохранены в резервную копию. Импортировать "
+                        + file.getFileName() + "?"),
+                Text.literal("Импортировать"), Text.literal("Отмена")));
     }
 
     private void run(IoAction action) {
@@ -103,8 +139,9 @@ public class ProfileScreen extends Screen {
         Island.pill(context, center - 160, top + 105, 320, 25, 0xFF211B38);
         context.drawCenteredTextWithShadow(textRenderer, "РЕЗЕРВНЫЕ КОПИИ",
                 center, top + 112, 0xFFD7C9FF);
+        Island.pill(context, center - 160, top + 132, 320, 24, 0xFF211B38);
         context.drawCenteredTextWithShadow(textRenderer, status,
-                center, height / 2 + 91, 0xFFB48CFF);
+                center, height / 2 + 103, 0xFFB48CFF);
         super.render(context, mouseX, mouseY, delta);
         boolean animate = AuraClient.config != null && AuraClient.config.menuAnimations;
         if (animate) {
