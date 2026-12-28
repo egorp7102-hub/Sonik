@@ -24,7 +24,7 @@ public final class SkinStudioScreen extends Screen {
     private BufferedImage image;
     private String status = "Нажми на пиксель, чтобы рисовать; правая кнопка — взять цвет";
     private int selectedColor = COLORS[2];
-    private int canvasX, canvasY, scale, galleryX;
+    private int canvasX, canvasY, scale, galleryX, paletteX;
 
     public SkinStudioScreen(Screen parent) {
         super(Text.literal("Aura Skin Studio"));
@@ -41,7 +41,7 @@ public final class SkinStudioScreen extends Screen {
         galleryX = canvasX + canvasSize + 22;
 
         int paletteWidth = 8 * 34 + 7 * 4;
-        int paletteX = (width - paletteWidth) / 2;
+        paletteX = (width - paletteWidth) / 2;
         for (int i = 0; i < COLORS.length; i++) {
             final int color = COLORS[i];
             addDrawableChild(ButtonWidget.builder(Text.literal("■"), button -> selectedColor = color)
@@ -200,6 +200,9 @@ public final class SkinStudioScreen extends Screen {
         }
         context.drawCenteredTextWithShadow(textRenderer, status, width / 2, height - 78, 0xFFFFFFFF);
         super.render(context, mouseX, mouseY, delta);
+        for (int i = 0; i < COLORS.length; i++) {
+            context.fill(paletteX + i * 38 + 12, height - 57, paletteX + i * 38 + 22, height - 47, COLORS[i]);
+        }
     }
 
     @Override
