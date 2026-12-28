@@ -12,7 +12,8 @@
     "ItemPhysicsMixin",
     "DynamicLightMixin",
     "EntityRenderStateMixin",
-    "EntityFeaturesMixin"
+    "EntityFeaturesMixin",
+    "SkinMixin"
   ],
   "injectors": {
     "defaultRequire": 0
