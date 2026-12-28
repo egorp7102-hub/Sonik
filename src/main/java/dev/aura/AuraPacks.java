@@ -83,7 +83,7 @@ public final class AuraPacks {
             new Pack("Visual Effects+", "visual-effects-plus",
                     "https://modrinth.com/resourcepack/visual-effects-plus", false,
                     "Для атмосферных эффектов требуется Polytone.",
-                    "1.21.11", "26.3"),
+                    "1.21.11", "26.3")
     ));
 
     private AuraPacks() {}
