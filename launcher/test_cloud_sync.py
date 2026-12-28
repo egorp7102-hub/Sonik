@@ -33,7 +33,8 @@ class AuraCloudSyncTests(unittest.TestCase):
             result = cloud_sync.publish_settings_snapshot(root, config, "1.21.11", device_id)
             snapshot = cloud_sync.read_snapshot(result)
             self.assertEqual(snapshot["minecraftVersion"], "1.21.11")
-            self.assertEqual(snapshot["deviceId"], open(device_id, encoding="ascii").read().strip())
+            with open(device_id, encoding="ascii") as stream:
+                self.assertEqual(snapshot["deviceId"], stream.read().strip())
             self.assertEqual(snapshot["sha256"], hashlib.sha256(snapshot["payload"].encode("utf-8")).hexdigest())
             self.assertEqual(len(cloud_sync.list_snapshots(root)), 1)
 
