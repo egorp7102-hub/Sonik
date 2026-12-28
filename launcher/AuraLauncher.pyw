@@ -6688,6 +6688,37 @@ class AuraLauncher:
         code = process.wait()
         self.root.after(0, lambda: self._return_from_game(code))
 
+    def _diagnose_game_exit(self, code):
+        """Определяет вероятную причину аварийного завершения по игровому логу."""
+        if code == 0:
+            return ""
+        try:
+            with open(LOG_FILE, "r", encoding="utf-8", errors="replace") as f:
+                tail = f.read()[-180000:]
+        except OSError:
+            return "Лог игры не найден. Проверь aura_game.log."
+        lower = tail.lower()
+        checks = (
+            (("outofmemoryerror", "could not reserve enough space", "java heap space"),
+             "Похоже, игре не хватило памяти. Попробуй уменьшить выделенную ОЗУ и закрыть лишние программы."),
+            (("unsupportedclassversionerror", "class file version", "a java exception has occurred"),
+             "Похоже, не подошла версия Java. Для Minecraft 1.21.x нужна Java 21 или новее."),
+            (("mod resolution encountered", "incompatible mod set", "depends on", "requires version"),
+             "Похоже, есть несовместимый мод или зависимость. Проверь недавно добавленные моды."),
+            (("glfw error", "opengl", "graphics driver", "failed to create window"),
+             "Похоже, возникла проблема с OpenGL или видеодрайвером. Проверь обновление драйвера видеокарты."),
+            (("authentication servers", "invalid session", "authentication failed"),
+             "Похоже, не прошла проверка игрового аккаунта. Проверь выбранный профиль и авторизацию."),
+            (("mixin apply failed", "mixinapplyerror", "critical injection failure"),
+             "Похоже, конфликтуют моды или их версии. Проверь совместимость модов с выбранным Fabric."),
+        )
+        for needles, diagnosis in checks:
+            if any(needle in lower for needle in needles):
+                return diagnosis
+        if not tail.strip():
+            return "Лог игры пуст. Проверь установку Java, Fabric и выбранную версию Minecraft."
+        return "Причину пока не удалось определить автоматически. Подробности сохранены в aura_game.log."
+
     def _return_from_game(self, code):
         """Снова показывает лаунчер, когда игра закрылась."""
         self._journal_add(code)
@@ -6698,7 +6729,8 @@ class AuraLauncher:
         self.root.after(300, lambda: self.root.attributes("-topmost", False))
         self.root.focus_force()
         if code != 0:
-            self._set_status(f"Игра закрылась с ошибкой (код {code}). Смотри aura_game.log", "#F87171")
+            diagnosis = self._diagnose_game_exit(code)
+            self._set_status(f"Игра закрылась (код {code}). {diagnosis}", "#F87171")
         else:
             self._set_status("С возвращением! Игра закрыта", "#4ADE80")
 
