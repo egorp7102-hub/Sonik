@@ -62,7 +62,6 @@ public final class EntityFeatures {
         long hash = 31L * typeId.hashCode();
         hash = hash * 31L + Math.floorDiv((int) Math.floor(state.x), 4);
         hash = hash * 31L + Math.floorDiv((int) Math.floor(state.z), 4);
-        if (state.customName != null) hash = hash * 31L + state.customName.getString().hashCode();
         int index = (int) Math.floorMod(hash, variants.size());
         return variants.get(index);
     }
