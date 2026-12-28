@@ -332,6 +332,7 @@ public class AuraScreen extends Screen {
                 toggle(out, "Друзья", "Кто из друзей на сервере", () -> c.friends, () -> c.friends = !c.friends);
                 toggle(out, "Полоска насыщения", "Насыщение под едой", () -> c.saturation, () -> c.saturation = !c.saturation);
                 toggle(out, "Что даст еда", "Подсказка по еде в руке", () -> c.foodPreview, () -> c.foodPreview = !c.foodPreview);
+                toggle(out, "AppleSkin: подсказки еды", "Показывает голод и насыщение в подсказке каждого продукта", () -> c.foodTooltip, () -> c.foodTooltip = !c.foodTooltip);
             }
             case 6 -> {
                 toggle(out, "Свободная камера", "Left Alt: осматривать мир, не поворачивая персонажа", () -> c.freelookEnabled, () -> c.freelookEnabled = !c.freelookEnabled);
