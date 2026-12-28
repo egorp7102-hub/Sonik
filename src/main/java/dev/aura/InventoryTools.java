@@ -2,6 +2,7 @@ package dev.aura;
 
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.item.ItemStack;
+import net.minecraft.component.DataComponentTypes;
 import net.minecraft.registry.Registries;
 import net.minecraft.screen.PlayerScreenHandler;
 import net.minecraft.screen.ScreenHandler;
@@ -149,7 +150,7 @@ public final class InventoryTools {
                 || id.endsWith("_leggings") || id.endsWith("_boots")
                 || id.equals("elytra") || id.equals("shield")) {
             group = 1;
-        } else if (stack.getFoodComponent() != null || id.contains("potion")
+        } else if (stack.get(DataComponentTypes.FOOD) != null || id.contains("potion")
                 || id.contains("golden_apple") || id.equals("enchanted_golden_apple")) {
             group = 2;
         } else if (id.contains("planks") || id.contains("stone") || id.contains("dirt")
