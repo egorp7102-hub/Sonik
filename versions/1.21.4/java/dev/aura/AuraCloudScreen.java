@@ -103,9 +103,11 @@ public final class AuraCloudScreen extends Screen {
             ConfigProfiles.createBackup();
             AuraClient.config = AuraCloudSync.configFromSnapshot(snapshot);
             AuraClient.config.save();
-            status = snapshot.cloud
-                    ? "Настройки загружены из облака"
-                    : "Настройки восстановлены из локальной копии";
+            status = snapshot.remoteServer
+                    ? "Настройки восстановлены с сервера Aura Cloud"
+                    : snapshot.cloud
+                        ? "Настройки восстановлены из папки облака"
+                        : "Настройки восстановлены из локальной копии";
             refresh();
         } catch (IOException | RuntimeException e) {
             status = "Ошибка восстановления: " + e.getMessage();
@@ -145,7 +147,7 @@ public final class AuraCloudScreen extends Screen {
         int shown = Math.min(3, snapshots.size());
         for (int i = 0; i < shown; i++) {
             AuraCloudSync.Snapshot snapshot = snapshots.get(i);
-            String source = snapshot.cloud ? "облако" : "локально";
+            String source = snapshot.remoteServer ? "сервер" : snapshot.cloud ? "облако" : "локально";
             String line = source + " • " + DATE.format(Instant.ofEpochMilli(snapshot.createdAt));
             context.drawCenteredTextWithShadow(textRenderer,
                     textRenderer.trimToWidth(line, width - 70), width / 2, height / 2 + 34 + i * 13,
