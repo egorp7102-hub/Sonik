@@ -223,6 +223,7 @@ public class AuraScreen extends Screen {
                 volume(out, "Враждебные существа", SoundCategory.HOSTILE);
                 volume(out, "Игроки", SoundCategory.PLAYERS);
                 open(out, "Профили настроек", "Сохраняй до четырёх наборов и возвращайся к ним позже", () -> client.setScreen(new ProfileScreen(this)));
+                open(out, "Aura Cloud", "Синхронизируй настройки через OneDrive или Google Drive", () -> client.setScreen(new AuraCloudScreen(this)));
                 open(out, "Менеджер аккаунтов", "Добавляй офлайн-профили и выбирай аккаунт для следующего запуска", () -> client.setScreen(new AccountScreen(this)));
                 toggle(out, "Уведомления Aura", "Показывать сообщения при изменении настроек и профилей", () -> c.notifications, () -> c.notifications = !c.notifications);
                 list(out, "Цвет меню", "Цвет акцента меню Aura", MENU_ACCENTS, () -> c.menuAccent, v -> { c.menuAccent = v; applyTheme(); });
