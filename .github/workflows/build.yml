@@ -1,5 +1,11 @@
 name: build
 on: [push, workflow_dispatch]
+
+# Keep only the newest build for this branch; a new push cancels stale queued runs.
+concurrency:
+  group: aura-build-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   mod:
     # Каждая версия игры собирается отдельно: если одна упадёт, остальные и лаунчер всё равно соберутся.
