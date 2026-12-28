@@ -108,7 +108,7 @@ public final class AuraClient implements ClientModInitializer {
 
         updateBrightness(client);
         if (targetTicks > 0) targetTicks--;
-        if (lastTarget != null && (!lastTarget.isAlive() || lastTarget.removed)) {
+        if (lastTarget != null && (!lastTarget.isAlive())) {
             lastTarget = null;
             targetTicks = 0;
         }
