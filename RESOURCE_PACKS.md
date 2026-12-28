@@ -4,7 +4,6 @@ The in-game catalogue uses official Modrinth project pages and the Modrinth API/
 
 | Resource pack | 1.16.5 | 1.21.4 | 1.21.11 | 26.3 |
 |---|:---:|:---:|:---:|:---:|
-| Nautilus 3D | — | Yes | Yes | Yes |
 | Dark Smooth GUI | — | Yes | Yes | Yes |
 | Mickey Joe's Barely Default | — | Yes | Yes | Yes |
 | GUI PurpleOLED | — | Yes | Yes | Yes |
@@ -12,7 +11,6 @@ The in-game catalogue uses official Modrinth project pages and the Modrinth API/
 | Night UI | — | Yes | Yes | Yes |
 | Sky Inventory Background | — | Yes | Yes | Not listed |
 | Fresh Animations | Yes | Yes | Yes | Yes |
-| Enchantment Outlines | — | Yes | Yes | Yes |
 | Fresh Animations: Player Extension | — | Yes | Yes | Yes |
 | CozyUI+ | — | Yes | Yes | Yes |
 | Visual Effects+ | — | Not listed | Yes | Yes |
