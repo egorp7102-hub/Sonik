@@ -49,10 +49,12 @@ public final class Hud {
     /** Плашка с мягко закруглёнными углами. */
     public static void pill(DrawContext c, int x, int y, int w, int h, int color) {
         if (w <= 0 || h <= 0) return;
-        int radius = Math.min(4, Math.min(w / 2, h / 2));
-        for (int row = 0; row < h; row++) {
-            int inset = row < radius ? radius - row : (row >= h - radius ? row - (h - radius) + 1 : 0);
-            c.fill(x + inset, y + row, x + w - inset, y + row + 1, color);
+        int radius = Math.min(8, Math.min(w / 2, h / 2));
+        // Скругляем только левый и правый торцы; верхняя и нижняя линии остаются прямыми.
+        for (int column = 0; column < w; column++) {
+            int inset = column < radius ? radius - column
+                    : (column >= w - radius ? column - (w - radius) + 1 : 0);
+            c.fill(x + column, y + inset, x + column + 1, y + h - inset, color);
         }
     }
 
