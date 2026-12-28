@@ -1,0 +1,321 @@
+"""Safe archive validation and crash-safe file transactions for Aura Launcher.
+
+This module intentionally uses only the Python standard library so the same
+checks run in the Windows and Linux launcher build pipelines.
+"""
+import hashlib
+import json
+import os
+import re
+import shutil
+import time
+import uuid
+
+MANIFEST_NAME = ".aura-backup-manifest.json"
+MAX_ARCHIVE_ENTRIES = 20000
+MAX_FILE_SIZE = 200 * 1024 * 1024
+MAX_TOTAL_SIZE = 1024 * 1024 * 1024
+MAX_COMPRESSION_RATIO = 200
+
+
+def normalize_relative_path(value, allowed_roots=None):
+    """Normalize and validate a path coming from an untrusted archive/manifest."""
+    if not isinstance(value, str) or not value or "\x00" in value:
+        raise ValueError("Пустой или некорректный путь в архиве")
+    raw = value.replace("\\", "/")
+    if raw.startswith("/") or raw.startswith("//") or re.match(r"^[A-Za-z]:", raw):
+        raise ValueError("Абсолютные пути в архиве запрещены")
+    parts = raw.rstrip("/").split("/")
+    if not parts or any(part in ("", ".", "..") for part in parts):
+        raise ValueError("В архиве найден небезопасный путь")
+    for part in parts:
+        if any(char in part for char in '<>:"|?*') or part.endswith((".", " ")):
+            raise ValueError("В архиве найдено недопустимое имя файла")
+        if re.fullmatch(r"(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])", part, re.IGNORECASE):
+            raise ValueError("В архиве найдено зарезервированное имя файла")
+    normalized = "/".join(parts)
+    if allowed_roots is not None:
+        allowed = {str(item).casefold() for item in allowed_roots}
+        if parts[0].casefold() not in allowed:
+            raise ValueError(f"Путь за пределами разрешённых папок: {parts[0]}")
+    return normalized
+
+
+def _real_game_path(game_root, relative_path):
+    root = os.path.realpath(os.path.abspath(game_root))
+    relative = normalize_relative_path(relative_path)
+    target = os.path.abspath(os.path.join(root, *relative.split("/")))
+    try:
+        if os.path.commonpath((root, target)) != root:
+            raise ValueError("Путь выходит за пределы папки Minecraft")
+    except ValueError as exc:
+        raise ValueError("Путь выходит за пределы папки Minecraft") from exc
+    current = root
+    parts = relative.split("/")
+    for part in parts[:-1]:
+        current = os.path.join(current, part)
+        if os.path.islink(current):
+            raise ValueError("Символические ссылки внутри папки Minecraft запрещены")
+        if os.path.exists(current) and not os.path.isdir(current):
+            raise ValueError("На пути установки уже находится файл вместо папки")
+    if os.path.islink(target):
+        raise ValueError("Нельзя заменять символическую ссылку")
+    if os.path.lexists(target) and not os.path.isfile(target):
+        raise ValueError("Нельзя безопасно заменить папку или специальный файл")
+    return root, target, relative
+
+
+def sha256_file(path):
+    digest = hashlib.sha256()
+    with open(path, "rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def validate_zip_archive(archive, allowed_roots=None, max_entries=MAX_ARCHIVE_ENTRIES,
+                         max_file_size=MAX_FILE_SIZE, max_total_size=MAX_TOTAL_SIZE,
+                         max_ratio=MAX_COMPRESSION_RATIO):
+    """Validate every central-directory member and its CRC before extraction."""
+    members = archive.infolist()
+    if len(members) > max_entries:
+        raise ValueError(f"В архиве слишком много элементов (лимит {max_entries})")
+    bad_member = archive.testzip()
+    if bad_member is not None:
+        raise ValueError(f"Повреждён файл в ZIP-архиве: {bad_member}")
+    total = 0
+    seen = set()
+    validated = []
+    for member in members:
+        relative = normalize_relative_path(member.filename, allowed_roots)
+        key = relative.casefold()
+        if key in seen:
+            raise ValueError(f"В архиве повторяется путь: {relative}")
+        seen.add(key)
+        if member.flag_bits & 0x1:
+            raise ValueError("Зашифрованные ZIP-файлы не поддерживаются")
+        mode = (member.external_attr >> 16) & 0o170000
+        if mode == 0o120000:
+            raise ValueError("Символические ссылки в ZIP-архиве запрещены")
+        if mode not in (0, 0o040000, 0o100000):
+            raise ValueError("Специальные файлы в ZIP-архиве запрещены")
+        if member.file_size < 0 or member.compress_size < 0:
+            raise ValueError("В архиве указаны некорректные размеры")
+        if not member.is_dir() and member.file_size > max_file_size:
+            raise ValueError(f"Файл {relative} превышает лимит размера")
+        total += member.file_size
+        if total > max_total_size:
+            raise ValueError("Общий размер распаковки превышает безопасный лимит")
+        if member.file_size and member.compress_size == 0:
+            raise ValueError("В архиве найден подозрительный сжатый файл")
+        if member.compress_size and member.file_size / member.compress_size > max_ratio:
+            raise ValueError("В архиве обнаружена подозрительная степень сжатия")
+        validated.append((member, relative))
+    return validated
+
+
+def _atomic_replace(source, destination):
+    os.replace(source, destination)
+
+
+def _write_manifest(path, data):
+    temporary = path + ".tmp-" + uuid.uuid4().hex
+    try:
+        with open(temporary, "w", encoding="utf-8") as stream:
+            json.dump(data, stream, ensure_ascii=False, indent=2)
+            stream.flush()
+            os.fsync(stream.fileno())
+        _atomic_replace(temporary, path)
+    finally:
+        if os.path.exists(temporary):
+            os.remove(temporary)
+
+
+def apply_file_transaction(game_root, staged_files, backup_parent, backup_label):
+    """Apply staged replacements/deletions, preserving every original before the first write.
+
+    staged_files contains (relative_path, staged_source_or_None). None means delete.
+    The backup manifest records files that did not exist before the transaction too.
+    """
+    root = os.path.realpath(os.path.abspath(game_root))
+    backup_parent_abs = os.path.abspath(os.path.join(root, backup_parent))
+    try:
+        if os.path.commonpath((root, backup_parent_abs)) != root:
+            raise ValueError("Папка резервных копий должна находиться внутри Minecraft")
+    except ValueError as exc:
+        raise ValueError("Папка резервных копий должна находиться внутри Minecraft") from exc
+    if os.path.islink(backup_parent_abs):
+        raise ValueError("Папка резервных копий не может быть символической ссылкой")
+
+    normalized_files = []
+    seen = set()
+    for relative, staged_source in staged_files:
+        _, target, normalized = _real_game_path(root, relative)
+        key = normalized.casefold()
+        if key in seen:
+            raise ValueError(f"Повторяющийся путь назначения: {normalized}")
+        seen.add(key)
+        if staged_source is not None:
+            if os.path.islink(staged_source) or not os.path.isfile(staged_source):
+                raise ValueError(f"Подготовленный файл отсутствует или небезопасен: {normalized}")
+            if os.path.getsize(staged_source) > MAX_TOTAL_SIZE:
+                raise ValueError(f"Файл превышает безопасный лимит размера: {normalized}")
+        normalized_files.append((normalized, target, staged_source))
+
+    os.makedirs(backup_parent_abs, exist_ok=True)
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    backup_root = os.path.join(backup_parent_abs, f"{backup_label}-{stamp}-{uuid.uuid4().hex[:8]}")
+    os.makedirs(backup_root, exist_ok=False)
+    entries = []
+    # The full recovery point is completed before any Minecraft file is changed.
+    try:
+        for relative, target, _ in normalized_files:
+            existed = os.path.isfile(target)
+            entry = {"path": relative, "existed": existed}
+            if existed:
+                saved = os.path.join(backup_root, *relative.split("/"))
+                os.makedirs(os.path.dirname(saved), exist_ok=True)
+                shutil.copy2(target, saved)
+                entry["size"] = os.path.getsize(saved)
+                entry["sha256"] = sha256_file(saved)
+            entries.append(entry)
+        manifest = {
+            "format": 1, "kind": "aura-file-transaction", "state": "prepared",
+            "created": int(time.time()), "files": entries,
+        }
+        _write_manifest(os.path.join(backup_root, MANIFEST_NAME), manifest)
+    except Exception:
+        shutil.rmtree(backup_root, ignore_errors=True)
+        raise
+
+    try:
+        # The prepared manifest and original copies are durable before the first replacement.
+        for relative, target, staged_source in normalized_files:
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            _real_game_path(root, relative)
+            if staged_source is None:
+                if os.path.exists(target):
+                    os.remove(target)
+                continue
+            temporary = target + ".aura-part-" + uuid.uuid4().hex
+            try:
+                shutil.copy2(staged_source, temporary)
+                if os.path.getsize(temporary) != os.path.getsize(staged_source):
+                    raise OSError(f"Неполная подготовка файла: {relative}")
+                _atomic_replace(temporary, target)
+            finally:
+                if os.path.exists(temporary):
+                    os.remove(temporary)
+        manifest["state"] = "committed"
+        _write_manifest(os.path.join(backup_root, MANIFEST_NAME), manifest)
+        return backup_root, len(normalized_files)
+    except Exception as original_error:
+        rollback_errors = []
+        for entry in reversed(entries):
+            try:
+                _, target, relative = _real_game_path(root, entry["path"])
+                if entry["existed"]:
+                    saved = os.path.join(backup_root, *relative.split("/"))
+                    if (not os.path.isfile(saved) or os.path.getsize(saved) != entry.get("size")
+                            or sha256_file(saved) != entry.get("sha256")):
+                        raise OSError(f"Не удалось проверить оригинал: {relative}")
+                    os.makedirs(os.path.dirname(target), exist_ok=True)
+                    temporary = target + ".aura-rollback-" + uuid.uuid4().hex
+                    try:
+                        shutil.copy2(saved, temporary)
+                        _atomic_replace(temporary, target)
+                    finally:
+                        if os.path.exists(temporary):
+                            os.remove(temporary)
+                elif os.path.exists(target):
+                    os.remove(target)
+            except Exception as rollback_error:
+                rollback_errors.append(str(rollback_error))
+        manifest["state"] = "rolled_back" if not rollback_errors else "rollback_incomplete"
+        manifest["rollback_errors"] = rollback_errors[:20]
+        try:
+            _write_manifest(os.path.join(backup_root, MANIFEST_NAME), manifest)
+        except Exception:
+            pass
+        if rollback_errors:
+            raise RuntimeError(
+                f"{original_error}; автоматический откат завершился не полностью: "
+                + "; ".join(rollback_errors[:3])
+            ) from original_error
+        raise
+
+
+def restore_file_transaction(game_root, backup_dir, safety_parent="aura-restore-safety"):
+    """Restore a saved import snapshot, verifying every original before changing files."""
+    root = os.path.realpath(os.path.abspath(game_root))
+    selected = os.path.realpath(os.path.abspath(backup_dir))
+    expected_parent = os.path.realpath(os.path.join(root, "aura-import-backups"))
+    try:
+        if os.path.commonpath((expected_parent, selected)) != expected_parent or selected == expected_parent:
+            raise ValueError("Выбери резервную копию внутри aura-import-backups")
+    except ValueError as exc:
+        raise ValueError("Выбери резервную копию внутри aura-import-backups") from exc
+    if os.path.islink(selected):
+        raise ValueError("Папка резервной копии не может быть символической ссылкой")
+
+    manifest_path = os.path.join(selected, MANIFEST_NAME)
+    stage_root = os.path.join(root, ".aura-restore-stage-" + uuid.uuid4().hex)
+    staged = []
+    original_manifest = None
+    try:
+        if os.path.isfile(manifest_path):
+            with open(manifest_path, "r", encoding="utf-8") as stream:
+                original_manifest = json.load(stream)
+            if (not isinstance(original_manifest, dict)
+                    or original_manifest.get("format") != 1
+                    or not isinstance(original_manifest.get("files"), list)
+                    or original_manifest.get("state") not in ("prepared", "committed", "rollback_incomplete")):
+                raise ValueError("Манифест резервной копии повреждён или имеет неизвестный формат")
+            seen = set()
+            for entry in original_manifest["files"]:
+                if not isinstance(entry, dict) or not isinstance(entry.get("existed"), bool):
+                    raise ValueError("Некорректная запись в резервной копии")
+                relative = normalize_relative_path(entry.get("path"))
+                if relative.casefold() in seen:
+                    raise ValueError("В резервной копии повторяется путь")
+                seen.add(relative.casefold())
+                saved = os.path.join(selected, *relative.split("/"))
+                if entry["existed"]:
+                    if (os.path.islink(saved) or not os.path.isfile(saved)
+                            or os.path.getsize(saved) != entry.get("size")
+                            or sha256_file(saved) != entry.get("sha256")):
+                        raise ValueError(f"Резервная копия повреждена: {relative}")
+                    destination = os.path.join(stage_root, *relative.split("/"))
+                    os.makedirs(os.path.dirname(destination), exist_ok=True)
+                    shutil.copy2(saved, destination)
+                    staged.append((relative, destination))
+                else:
+                    staged.append((relative, None))
+            if not staged:
+                raise ValueError("В резервной копии нет файлов для восстановления")
+        else:
+            # Compatibility with older Aura imports that predate integrity manifests.
+            for current, dirs, files in os.walk(selected, followlinks=False):
+                dirs[:] = [name for name in dirs if not os.path.islink(os.path.join(current, name))]
+                for name in files:
+                    source = os.path.join(current, name)
+                    if os.path.islink(source) or not os.path.isfile(source):
+                        raise ValueError("В старой резервной копии найден небезопасный файл")
+                    relative = os.path.relpath(source, selected).replace(os.sep, "/")
+                    relative = normalize_relative_path(relative)
+                    destination = os.path.join(stage_root, *relative.split("/"))
+                    os.makedirs(os.path.dirname(destination), exist_ok=True)
+                    shutil.copy2(source, destination)
+                    staged.append((relative, destination))
+            if not staged:
+                raise ValueError("В выбранной копии нет файлов для восстановления")
+
+        safety_path, count = apply_file_transaction(root, staged, safety_parent, "before-restore")
+        if original_manifest is not None:
+            original_manifest["state"] = "restored"
+            original_manifest["restored_at"] = int(time.time())
+            original_manifest["restore_safety"] = os.path.relpath(safety_path, root).replace(os.sep, "/")
+            _write_manifest(manifest_path, original_manifest)
+        return count, safety_path
+    finally:
+        shutil.rmtree(stage_root, ignore_errors=True)
