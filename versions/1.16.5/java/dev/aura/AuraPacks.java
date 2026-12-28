@@ -162,7 +162,7 @@ public final class AuraPacks {
             if (response != 200) return "Modrinth вернул HTTP " + response + " для " + pack.name + ".";
 
             String body = readText(api.getInputStream());
-            JsonElement parsed = JsonParser.parseString(body);
+            JsonElement parsed = new JsonParser().parse(body);
             if (!parsed.isJsonArray()) return "Не удалось прочитать список версий " + pack.name + ".";
             JsonArray versionsArray = parsed.getAsJsonArray();
             JsonObject selectedVersion = null;
