@@ -6008,12 +6008,47 @@ class AuraLauncher:
             with zipfile.ZipFile(io.BytesIO(archive_data)) as pack:
                 if pack.testzip() is not None:
                     raise RuntimeError("Архив сборки повреждён")
+                # Полная предварительная проверка архива до установки любых файлов.
+                members = pack.infolist()
+                if len(members) > 20000:
+                    raise RuntimeError("В архиве слишком много файлов (лимит 20 000)")
+                total_unpacked = 0
+                seen_paths = set()
+                for member in members:
+                    raw_name = member.filename.replace("\\", "/")
+                    if not raw_name or raw_name.startswith("/") or re.match(r"^[A-Za-z]:", raw_name):
+                        raise RuntimeError("В архиве найден абсолютный или пустой путь")
+                    parts = raw_name.rstrip("/").split("/")
+                    if any(part in ("", ".", "..") for part in parts):
+                        raise RuntimeError("В архиве найден небезопасный путь")
+                    normalized_name = "/".join(parts).casefold()
+                    if normalized_name in seen_paths:
+                        raise RuntimeError("В архиве обнаружены повторяющиеся пути")
+                    seen_paths.add(normalized_name)
+                    if member.flag_bits & 0x1:
+                        raise RuntimeError("Зашифрованные ZIP-файлы не поддерживаются")
+                    mode = (member.external_attr >> 16) & 0o170000
+                    if mode == 0o120000:
+                        raise RuntimeError("Символические ссылки в архиве запрещены")
+                    if member.file_size > 200 * 1024 * 1024:
+                        raise RuntimeError("Один из файлов архива превышает лимит 200 МБ")
+                    total_unpacked += member.file_size
+                    if total_unpacked > 1024 * 1024 * 1024:
+                        raise RuntimeError("Общий размер распаковки превышает лимит 1 ГБ")
+                    if member.file_size and member.compress_size == 0:
+                        raise RuntimeError("В архиве найден подозрительный сжатый файл")
+                    if member.compress_size and member.file_size / member.compress_size > 200:
+                        raise RuntimeError("В архиве обнаружена подозрительная степень сжатия")
                 try:
                     manifest = json.loads(pack.read("modrinth.index.json").decode("utf-8"))
                 except (KeyError, ValueError) as exc:
                     raise RuntimeError("В архиве нет корректного modrinth.index.json") from exc
+                if not isinstance(manifest, dict):
+                    raise RuntimeError("Манифест сборки имеет неверный формат")
                 if manifest.get("game") != "minecraft":
                     raise RuntimeError("Это не сборка Minecraft")
+                if not isinstance(manifest.get("dependencies", {}), dict) or not isinstance(manifest.get("files", []), list):
+                    raise RuntimeError("Манифест сборки содержит некорректные разделы")
                 deps = manifest.get("dependencies", {})
                 if deps.get("minecraft") != self.mc_ver:
                     raise RuntimeError(f"Сборка рассчитана на Minecraft {deps.get('minecraft')}, выбран {self.mc_ver}")
