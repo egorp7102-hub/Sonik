@@ -126,7 +126,7 @@ public final class InventoryTools {
         ScreenHandler handler = client.player.currentScreenHandler;
         if (!(handler instanceof PlayerScreenHandler) || handler.slots.size() < 46
                 || !handler.getCursorStack().isEmpty()) return;
-        int hotbarSlot = 36 + client.player.getInventory().getSelectedSlot();
+        int hotbarSlot = 36 + client.player.getInventory().selectedSlot;
         ItemStack selected = handler.slots.get(hotbarSlot).getStack();
         if (selected.isEmpty() || selected.getCount() > 4
                 || selected.getCount() >= selected.getMaxCount()) return;
