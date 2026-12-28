@@ -35,11 +35,7 @@ public final class AuraClient implements ClientModInitializer {
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (menuKey.consumeClick()) {
-                if (client.gui != null) {
-                    client.gui.getChat().addMessage(
-                            Component.literal("Aura Client 26.3: compatibility profile loaded.")
-                    );
-                }
+                LOGGER.info("Aura Client 26.3 compatibility profile activated.");
             }
         });
         LOGGER.info("Aura Client compatibility layer loaded for Minecraft 26.3 (Java 25).");
