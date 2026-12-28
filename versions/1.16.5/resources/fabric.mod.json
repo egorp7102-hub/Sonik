@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "aura",
+  "version": "${version}",
+  "name": "Aura Client",
+  "description": "Aura Client compatibility build for Minecraft 1.16.5",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "dev.aura.AuraClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~1.16.5",
+    "java": ">=8",
+    "fabric": "*"
+  }
+}
