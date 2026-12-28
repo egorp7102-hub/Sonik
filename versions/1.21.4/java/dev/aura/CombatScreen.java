@@ -5,31 +5,65 @@ import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.text.Text;
 
-/** Только реально подключённые боевые HUD-эффекты для 1.21.4. */
-public class CombatScreen extends Screen {
-    public CombatScreen() { super(Text.literal("Бой и обзор")); }
+/** Боевые визуальные эффекты, которые действительно подключены в версии 1.21.4. */
+public final class CombatScreen extends Screen {
+    private static final String[] HITS = {"нет", "искры", "сердца"};
+    private static final String[] TARGET_PARTICLES = {"нет", "сердца", "искры", "криты"};
+
+    public CombatScreen() {
+        super(Text.literal("Бой и обзор"));
+    }
 
     @Override
     protected void init() {
         Config c = AuraClient.config;
-        addToggle("Красные края", () -> c.hurtEdge, value -> c.hurtEdge = value, 36);
-        addToggle("Вспышка подбора", () -> c.pickupFlash, value -> c.pickupFlash = value, 60);
+        int x = width / 2 - 110;
+        int y = height / 2 - 44;
+        addDrawableChild(ButtonWidget.builder(targetLabel(c.targetCard), b -> {
+            c.targetCard = !c.targetCard;
+            b.setMessage(targetLabel(c.targetCard));
+            c.save();
+        }).dimensions(x, y, 220, 20).build());
+        addDrawableChild(ButtonWidget.builder(hitLabel(c.hitAnim), b -> {
+            c.hitAnim = c.hitAnim == 0 ? 1 : c.hitAnim == 1 ? 6 : 0;
+            b.setMessage(hitLabel(c.hitAnim));
+            c.save();
+        }).dimensions(x, y + 26, 220, 20).build());
+        addDrawableChild(ButtonWidget.builder(particlesLabel(c.hitParticles), b -> {
+            c.hitParticles = (c.hitParticles + 1) % TARGET_PARTICLES.length;
+            b.setMessage(particlesLabel(c.hitParticles));
+            c.save();
+        }).dimensions(x, y + 52, 220, 20).build());
+        addDrawableChild(ButtonWidget.builder(toggleLabel("Красные края", c.hurtEdge), b -> {
+            c.hurtEdge = !c.hurtEdge;
+            b.setMessage(toggleLabel("Красные края", c.hurtEdge));
+            c.save();
+        }).dimensions(x, y + 78, 220, 20).build());
+        addDrawableChild(ButtonWidget.builder(toggleLabel("Вспышка подбора", c.pickupFlash), b -> {
+            c.pickupFlash = !c.pickupFlash;
+            b.setMessage(toggleLabel("Вспышка подбора", c.pickupFlash));
+            c.save();
+        }).dimensions(x, y + 104, 220, 20).build());
         addDrawableChild(ButtonWidget.builder(Text.literal("Готово"), b -> close())
-                .dimensions(width / 2 - 75, 88, 150, 20).build());
+                .dimensions(x, y + 136, 220, 20).build());
     }
 
-    private void addToggle(String name, java.util.function.BooleanSupplier getter,
-                           java.util.function.Consumer<Boolean> setter, int y) {
-        addDrawableChild(ButtonWidget.builder(label(name, getter.getAsBoolean()), button -> {
-            boolean value = !getter.getAsBoolean();
-            setter.accept(value);
-            AuraClient.config.save();
-            button.setMessage(label(name, value));
-        }).dimensions(width / 2 - 100, y, 200, 20).build());
+    private static Text targetLabel(boolean value) {
+        return toggleLabel("Карточка цели", value);
     }
 
-    private static Text label(String name, boolean value) {
-        return Text.literal(name + ": " + (value ? "вкл" : "выкл"));
+    private static Text hitLabel(int value) {
+        String label = value == 0 ? HITS[0] : value == 6 ? HITS[2] : HITS[1];
+        return Text.literal("Эффект удара: " + label);
+    }
+
+    private static Text particlesLabel(int value) {
+        return Text.literal("Частицы попадания: " +
+                TARGET_PARTICLES[Math.floorMod(value, TARGET_PARTICLES.length)]);
+    }
+
+    private static Text toggleLabel(String label, boolean value) {
+        return Text.literal(label + ": " + (value ? "вкл" : "выкл"));
     }
 
     @Override
@@ -38,5 +72,8 @@ public class CombatScreen extends Screen {
         context.drawCenteredTextWithShadow(textRenderer, "Бой и обзор", width / 2, 14, 0xFFB48CFF);
     }
 
-    @Override public boolean shouldPause() { return false; }
+    @Override
+    public boolean shouldPause() {
+        return false;
+    }
 }
