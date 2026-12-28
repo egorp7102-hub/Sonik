@@ -327,6 +327,8 @@ public class AuraScreen extends Screen {
                 list(out, "Цвет меню", "Цвет акцента меню Aura", MENU_ACCENTS, () -> c.menuAccent, v -> { c.menuAccent = v; applyTheme(); });
                 list(out, "Цвет HUD", "Цвет фона панелей HUD", HUD_COLORS, () -> c.hudColor, v -> c.hudColor = v);
                 open(out, "Буст FPS", "Настройка дальности прорисовки, облаков и теней", this::boost);
+                toggle(out, "Shulker Box Tooltip", "Показывает содержимое шалкера прямо в подсказке предмета", () -> c.shulkerTip, () -> c.shulkerTip = !c.shulkerTip);
+                open(out, "Aura Inventory Tools", "Просмотр слотов, подсчёт предметов и сортировка инвентаря", () -> client.setScreen(new AuraInventoryScreen(this)));
                 open(out, "Профили настроек", "Сохранять и загружать наборы настроек", () -> client.setScreen(new ProfileScreen(this)));
                 open(out, "Клавиши Aura", "Посмотреть и настроить клавиши клиента", () -> client.setScreen(new AuraKeybindScreen(this)));
                 open(out, "Редактор тем Aura", "Настройка пользовательских цветов меню", () -> client.setScreen(new ThemeEditorScreen(this)));
