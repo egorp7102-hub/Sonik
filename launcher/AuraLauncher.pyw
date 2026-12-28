@@ -3789,9 +3789,9 @@ class AuraLauncher:
         for project, prefix, required in AUTO_MODS:
             if not required and not perf_mods:
                 continue
-            if any(n.lower().startswith(prefix) and n.endswith(".jar") for n in os.listdir(mods_dir)):
-                continue
-            self.root.after(0, lambda p=project: self._set_status(f"Скачиваю {p}...", "#38BDF8"))
+            # Не пропускаем существующий JAR только по имени: _download_mod
+            # сверит SHA-512 с актуальными метаданными Modrinth и восстановит повреждённый файл.
+            self.root.after(0, lambda p=project: self._set_status(f"Проверяю {p}...", "#38BDF8"))
             try:
                 self._download_mod(project, mods_dir)
             except Exception as exc:
