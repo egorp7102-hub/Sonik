@@ -5284,7 +5284,12 @@ class AuraLauncher:
             shutil.rmtree(stage_root, ignore_errors=True)
 
     def restore_game_backup(self):
-        source = filedialog.askopenfilename(parent=self.root, filetypes=[("ZIP архив", "*.zip")])
+        cloud_backups = os.path.join(self._load_extra_settings().get("cloud_folder", ""), "backups")
+        source = filedialog.askopenfilename(
+            parent=self.root,
+            initialdir=cloud_backups if os.path.isdir(cloud_backups) else self.game_dir,
+            filetypes=[("ZIP архив", "*.zip")],
+        )
         if not source:
             return
         if not messagebox.askyesno(
@@ -6914,6 +6919,9 @@ class AuraLauncher:
 
         def task():
             nonlocal version
+            # Подключаем текущий профиль игры к общей папке Aura Cloud.
+            # При недоступности синхронизируемого диска запуск Minecraft не блокируется.
+            self._write_cloud_link_for_game(quiet=True)
             if not version:
                 version = self._install_fabric_files()
             base_repaired = self._verify_base_game_files()
