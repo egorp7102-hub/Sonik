@@ -4483,9 +4483,10 @@ class AuraLauncher:
 
     @staticmethod
     def _small_button(parent, text, command, bg="#262B45", fg=TEXT_COLOR, **extra):
-        # Allow callers to override vertical padding without passing "pady" twice.
+        # Preserve caller overrides while avoiding duplicate keyword arguments.
         pady = extra.pop("pady", 4)
-        return Button(parent, text=text, font=("Segoe UI", 9, "bold"), bg=bg, fg=fg, activebackground="#363D61",
+        font = extra.pop("font", ("Segoe UI", 9, "bold"))
+        return Button(parent, text=text, font=font, bg=bg, fg=fg, activebackground="#363D61",
                          activeforeground=TEXT_COLOR, relief="flat", padx=12, pady=pady, cursor="hand2",
                          command=command, **extra)
 
