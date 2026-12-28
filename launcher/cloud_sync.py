@@ -259,7 +259,7 @@ def sync_backup_archive(cloud_root, source):
             os.fsync(dst.fileno())
         if os.path.getsize(temporary) != size:
             raise OSError("Архив скопирован не полностью")
-        shutil.copy2(source, destination) if False else os.replace(temporary, destination)
+        os.replace(temporary, destination)
         sidecar = {
             "schema": CLOUD_SCHEMA,
             "file": destination_name,
