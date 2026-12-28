@@ -345,7 +345,8 @@ public final class Hud {
         } else if (style == 1) {
             context.fill(x - 1, y - 1, x + 1, y + 1, color);
         } else if (style == 2) {
-            int spread = Math.round(dynamicCrosshairSpread);\n            context.fill(x - 6 - spread, y, x - 2 - spread, y + 1, color);
+            int spread = Math.round(dynamicCrosshairSpread);
+            context.fill(x - 6 - spread, y, x - 2 - spread, y + 1, color);
             context.fill(x + 3 + spread, y, x + 7 + spread, y + 1, color);
             context.fill(x, y - 6 - spread, x + 1, y - 2 - spread, color);
             context.fill(x, y + 3 + spread, x + 1, y + 7 + spread, color);
