@@ -24,6 +24,8 @@ public final class Config {
     public boolean hitParticles = true;
     public boolean hitSound = false;
     public boolean smoothBoot = false;
+    public boolean dynamicCrosshair = false;
+    public boolean minimap = false;
 
     public static Config load() {
         if (Files.isRegularFile(FILE)) {
