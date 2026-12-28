@@ -74,7 +74,7 @@ public class AuraInventoryScreen extends Screen {
             for (int slot = 0; slot < 36; slot++) {
                 int x = gridX + (slot % 9) * SLOT_SIZE;
                 int y = gridY + (slot / 9) * SLOT_SIZE;
-                boolean selected = slot == inventory.getSelectedSlot();
+                boolean selected = slot == inventory.selectedSlot;
                 context.fill(x, y, x + SLOT_SIZE - 2, y + SLOT_SIZE - 2,
                         selected ? 0xFF7655C9 : 0xAA28243D);
                 context.fill(x, y, x + SLOT_SIZE - 2, y + 1, 0xFF65558A);
