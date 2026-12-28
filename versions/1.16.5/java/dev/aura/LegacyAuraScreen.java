@@ -7,6 +7,8 @@ import net.minecraft.text.LiteralText;
 
 /** Legacy settings screen: only controls backed by working 1.16.5 code are shown. */
 public final class LegacyAuraScreen extends Screen {
+    private float scrollPosition;
+    private float scrollTarget;
     public LegacyAuraScreen() {
         super(new LiteralText("Aura Client"));
     }
@@ -70,7 +72,33 @@ public final class LegacyAuraScreen extends Screen {
         this.renderBackground(matrices);
         DrawableHelper.drawCenteredText(matrices, this.textRenderer, "AURA CLIENT · 1.16.5",
                 this.width / 2, this.height / 2 - 122, 0xFFE6C7FF);
-        super.render(matrices, mouseX, mouseY, delta);
+        int contentBottom = this.height / 2 + 106;
+        int maxScroll = Math.max(0, contentBottom - (this.height - 10));
+        scrollTarget = Math.max(0.0F, Math.min((float) maxScroll, scrollTarget));
+        if (AuraClient.config.smoothScrolling) {
+            scrollPosition += (scrollTarget - scrollPosition) * 0.24F;
+            if (Math.abs(scrollTarget - scrollPosition) < 0.05F) scrollPosition = scrollTarget;
+        } else {
+            scrollPosition = scrollTarget;
+        }
+        matrices.push();
+        matrices.translate(0.0D, -scrollPosition, 0.0D);
+        super.render(matrices, mouseX, mouseY + Math.round(scrollPosition), delta);
+        matrices.pop();
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double amount) {
+        int contentBottom = this.height / 2 + 106;
+        int maxScroll = Math.max(0, contentBottom - (this.height - 10));
+        scrollTarget = Math.max(0.0F, Math.min((float) maxScroll,
+                scrollTarget - (float) Math.signum(amount) * 24.0F));
+        return maxScroll > 0;
+    }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        return super.mouseClicked(mouseX, mouseY + scrollPosition, button);
     }
 
     @Override
