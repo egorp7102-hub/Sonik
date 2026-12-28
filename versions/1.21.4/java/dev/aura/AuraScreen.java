@@ -255,6 +255,7 @@ public class AuraScreen extends Screen {
                 });
             }
             case 3 -> {
+                toggle(out, "Dynamic Crosshair", "Прицел плавно раскрывается при движении и наведении на цель", () -> c.dynamicCrosshair, () -> c.dynamicCrosshair = !c.dynamicCrosshair);
                 list(out, "Цвет экрана", "Локальный цветовой фильтр поверх изображения", TONES, () -> c.screenTone, v -> c.screenTone = v);
                 list(out, "Сила цвета", "Интенсивность цветового фильтра", STRENGTH, () -> c.toneStrength, v -> c.toneStrength = v);
                 toggle(out, "Тёмные края", "Локальная виньетка по краям экрана", () -> c.vignette, () -> c.vignette = !c.vignette);
@@ -317,7 +318,7 @@ public class AuraScreen extends Screen {
             default -> {
                 toggle(out, "Авто-режим FPS", "Уменьшает количество локальных эффектов при низком FPS", () -> c.autoFps, () -> c.autoFps = !c.autoFps);
                 list(out, "Порог авто-режима", "Порог включения облегчённого режима", new String[]{"30 FPS", "45 FPS", "60 FPS", "90 FPS"}, () -> c.autoFpsLimit, v -> c.autoFpsLimit = v);
-                toggle(out, "Анимации меню", "Плавное появление и переходы меню", () -> c.menuAnimations, () -> c.menuAnimations = !c.menuAnimations);
+                toggle(out, "Анимации меню", "Плавное появление и переходы меню", () -> c.menuAnimations, () -> c.menuAnimations = !c.menuAnimations);\n                toggle(out, "Smooth Scrolling", "Плавная прокрутка карточек меню Aura", () -> c.smoothScrolling, () -> c.smoothScrolling = !c.smoothScrolling);\n                toggle(out, "Smooth Swapping", "Более мягкое ускорение анимации смены предмета в руке", () -> c.smoothSwapping, () -> c.smoothSwapping = !c.smoothSwapping);
                 list(out, "Скорость анимаций", "Медленно, обычно или быстро", new String[]{"медленно", "обычно", "быстро"}, () -> c.animationSpeed, v -> c.animationSpeed = v);
                 toggle(out, "Уведомления Aura", "Сообщения при изменении настроек", () -> c.notifications, () -> c.notifications = !c.notifications);
                 list(out, "Тема меню", "Аура, Ember, Rose, Midnight, Emerald", THEMES, () -> c.menuTheme, v -> { c.menuTheme = v; applyTheme(); });
