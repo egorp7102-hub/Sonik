@@ -6252,6 +6252,11 @@ class AuraLauncher:
 
             def stage_bytes(relative, data):
                 normalized = normalize_relative_path(relative, allowed_targets)
+                parts = normalized.split("/")
+                if (len(parts) == 2 and parts[0].casefold() == "mods"
+                        and parts[1].casefold().startswith("aura-client-")
+                        and parts[1].casefold().endswith(".jar")):
+                    raise RuntimeError("Сборка не может заменять встроенный Aura Client")
                 key = normalized.casefold()
                 if key in seen_targets:
                     raise RuntimeError(f"В сборке повторяется путь назначения: {normalized}")
@@ -6370,6 +6375,9 @@ class AuraLauncher:
                             raise RuntimeError("Папка клиентских настроек превышает лимит 500 МБ")
                         stage_bytes(relative, pack.read(member))
 
+                    if downloaded_total + extracted_total > 1024 * 1024 * 1024:
+                        raise RuntimeError("Общий размер сборки превышает лимит установки 1 ГБ")
+
                 if not staged_files:
                     raise RuntimeError("В сборке нет клиентских файлов для установки")
 
@@ -6377,9 +6385,15 @@ class AuraLauncher:
                 profile_dir = os.path.join(self.mc_dir, "versions", profile_id)
                 if os.path.islink(profile_dir):
                     raise RuntimeError("Папка профиля Fabric является символической ссылкой")
+                if os.path.exists(profile_dir) and not os.path.isdir(profile_dir):
+                    raise RuntimeError("На месте профиля Fabric находится файл вместо папки")
                 profile_existed = os.path.isdir(profile_dir)
                 if profile_existed:
-                    shutil.copytree(profile_dir, profile_backup, symlinks=True)
+                    for profile_root, profile_dirs, profile_files in os.walk(profile_dir, followlinks=False):
+                        if any(os.path.islink(os.path.join(profile_root, name))
+                               for name in profile_dirs + profile_files):
+                            raise RuntimeError("В существующем профиле Fabric найдена символическая ссылка")
+                    shutil.copytree(profile_dir, profile_backup)
 
                 try:
                     minecraft_launcher_lib.fabric.install_fabric(
