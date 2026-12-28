@@ -278,6 +278,8 @@ public class AuraScreen extends Screen {
                 toggle(out, "Насыщение", "Показывает текущий уровень насыщения", () -> c.saturation, () -> c.saturation = !c.saturation);
                 toggle(out, "Подсказка по еде", "Показывает насыщение еды в руке", () -> c.foodPreview, () -> c.foodPreview = !c.foodPreview);
                 toggle(out, "Кто рядом", "Список игроков рядом с расстоянием", () -> c.nearby, () -> c.nearby = !c.nearby);
+                toggle(out, "Эффекты зелий слева", "Список активных эффектов и времени действия", () -> c.potionsHud, () -> c.potionsHud = !c.potionsHud);
+                toggle(out, "Список клавиш слева", "Показывает горячие клавиши Aura и их состояние", () -> c.hotkeysHud, () -> c.hotkeysHud = !c.hotkeysHud);
                 open(out, "Двигать HUD", "Перетащи поддерживаемые элементы HUD", () -> client.setScreen(new HudEditScreen()));
             }
             case 6 -> {
