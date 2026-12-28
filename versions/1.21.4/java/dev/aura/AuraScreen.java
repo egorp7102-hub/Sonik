@@ -99,6 +99,7 @@ public class AuraScreen extends Screen {
     private static final int GAP = 6;
     private float openingAnimation;
     private float tabAnimation = 1.0f;
+    private float scrollPosition;
 
     public AuraScreen() {
         super(Text.literal("Aura Client"));
@@ -145,6 +146,7 @@ public class AuraScreen extends Screen {
                 tab = index;
                 tabAnimation = 0.0f;
                 scroll = 0;
+                scrollPosition = 0.0f;
                 rebuild();
             }).dimensions(tabX, tabY, w, 21).build();
             button.setAlpha(0f);
@@ -156,6 +158,7 @@ public class AuraScreen extends Screen {
         search.setChangedListener(text -> {
             query = text;
             scroll = 0;
+            scrollPosition = 0.0f;
             rebuildCards();
         });
         addDrawableChild(search);
@@ -195,11 +198,9 @@ public class AuraScreen extends Screen {
         int rows = (shown.size() + 1) / 2;
         scroll = Math.max(0, Math.min(scroll, Math.max(0, rows - visibleRows)));
         for (int i = 0; i < shown.size(); i++) {
-            int row = i / 2 - scroll;
-            if (row < 0 || row >= visibleRows) continue;
-            Mod mod = shown.get(i);
             int x = left + 132 + (i % 2) * (cardW + GAP);
-            int y = top + 78 + row * (CARD_H + GAP);
+            int y = top + 78 + (i / 2) * (CARD_H + GAP);
+            Mod mod = shown.get(i);
             ButtonWidget button = ButtonWidget.builder(Text.empty(), pressed -> {
                 mod.action.run();
                 AuraClient.config.save();
@@ -374,6 +375,21 @@ public class AuraScreen extends Screen {
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         Config animationConfig = AuraClient.config;
+        if (!animationConfig.smoothScrolling) {
+            scrollPosition = scroll;
+        } else {
+            float easing = Math.min(0.28f, Math.max(0.10f, delta * 0.16f));
+            scrollPosition += (scroll - scrollPosition) * easing;
+            if (Math.abs(scroll - scrollPosition) < 0.005f) scrollPosition = scroll;
+        }
+        for (int i = 0; i < cardButtons.size(); i++) {
+            float row = i / 2.0f - scrollPosition;
+            int x = left + 132 + (i % 2) * (cardW + GAP);
+            int y = top + 78 + Math.round(row * (CARD_H + GAP));
+            ButtonWidget button = cardButtons.get(i);
+            button.setPosition(x, y);
+            button.active = row >= 0.0f && row < visibleRows;
+        }
         if (animationConfig.menuAnimations) {
             float step = 0.045f + Math.floorMod(animationConfig.animationSpeed, 3) * 0.035f;
             openingAnimation = Math.min(1.0f, openingAnimation + step);
@@ -433,14 +449,14 @@ public class AuraScreen extends Screen {
             }
         }
 
-        // Две колонки функциональных карточек. Все действия по-прежнему связаны
-        // с исходными настройками Config и обработчиками модулей.
+        // Плавная прокрутка карточек, их невидимые кнопки двигаются синхронно.
+        context.enableScissor(left + 126, top + 72, left + panelW - 8, top + panelH - 28);
         for (int i = 0; i < shown.size(); i++) {
-            int row = i / 2 - scroll;
-            if (row < 0 || row >= visibleRows) continue;
+            float row = i / 2.0f - scrollPosition;
+            if (row < -1.0f || row > visibleRows) continue;
             Mod mod = shown.get(i);
             int x = left + 132 + (i % 2) * (cardW + GAP);
-            int y = top + 80 + row * (CARD_H + GAP);
+            int y = top + 80 + Math.round(row * (CARD_H + GAP));
             boolean hover = mouseX >= x && mouseX < x + cardW && mouseY >= y && mouseY < y + CARD_H;
             boolean on = mod.on != null && mod.on.get();
             Island.pill(context, x, y, cardW, CARD_H,
@@ -467,6 +483,7 @@ public class AuraScreen extends Screen {
                 context.drawTextWithShadow(textRenderer, "›", x + cardW - 13, y + 7, ACCENT);
             }
         }
+        context.disableScissor();
         if (shown.isEmpty()) {
             context.drawCenteredTextWithShadow(textRenderer, "Ничего не найдено",
                     width / 2, top + 90, MUTED);
@@ -533,11 +550,11 @@ public class AuraScreen extends Screen {
         }
         if (button == 1) {
             for (int i = 0; i < shown.size(); i++) {
-                int row = i / 2 - scroll;
-                if (row < 0 || row >= visibleRows) continue;
+                float row = i / 2.0f - scrollPosition;
+                if (row < 0.0f || row >= visibleRows) continue;
                 Mod mod = shown.get(i);
                 int x = left + 132 + (i % 2) * (cardW + GAP);
-                int y = top + 78 + row * (CARD_H + GAP);
+                int y = top + 78 + Math.round(row * (CARD_H + GAP));
                 boolean inside = mx >= x && mx < x + cardW && my >= y && my < y + CARD_H;
                 if (inside && (mod.options != null || mod.on != null)) {
                     popup = mod;
@@ -557,7 +574,6 @@ public class AuraScreen extends Screen {
         int next = Math.max(0, Math.min(max, scroll - (int) Math.signum(verticalAmount)));
         if (next != scroll) {
             scroll = next;
-            rebuildCards();
         }
         return true;
     }
