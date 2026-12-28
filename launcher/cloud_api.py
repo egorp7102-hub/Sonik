@@ -142,6 +142,7 @@ class AuraCloudApi:
             current["accessToken"] = session["accessToken"]
             current["accountName"] = session.get("username", "")
             current["expiresAt"] = session.get("expiresAt", 0)
+            current["deviceId"] = _device_id(self.device_file)
             current["authMode"] = "bearer"
         _atomic_json(path, current)
         return path
