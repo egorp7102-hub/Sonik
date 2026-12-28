@@ -352,6 +352,10 @@ public class AuraScreen extends Screen {
             }
             case 5 -> {
                 toggle(out, "Звуки интерфейса Aura", "Мягкий звук при уведомлениях и действиях меню", () -> c.uiSounds, () -> c.uiSounds = !c.uiSounds);
+                toggle(out, "Звуки клавиш и мыши", "Короткий звук при нажатии клавиш или кнопок мыши", () -> c.keySounds, () -> c.keySounds = !c.keySounds);
+                list(out, "Громкость звуков клавиш", "Пять уровней громкости", new String[]{"очень тихо", "тихо", "средне", "громко", "максимум"},
+                        () -> Math.max(0, Math.min(4, c.keySoundVolume - 1)),
+                        v -> c.keySoundVolume = v + 1);
                 volume(out, "Общая громкость", SoundCategory.MASTER);
                 volume(out, "Музыка", SoundCategory.MUSIC);
                 volume(out, "Блоки", SoundCategory.BLOCKS);
