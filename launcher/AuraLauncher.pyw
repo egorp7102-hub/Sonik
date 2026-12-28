@@ -22,6 +22,10 @@ import webbrowser
 import uuid
 import zipfile
 import ssl
+from archive_safety import (
+    apply_file_transaction, normalize_relative_path, restore_file_transaction,
+    sha256_file, validate_zip_archive,
+)
 
 try:
     from PIL import Image, ImageTk
@@ -5068,6 +5072,7 @@ class AuraLauncher:
                 paths.append(name)
         return paths
 
+
     def create_game_backup(self):
         target = filedialog.asksaveasfilename(
             parent=self.root, defaultextension=".zip",
@@ -5075,163 +5080,262 @@ class AuraLauncher:
             filetypes=[("ZIP архив", "*.zip")])
         if not target:
             return
+        temporary = target + ".aura-part-" + uuid.uuid4().hex
+        roots = {"mods", "resourcepacks", "shaderpacks", "config", "saves", "options.txt", "servers.dat"}
+        manifest_files = []
         try:
             os.makedirs(self.game_dir, exist_ok=True)
-            with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as archive:
+            with zipfile.ZipFile(temporary, "w", zipfile.ZIP_DEFLATED) as archive:
                 for name in self._archive_game_paths():
                     source = os.path.join(self.game_dir, name)
-                    if os.path.isfile(source):
-                        archive.write(source, name)
-                    else:
-                        for root, dirs, files in os.walk(source):
-                            dirs[:] = [d for d in dirs if d not in (".git", "__pycache__")]
+                    candidates = []
+                    if os.path.isfile(source) and not os.path.islink(source):
+                        candidates.append(source)
+                    elif os.path.isdir(source) and not os.path.islink(source):
+                        for root, dirs, files in os.walk(source, followlinks=False):
+                            dirs[:] = [d for d in dirs if d not in (".git", "__pycache__")
+                                       and not os.path.islink(os.path.join(root, d))]
                             for filename in files:
                                 full = os.path.join(root, filename)
-                                relative = os.path.relpath(full, self.game_dir)
-                                archive.write(full, relative)
+                                if not os.path.islink(full) and os.path.isfile(full):
+                                    candidates.append(full)
+                    for full in candidates:
+                        relative = normalize_relative_path(
+                            os.path.relpath(full, self.game_dir).replace(os.sep, "/"), roots
+                        )
+                        size = os.path.getsize(full)
+                        digest = sha256_file(full)
+                        archive.write(full, relative)
+                        manifest_files.append({"path": relative, "size": size, "sha256": digest})
+                archive.writestr("aura-backup.json", json.dumps(
+                    {"format": 1, "files": manifest_files}, ensure_ascii=False, indent=2
+                ))
+            os.replace(temporary, target)
             self._save_extra_settings({"last_backup": target})
             self._set_status("Резервная копия игры создана", "#4ADE80")
-            messagebox.showinfo("Aura Backup", "Резервная копия создана. Аккаунты и токены авторизации в архив не включаются.", parent=self.root)
-        except (OSError, zipfile.BadZipFile) as exc:
+            messagebox.showinfo(
+                "Aura Backup",
+                f"Резервная копия создана: {len(manifest_files)} файлов. Архив содержит контрольные суммы; аккаунты и токены авторизации не включаются.",
+                parent=self.root,
+            )
+        except (OSError, zipfile.BadZipFile, ValueError) as exc:
+            try:
+                if os.path.exists(temporary):
+                    os.remove(temporary)
+            except OSError:
+                pass
             messagebox.showerror("Aura Backup", f"Не удалось создать архив: {exc}", parent=self.root)
-
-    @staticmethod
     def _safe_archive_name(name):
-        normalized = os.path.normpath(name.replace("\\", "/"))
-        if normalized.startswith("/") or normalized == ".." or normalized.startswith(".." + os.sep):
+        try:
+            normalize_relative_path(
+                name,
+                {"mods", "resourcepacks", "shaderpacks", "config", "saves", "options.txt", "servers.dat"},
+            )
+            return True
+        except ValueError:
             return False
-        first = normalized.split(os.sep, 1)[0].lower()
-        return first in {"mods", "resourcepacks", "shaderpacks", "config", "saves", "options.txt", "servers.dat"}
 
-    def _extract_safe_game_archive(self, archive, replace_existing=False):
-        for info in archive.infolist():
-            if not self._safe_archive_name(info.filename):
-                continue
-            mode = (info.external_attr >> 16) & 0o170000
-            if mode == 0o120000:
-                continue
-            destination = os.path.realpath(os.path.join(self.game_dir, info.filename))
-            base = os.path.realpath(self.game_dir)
-            if os.path.commonpath((base, destination)) != base:
-                continue
-            if info.is_dir():
-                os.makedirs(destination, exist_ok=True)
-                continue
-            os.makedirs(os.path.dirname(destination), exist_ok=True)
-            with archive.open(info) as source, open(destination, "wb") as target:
-                shutil.copyfileobj(source, target)
+    def _extract_safe_game_archive(self, archive, replace_existing=False, allowed_roots=None):
+        """Проверяет ZIP, готовит файлы отдельно и применяет их одной транзакцией."""
+        roots = allowed_roots or {
+            "mods", "resourcepacks", "shaderpacks", "config", "saves",
+            "options.txt", "servers.dat", "aura-backup.json", "aura-modpack.json",
+        }
+        members = validate_zip_archive(
+            archive, allowed_roots=roots, max_file_size=512 * 1024 * 1024,
+            max_total_size=1024 * 1024 * 1024,
+        )
+        file_members = [(member, relative) for member, relative in members if not member.is_dir()]
+        metadata = None
+        metadata_name = None
+        names = {relative for _member, relative in file_members}
+        for candidate in ("aura-backup.json", "aura-modpack.json"):
+            if candidate in names:
+                metadata_name = candidate
+                try:
+                    metadata = json.loads(archive.read(candidate).decode("utf-8"))
+                except (ValueError, UnicodeDecodeError) as exc:
+                    raise ValueError(f"Манифест {candidate} повреждён") from exc
+                if not isinstance(metadata, dict):
+                    raise ValueError(f"Манифест {candidate} имеет неверный формат")
+                break
+
+        if metadata is not None and isinstance(metadata.get("files"), list):
+            expected = {}
+            for entry in metadata["files"]:
+                if not isinstance(entry, dict):
+                    raise ValueError("В манифесте архива найдена неверная запись")
+                relative = normalize_relative_path(entry.get("path"), roots)
+                if relative.casefold() in {key.casefold() for key in expected}:
+                    raise ValueError("В манифесте архива повторяется путь")
+                digest = entry.get("sha256")
+                size = entry.get("size")
+                if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-fA-F]{64}", digest):
+                    raise ValueError(f"Для {relative} отсутствует корректная SHA-256")
+                if not isinstance(size, int) or size < 0:
+                    raise ValueError(f"Для {relative} указан некорректный размер")
+                expected[relative] = (digest.lower(), size)
+            actual = {relative for _member, relative in file_members if relative != metadata_name}
+            if expected and actual != set(expected):
+                raise ValueError("Список файлов не совпадает с манифестом архива")
+            for member, relative in file_members:
+                if relative == metadata_name:
+                    continue
+                data = archive.read(member)
+                digest, size = expected[relative]
+                if len(data) != size or hashlib.sha256(data).hexdigest() != digest:
+                    raise ValueError(f"Контрольная сумма не совпала: {relative}")
+
+        stage_root = os.path.join(self.game_dir, ".aura-archive-stage-" + uuid.uuid4().hex)
+        staged = []
+        os.makedirs(stage_root, exist_ok=False)
+        try:
+            for member, relative in file_members:
+                if relative == metadata_name:
+                    continue
+                data = archive.read(member)
+                staged_path = os.path.join(stage_root, *relative.split("/"))
+                os.makedirs(os.path.dirname(staged_path), exist_ok=True)
+                with open(staged_path, "wb") as stream:
+                    stream.write(data)
+                    stream.flush()
+                    os.fsync(stream.fileno())
+                staged.append((relative, staged_path))
+            if not staged:
+                raise ValueError("В архиве нет файлов для установки")
+            backup_root, restored = apply_file_transaction(
+                self.game_dir, staged, "aura-restore-safety", "archive-restore"
+            )
+            self._last_archive_restore_safety = backup_root
+            return restored
+        finally:
+            shutil.rmtree(stage_root, ignore_errors=True)
 
     def restore_game_backup(self):
         source = filedialog.askopenfilename(parent=self.root, filetypes=[("ZIP архив", "*.zip")])
         if not source:
             return
-        if not messagebox.askyesno("Aura Backup", "Восстановить файлы из архива? Существующие файлы с теми же именами будут заменены.", parent=self.root):
+        if not messagebox.askyesno(
+            "Aura Backup", "Проверить архив и восстановить файлы? Перед заменой текущих файлов будет создана отдельная страховочная копия.",
+            parent=self.root,
+        ):
             return
         try:
             with zipfile.ZipFile(source, "r") as archive:
-                self._extract_safe_game_archive(archive)
-            self._set_status("Файлы из резервной копии восстановлены", "#4ADE80")
-            messagebox.showinfo("Aura Backup", "Готово. Для применения некоторых изменений перезапусти Minecraft.", parent=self.root)
-        except (OSError, zipfile.BadZipFile, ValueError) as exc:
+                restored = self._extract_safe_game_archive(archive)
+            self._set_status(f"Восстановлено файлов: {restored}", "#4ADE80")
+            messagebox.showinfo(
+                "Aura Backup",
+                f"Готово. Восстановлено файлов: {restored}. Текущие файлы сохранены в aura-restore-safety. Перезапусти Minecraft.",
+                parent=self.root,
+            )
+        except (OSError, zipfile.BadZipFile, ValueError, RuntimeError) as exc:
             messagebox.showerror("Aura Backup", f"Архив не удалось восстановить: {exc}", parent=self.root)
 
     def restore_modpack_import_backup(self):
-        """Восстанавливает оригиналы файлов, сохранённые перед импортом Modrinth."""
+        """Восстанавливает исходное состояние до импорта, включая удаление новых файлов сборки."""
         backup_root = os.path.join(self.game_dir, "aura-import-backups")
         if not os.path.isdir(backup_root):
             messagebox.showinfo("Aura Backup", "Резервных копий импорта пока нет.", parent=self.root)
             return
         source = filedialog.askdirectory(
             parent=self.root, title="Выбери папку резервной копии импорта",
-            initialdir=backup_root)
+            initialdir=backup_root,
+        )
         if not source:
             return
-        base = os.path.realpath(backup_root)
-        selected = os.path.realpath(source)
+        if not messagebox.askyesno(
+            "Aura Backup",
+            "Вернуть Minecraft в состояние до выбранного импорта? Файлы, созданные импортом, будут удалены; исходные файлы будут восстановлены.",
+            parent=self.root,
+        ):
+            return
         try:
-            if os.path.commonpath((base, selected)) != base or selected == base:
-                raise ValueError("Выбери папку конкретной резервной копии внутри aura-import-backups")
-            files_to_restore = []
-            for root, dirs, files in os.walk(selected, followlinks=False):
-                dirs[:] = [d for d in dirs if not os.path.islink(os.path.join(root, d))]
-                for filename in files:
-                    full = os.path.join(root, filename)
-                    if os.path.islink(full) or not os.path.isfile(full):
-                        continue
-                    relative = os.path.relpath(full, selected)
-                    destination = os.path.abspath(os.path.join(self.game_dir, relative))
-                    if os.path.commonpath((os.path.abspath(self.game_dir), destination)) != os.path.abspath(self.game_dir):
-                        raise ValueError("В резервной копии найден небезопасный путь")
-                    files_to_restore.append((full, destination))
-            if not files_to_restore:
-                messagebox.showinfo("Aura Backup", "В выбранной копии нет файлов для восстановления.", parent=self.root)
-                return
-            if not messagebox.askyesno(
+            restored, safety_path = restore_file_transaction(self.game_dir, source)
+            self._set_status(f"Откат импорта завершён: {restored} файлов", "#4ADE80")
+            messagebox.showinfo(
                 "Aura Backup",
-                f"Восстановить {len(files_to_restore)} файлов из выбранной копии? Текущие файлы с такими именами будут заменены.",
+                f"Откат завершён. Обработано файлов: {restored}. Текущее состояние перед откатом сохранено в {os.path.relpath(safety_path, self.game_dir)}. Перезапусти Minecraft.",
                 parent=self.root,
-            ):
-                return
-            restored = 0
-            game_root = os.path.realpath(self.game_dir)
-            for saved, destination in files_to_restore:
-                os.makedirs(os.path.dirname(destination), exist_ok=True)
-                real_destination = os.path.realpath(destination)
-                if os.path.commonpath((game_root, real_destination)) != game_root:
-                    raise ValueError("Путь восстановления выходит за пределы папки Minecraft")
-                temporary = destination + ".aura-restore-part"
-                try:
-                    shutil.copy2(saved, temporary)
-                    os.replace(temporary, destination)
-                finally:
-                    if os.path.exists(temporary):
-                        os.remove(temporary)
-                restored += 1
-            self._set_status(f"Восстановлено файлов: {restored}", "#4ADE80")
-            messagebox.showinfo("Aura Backup", f"Готово. Восстановлено файлов: {restored}. Перезапусти Minecraft.", parent=self.root)
-        except (OSError, ValueError) as exc:
+            )
+        except (OSError, ValueError, RuntimeError) as exc:
             messagebox.showerror("Aura Backup", f"Не удалось восстановить копию: {exc}", parent=self.root)
 
     def export_modpack(self):
-        target = filedialog.asksaveasfilename(parent=self.root, defaultextension=".zip",
-            initialfile="aura-modpack.zip", filetypes=[("Сборка Minecraft", "*.zip")])
+        target = filedialog.asksaveasfilename(
+            parent=self.root, defaultextension=".zip",
+            initialfile="aura-modpack.zip",
+            filetypes=[("Сборка Minecraft", "*.zip")],
+        )
         if not target:
             return
-        manifest = {"name": os.path.splitext(os.path.basename(target))[0],
-                    "minecraft": self.mc_ver, "loader": "Fabric", "format": 1}
+        temporary = target + ".aura-part-" + uuid.uuid4().hex
+        roots = {"mods", "resourcepacks", "shaderpacks", "config"}
+        manifest = {
+            "name": os.path.splitext(os.path.basename(target))[0],
+            "minecraft": self.mc_ver, "loader": "Fabric", "format": 1, "files": [],
+        }
         try:
-            with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as archive:
-                archive.writestr("aura-modpack.json", json.dumps(manifest, ensure_ascii=False, indent=2))
+            with zipfile.ZipFile(temporary, "w", zipfile.ZIP_DEFLATED) as archive:
                 for name in ("mods", "resourcepacks", "shaderpacks", "config"):
                     folder = os.path.join(self.game_dir, name)
-                    if not os.path.isdir(folder):
+                    if not os.path.isdir(folder) or os.path.islink(folder):
                         continue
-                    for root, dirs, files in os.walk(folder):
-                        dirs[:] = [d for d in dirs if d not in (".git", "__pycache__")]
+                    for root, dirs, files in os.walk(folder, followlinks=False):
+                        dirs[:] = [d for d in dirs if d not in (".git", "__pycache__")
+                                   and not os.path.islink(os.path.join(root, d))]
                         for filename in files:
                             full = os.path.join(root, filename)
-                            archive.write(full, os.path.relpath(full, self.game_dir))
+                            if os.path.islink(full) or not os.path.isfile(full):
+                                continue
+                            relative = normalize_relative_path(
+                                os.path.relpath(full, self.game_dir).replace(os.sep, "/"), roots
+                            )
+                            archive.write(full, relative)
+                            manifest["files"].append({
+                                "path": relative, "size": os.path.getsize(full), "sha256": sha256_file(full)
+                            })
+                archive.writestr("aura-modpack.json", json.dumps(manifest, ensure_ascii=False, indent=2))
+            os.replace(temporary, target)
             self._set_status("Сборка Aura экспортирована", "#4ADE80")
-            messagebox.showinfo("Aura Modpacks", "Сборка экспортирована. Перед передачей другим игрокам проверь лицензии включённых модов и ресурспаков.", parent=self.root)
-        except (OSError, zipfile.BadZipFile) as exc:
+            messagebox.showinfo(
+                "Aura Modpacks",
+                f"Сборка экспортирована: {len(manifest['files'])} файлов. Добавлены контрольные суммы; проверь лицензии включённых модов и ресурспаков.",
+                parent=self.root,
+            )
+        except (OSError, zipfile.BadZipFile, ValueError) as exc:
+            try:
+                if os.path.exists(temporary):
+                    os.remove(temporary)
+            except OSError:
+                pass
             messagebox.showerror("Aura Modpacks", f"Не удалось экспортировать сборку: {exc}", parent=self.root)
 
     def import_modpack(self):
         source = filedialog.askopenfilename(parent=self.root, filetypes=[("Сборка Minecraft", "*.zip")])
         if not source:
             return
-        if not messagebox.askyesno("Aura Modpacks", "Установить моды, ресурспаки, шейдеры и конфиги из этой сборки? Совпадающие файлы могут быть заменены.", parent=self.root):
+        if not messagebox.askyesno(
+            "Aura Modpacks",
+            "Установить моды, ресурспаки, шейдеры и конфиги из этой сборки? Перед заменой будет создана резервная копия.",
+            parent=self.root,
+        ):
             return
         try:
             with zipfile.ZipFile(source, "r") as archive:
                 if "aura-modpack.json" not in archive.namelist():
                     raise ValueError("Это не сборка Aura: не найден aura-modpack.json")
-                self._extract_safe_game_archive(archive)
-            self._set_status("Сборка Aura импортирована", "#4ADE80")
-            messagebox.showinfo("Aura Modpacks", "Сборка установлена. Проверь совместимость с выбранной версией Minecraft.", parent=self.root)
-        except (OSError, zipfile.BadZipFile, ValueError) as exc:
+                installed = self._extract_safe_game_archive(
+                    archive, allowed_roots={"mods", "resourcepacks", "shaderpacks", "config", "aura-modpack.json"}
+                )
+            self._set_status(f"Импортировано файлов: {installed}", "#4ADE80")
+            messagebox.showinfo(
+                "Aura Modpacks",
+                f"Сборка Aura установлена: {installed} файлов. Перед заменой сохранены оригиналы; перезапусти Minecraft.",
+                parent=self.root,
+            )
+        except (OSError, zipfile.BadZipFile, ValueError, RuntimeError) as exc:
             messagebox.showerror("Aura Modpacks", f"Не удалось импортировать сборку: {exc}", parent=self.root)
-
     def choose_cloud_folder(self):
         folder = filedialog.askdirectory(parent=self.root, title="Выбери папку синхронизируемого облачного диска")
         if not folder:
