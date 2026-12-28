@@ -3595,6 +3595,59 @@ class AuraLauncher:
             pass
         return None
 
+    def _ensure_java_runtime(self, version):
+        """Находит и проверяет Java 21+, нужную поддерживаемым версиям Minecraft."""
+        candidates = []
+        try:
+            info = minecraft_launcher_lib.runtime.get_version_runtime_information(version, self.mc_dir)
+            if info and info.get("name"):
+                runtime_name = info["name"]
+                try:
+                    bundled = minecraft_launcher_lib.runtime.get_executable_path(runtime_name, self.mc_dir)
+                    if bundled:
+                        candidates.append(bundled)
+                except Exception:
+                    pass
+                if not candidates:
+                    try:
+                        callback = self._progress_callback()
+                        minecraft_launcher_lib.runtime.install_jvm_runtime(
+                            runtime_name, self.mc_dir, callback=callback
+                        )
+                        bundled = minecraft_launcher_lib.runtime.get_executable_path(runtime_name, self.mc_dir)
+                        if bundled:
+                            candidates.append(bundled)
+                    except Exception as exc:
+                        print(f"Не удалось восстановить встроенную Java: {exc}")
+        except Exception as exc:
+            print(f"Не удалось определить требуемую Java: {exc}")
+
+        system_java = shutil.which("java")
+        if system_java and system_java not in candidates:
+            candidates.append(system_java)
+
+        errors = []
+        for executable in candidates:
+            try:
+                result = subprocess.run(
+                    [executable, "-version"], stdout=subprocess.PIPE,
+                    stderr=subprocess.STDOUT, text=True, timeout=10,
+                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                )
+                output = result.stdout or ""
+                match = re.search(r'version\s+"(?:1\.)?(\d+)', output)
+                if result.returncode == 0 and match and int(match.group(1)) >= 21:
+                    return executable
+                errors.append(f"{os.path.basename(executable)}: нужна Java 21 или новее")
+            except (OSError, subprocess.SubprocessError) as exc:
+                errors.append(f"{os.path.basename(executable)}: {exc}")
+
+        details = "; ".join(errors) if errors else "Java не найдена"
+        raise RuntimeError(
+            "Для Minecraft 1.21.x нужна Java 21 или новее. "
+            f"Лаунчер не смог найти подходящую Java ({details})."
+        )
+
     def _verify_base_game_files(self):
         """Проверяет основной client.jar Minecraft по SHA-1 из официального version JSON.
 
@@ -6460,9 +6513,8 @@ class AuraLauncher:
                 "gameDirectory": self.game_dir,
                 "launcherName": "AuraClient",
             }
-            java = self._find_java(version)
-            if java:
-                options["executablePath"] = java
+            java = self._ensure_java_runtime(version)
+            options["executablePath"] = java
 
             command = minecraft_launcher_lib.command.get_minecraft_command(version, self.mc_dir, options)
             with open(LOG_FILE, "w", encoding="utf-8") as log:
