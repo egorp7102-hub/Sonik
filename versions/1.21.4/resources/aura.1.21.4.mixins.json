@@ -4,7 +4,8 @@
   "compatibilityLevel": "JAVA_21",
   "client": [
     "GameRendererMixin",
-    "InGameHudMixin",\n    "HeldItemMixin",
+    "InGameHudMixin",
+    "ChatHudMixin",\n    "HeldItemMixin",
     "CameraMixin",
     "EntityMixin",
     "ItemPhysicsMixin"
