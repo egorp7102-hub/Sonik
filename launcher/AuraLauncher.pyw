@@ -3514,18 +3514,32 @@ class AuraLauncher:
             install.config(state="disabled" if text in ("Скачивание…", "Проверка…") else "normal")
 
     def _download_project_file(self, url, label, timeout=120):
-        """Скачивает файл с обновлением общего статуса; запись выполняется атомарно."""
+        """Скачивает HTTPS-файл, контролируя размер и полноту ответа."""
+        if not isinstance(url, str) or not url.startswith("https://"):
+            raise RuntimeError("Разрешена загрузка файлов только по HTTPS")
         request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+        max_size = 512 * 1024 * 1024
         with urllib.request.urlopen(request, timeout=timeout) as response:
-            total = int(response.headers.get("Content-Length") or 0)
+            final_url = response.geturl()
+            if not final_url.startswith("https://"):
+                raise RuntimeError("Сервер перенаправил загрузку на небезопасный адрес")
+            raw_length = response.headers.get("Content-Length")
+            try:
+                total = int(raw_length) if raw_length else 0
+            except (TypeError, ValueError):
+                total = 0
+            if total < 0 or total > max_size:
+                raise RuntimeError("Размер загружаемого файла превышает безопасный лимит 512 МБ")
             chunks = []
             received = 0
             while True:
                 chunk = response.read(256 * 1024)
                 if not chunk:
                     break
-                chunks.append(chunk)
                 received += len(chunk)
+                if received > max_size:
+                    raise RuntimeError("Загружаемый файл превышает безопасный лимит 512 МБ")
+                chunks.append(chunk)
                 if total:
                     percent = min(100, int(received * 100 / total))
                     self.root.after(0, lambda p=percent, name=label:
@@ -3534,6 +3548,12 @@ class AuraLauncher:
                     mb = received / (1024 * 1024)
                     self.root.after(0, lambda amount=mb, name=label:
                                     self._set_status(f"{name}: {amount:.1f} МБ", "#38BDF8"))
+            if not received:
+                raise RuntimeError("Сервер вернул пустой файл")
+            if total and received != total:
+                raise RuntimeError(
+                    f"Загрузка прервалась: получено {received} из {total} байт"
+                )
         return b"".join(chunks)
 
     def _finish_task(self, text, color):
