@@ -83,6 +83,7 @@ public final class AuraClient implements ClientModInitializer {
 
     private void onTick(MinecraftClient client) {
         ticks++;
+        SmoothBoot.tick();
         while (menuKey.wasPressed()) {
             if (client.currentScreen instanceof LegacyAuraScreen) {
                 client.openScreen(null);
