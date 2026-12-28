@@ -111,12 +111,13 @@ class AuraCloudApi:
         _atomic_json(self.session_file, data)
         self._write_game_link()
 
-    def clear_session(self):
+    def clear_session(self, game_dir: str | Path | None = None):
         try:
             self.session_file.unlink(missing_ok=True)
         except OSError as exc:
             raise AuraCloudError(f"Не удалось удалить локальную сессию: {exc}") from exc
-        self._write_game_link(clear=True)
+        if game_dir is not None:
+            self._write_game_link(game_dir=game_dir, clear=True)
 
     def _write_game_link(self, game_dir: str | Path | None = None, clear: bool = False):
         """Sync the authenticated session to the selected Minecraft instance config."""
@@ -193,11 +194,11 @@ class AuraCloudApi:
                           int(time.time()) + int(data.get("expiresIn", 0)))
         return data["account"]
 
-    def logout(self):
+    def logout(self, game_dir: str | Path | None = None):
         try:
             self._request_json("POST", "/api/v1/auth/logout", {})
         finally:
-            self.clear_session()
+            self.clear_session(game_dir=game_dir)
 
     def account(self) -> dict:
         return self._request_json("GET", "/api/v1/auth/me")["account"]
