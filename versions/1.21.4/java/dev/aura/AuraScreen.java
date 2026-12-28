@@ -154,9 +154,7 @@ public class AuraScreen extends Screen {
             ButtonWidget button = ButtonWidget.builder(Text.empty(), pressed -> {
                 mod.action.run();
                 AuraClient.config.save();
-                if (AuraClient.config.notifications && client.inGameHud != null) {
-                    client.inGameHud.setOverlayMessage(Text.literal("Aura: " + mod.name), false);
-                }
+                Notifications.show(client, "Настройка: " + mod.name);
             }).dimensions(x, y, cardW, CARD_H).build();
             button.setAlpha(0f);
             cardButtons.add(button);
