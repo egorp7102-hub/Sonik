@@ -1,0 +1,12 @@
+{
+  "required": false,
+  "package": "dev.aura.mixin",
+  "client": [
+    "DynamicLightMixin",
+    "ItemInHandMixin",
+    "ChatComponentMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}
