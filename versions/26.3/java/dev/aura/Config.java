@@ -33,7 +33,6 @@ public final class Config {
     public boolean itemPhysics = true;
     public boolean entityTextures = false;
     public boolean entityModels = false;
-    public boolean punchyHands = false;
 
     public static Config load() {
         if (Files.isRegularFile(FILE)) {
