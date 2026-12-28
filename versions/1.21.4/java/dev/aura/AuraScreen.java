@@ -284,6 +284,7 @@ public class AuraScreen extends Screen {
                 toggle(out, "Эффекты", "Список зелий и время действия", () -> c.effects, () -> c.effects = !c.effects);
                 toggle(out, "Насыщение", "Показывает текущий уровень насыщения", () -> c.saturation, () -> c.saturation = !c.saturation);
                 toggle(out, "Подсказка по еде", "Показывает насыщение еды в руке", () -> c.foodPreview, () -> c.foodPreview = !c.foodPreview);
+                toggle(out, "AppleSkin: подсказки еды", "Показывает голод и насыщение в подсказке каждого продукта", () -> c.foodTooltip, () -> c.foodTooltip = !c.foodTooltip);
                 toggle(out, "Кто рядом", "Список игроков рядом с расстоянием", () -> c.nearby, () -> c.nearby = !c.nearby);
                 toggle(out, "Эффекты зелий слева", "Список активных эффектов и времени действия", () -> c.potionsHud, () -> c.potionsHud = !c.potionsHud);
                 toggle(out, "Список клавиш слева", "Показывает горячие клавиши Aura и их состояние", () -> c.hotkeysHud, () -> c.hotkeysHud = !c.hotkeysHud);
