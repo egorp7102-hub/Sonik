@@ -239,6 +239,9 @@ public class AuraScreen extends Screen {
             }
             case 2 -> {
                 toggle(out, "Aura Map / Minimap", "Встроенная карта местности в углу экрана", () -> c.minimap, () -> c.minimap = !c.minimap);
+                toggle(out, "LambDynamicLights", "Свет от светящихся предметов в руке и рядом", () -> c.dynamicLights, () -> c.dynamicLights = !c.dynamicLights);
+                toggle(out, "ETF: варианты текстур Aura", "Дополнительные варианты текстур существ _aura_1…_aura_8", () -> c.entityTextures, () -> c.entityTextures = !c.entityTextures);
+                toggle(out, "EMF: модели Aura", "Простой масштаб модели через aura/entity_models/<entity>.json", () -> c.entityModels, () -> c.entityModels = !c.entityModels);
                 list(out, "Размер мини-карты", "Маленькая, средняя или большая", new String[]{"маленькая", "средняя", "большая"}, () -> Math.floorMod(c.minimapSize, 3), v -> c.minimapSize = v);
                 list(out, "Масштаб мини-карты", "Выбрать радиус отображаемой местности", new String[]{"близко", "средне", "далеко", "очень далеко"}, () -> Math.floorMod(c.minimapZoom, 4), v -> c.minimapZoom = v);
                 toggle(out, "Светлячки ночью", "Локальные светящиеся частицы ночью", () -> c.fireflies, () -> c.fireflies = !c.fireflies);
@@ -336,8 +339,10 @@ public class AuraScreen extends Screen {
                 list(out, "Цвет меню", "Цвет акцента меню Aura", MENU_ACCENTS, () -> c.menuAccent, v -> { c.menuAccent = v; applyTheme(); });
                 list(out, "Цвет HUD", "Цвет фона панелей HUD", HUD_COLORS, () -> c.hudColor, v -> c.hudColor = v);
                 open(out, "Буст FPS", "Настройка дальности прорисовки, облаков и теней", this::boost);
+                toggle(out, "Smooth Boot (Reloaded)", "Снижает приоритет только фоновых потоков загрузки ресурсов", () -> c.smoothBoot, () -> c.smoothBoot = !c.smoothBoot);
                 toggle(out, "Shulker Box Tooltip", "Показывает содержимое шалкера прямо в подсказке предмета", () -> c.shulkerTip, () -> c.shulkerTip = !c.shulkerTip);
                 open(out, "Aura Inventory Tools", "Просмотр слотов, подсчёт предметов и сортировка инвентаря", () -> client.setScreen(new AuraInventoryScreen(this)));
+                toggle(out, "Автопополнение хотбара", "Пополнять выбранный стак из основного инвентаря при остатке 4 предмета или меньше", () -> c.inventoryAutoRefill, () -> c.inventoryAutoRefill = !c.inventoryAutoRefill);
                 open(out, "Профили настроек", "Сохранять и загружать наборы настроек", () -> client.setScreen(new ProfileScreen(this)));
                 open(out, "Клавиши Aura", "Посмотреть и настроить клавиши клиента", () -> client.setScreen(new AuraKeybindScreen(this)));
                 open(out, "Редактор тем Aura", "Настройка пользовательских цветов меню", () -> client.setScreen(new ThemeEditorScreen(this)));
