@@ -51,6 +51,8 @@ public final class LegacyAuraScreen extends Screen {
                 value -> AuraClient.config.smoothSwapping = value, right, y + 115));
         this.addButton(toggle("Aura Minimap", () -> AuraClient.config.minimap,
                 value -> AuraClient.config.minimap = value, right, y + 138));
+        this.addButton(new ButtonWidget(right, y + 161, 208, 20, new LiteralText("Ресурс-паки Aura"),
+                button -> client.openScreen(new AuraPacksScreen(this))));
     }
 
     private ButtonWidget toggle(String name, java.util.function.BooleanSupplier getter,
