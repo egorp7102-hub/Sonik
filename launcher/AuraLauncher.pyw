@@ -3694,6 +3694,62 @@ class AuraLauncher:
         self.root.after(0, self._refresh_versions)
         return found[-1]
 
+    def _verify_fabric_profile_files(self, version):
+        """Проверяет JSON-профиля Fabric и его библиотечные JAR по метаданным."""
+        profile_path = os.path.join(self.mc_dir, "versions", version, f"{version}.json")
+        try:
+            with open(profile_path, "r", encoding="utf-8") as f:
+                profile = json.load(f)
+            if not isinstance(profile, dict) or profile.get("inheritsFrom") != self.mc_ver:
+                return False, "неверная или повреждённая привязка к версии Minecraft"
+            libraries = profile.get("libraries")
+            if not isinstance(libraries, list):
+                return False, "в профиле отсутствует список библиотек"
+
+            for library in libraries:
+                if not isinstance(library, dict):
+                    return False, "неверная запись библиотеки"
+                artifact = library.get("downloads", {}).get("artifact")
+                if not isinstance(artifact, dict):
+                    continue
+                relative = artifact.get("path")
+                if not isinstance(relative, str) or not relative or os.path.isabs(relative):
+                    return False, "неверный путь библиотеки"
+                normalized = os.path.normpath(relative)
+                if normalized == os.pardir or normalized.startswith(os.pardir + os.sep):
+                    return False, "небезопасный путь библиотеки"
+                path = os.path.join(self.mc_dir, "libraries", normalized)
+                if not os.path.isfile(path):
+                    return False, f"отсутствует библиотека {os.path.basename(path)}"
+                expected = artifact.get("sha1")
+                if isinstance(expected, str) and re.fullmatch(r"[0-9a-fA-F]{40}", expected):
+                    digest = hashlib.sha1()
+                    try:
+                        with open(path, "rb") as jar:
+                            for chunk in iter(lambda: jar.read(1024 * 1024), b""):
+                                digest.update(chunk)
+                    except OSError:
+                        return False, f"не удалось прочитать {os.path.basename(path)}"
+                    if digest.hexdigest().lower() != expected.lower():
+                        return False, f"повреждена библиотека {os.path.basename(path)}"
+            return True, ""
+        except (OSError, ValueError, TypeError):
+            return False, "не удалось прочитать JSON-профиль Fabric"
+
+    def _ensure_fabric_profile_files(self, version):
+        """Проверяет профиль Fabric; при повреждении переустанавливает его один раз."""
+        valid, reason = self._verify_fabric_profile_files(version)
+        if valid:
+            return version
+        self.root.after(0, lambda: self._set_status(
+            f"Восстановление Fabric: {reason}...", "#38BDF8"
+        ))
+        repaired = self._install_fabric_files()
+        valid, reason = self._verify_fabric_profile_files(repaired)
+        if not valid:
+            raise RuntimeError(f"Не удалось восстановить Fabric: {reason}")
+        return repaired
+
     def _loader_too_old(self, version):
         """True, если в профиле стоит Fabric Loader старее, чем нужен Aura Client."""
         try:
@@ -6372,6 +6428,7 @@ class AuraLauncher:
             if "fabric" in version.lower():
                 if self._loader_too_old(version):
                     version = self._install_fabric_files()
+                version = self._ensure_fabric_profile_files(version)
                 warnings = self._install_mods()
                 self._apply_weapons(self.pack_name != "Выключен")
                 self._export_for_mod()
