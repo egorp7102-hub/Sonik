@@ -29,8 +29,11 @@ public final class CosmeticsScreen extends Screen {
             AuraClient.config.save();
             button.setMessage(petLabel(c.petType));
         }).dimensions(x, y + 26, 220, 20).build());
-        addDrawableChild(ButtonWidget.builder(Text.literal("Готово"), button -> close())
+        addDrawableChild(ButtonWidget.builder(Text.literal("Редактор скина"),
+                button -> client.setScreen(new SkinStudioScreen(this)))
                 .dimensions(x, y + 58, 220, 20).build());
+        addDrawableChild(ButtonWidget.builder(Text.literal("Готово"), button -> close())
+                .dimensions(x, y + 84, 220, 20).build());
     }
 
     private static Text particleLabel(int value) {
