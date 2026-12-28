@@ -5,59 +5,38 @@ import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.text.Text;
 
-import java.util.function.Supplier;
-
-/** Боевые эффекты и обзор. */
+/** Только реально подключённые боевые HUD-эффекты для 1.21.4. */
 public class CombatScreen extends Screen {
-    private static final String[] TOTEM = {"обычная", "скрыта", "с сиянием"};
-    private int row;
-
-    public CombatScreen() {
-        super(Text.literal("Бой и обзор"));
-    }
+    public CombatScreen() { super(Text.literal("Бой и обзор")); }
 
     @Override
     protected void init() {
         Config c = AuraClient.config;
-        row = 0;
-        add(() -> "Тотем: " + TOTEM[Math.floorMod(c.totemMode, 3)], () -> c.totemMode = (c.totemMode + 1) % 3);
-        add(() -> "Hitstop (толчок): " + onOff(c.hitstop), () -> c.hitstop = !c.hitstop);
-        add(() -> "Красные края: " + onOff(c.hurtEdge), () -> c.hurtEdge = !c.hurtEdge);
-        add(() -> "Низкий огонь: " + onOff(c.lowFire), () -> c.lowFire = !c.lowFire);
-        add(() -> "Низкий щит: " + onOff(c.lowShield), () -> c.lowShield = !c.lowShield);
-        add(() -> "Обводка блока: " + onOff(c.outline), () -> c.outline = !c.outline);
-        add(() -> "Траектория: " + onOff(c.trajectory), () -> c.trajectory = !c.trajectory);
-        add(() -> "Вспышка подбора: " + onOff(c.pickupFlash), () -> c.pickupFlash = !c.pickupFlash);
-        add(() -> "Сбросить", () -> {
-            c.totemMode = 0;
-            c.hitstop = c.hurtEdge = c.lowFire = c.lowShield = c.outline = c.trajectory = c.pickupFlash = false;
-            clearAndInit();
-        });
-        add(() -> "Готово", () -> close());
+        addToggle("Красные края", () -> c.hurtEdge, value -> c.hurtEdge = value, 36);
+        addToggle("Вспышка подбора", () -> c.pickupFlash, value -> c.pickupFlash = value, 60);
+        addDrawableChild(ButtonWidget.builder(Text.literal("Готово"), b -> close())
+                .dimensions(width / 2 - 75, 88, 150, 20).build());
     }
 
-    private static String onOff(boolean value) {
-        return value ? "вкл" : "выкл";
-    }
-
-    private void add(Supplier<String> label, Runnable action) {
-        int x = width / 2 - 155 + (row % 2) * 160;
-        int y = 36 + (row++ / 2) * 24;
-        addDrawableChild(ButtonWidget.builder(Text.literal(label.get()), pressed -> {
-            action.run();
+    private void addToggle(String name, java.util.function.BooleanSupplier getter,
+                           java.util.function.Consumer<Boolean> setter, int y) {
+        addDrawableChild(ButtonWidget.builder(label(name, getter.getAsBoolean()), button -> {
+            boolean value = !getter.getAsBoolean();
+            setter.accept(value);
             AuraClient.config.save();
-            pressed.setMessage(Text.literal(label.get()));
-        }).dimensions(x, y, 150, 20).build());
+            button.setMessage(label(name, value));
+        }).dimensions(width / 2 - 100, y, 200, 20).build());
+    }
+
+    private static Text label(String name, boolean value) {
+        return Text.literal(name + ": " + (value ? "вкл" : "выкл"));
     }
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         super.render(context, mouseX, mouseY, delta);
-        context.drawCenteredTextWithShadow(textRenderer, "Бой и обзор", width / 2, 16, 0xFFB48CFF);
+        context.drawCenteredTextWithShadow(textRenderer, "Бой и обзор", width / 2, 14, 0xFFB48CFF);
     }
 
-    @Override
-    public boolean shouldPause() {
-        return false;
-    }
+    @Override public boolean shouldPause() { return false; }
 }
