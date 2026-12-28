@@ -3482,14 +3482,20 @@ class AuraLauncher:
         # возвращаем файлы к состоянию из последней полной резервной копии.
         recovery = recover_prepared_transactions(self.game_dir)
         for error in recovery["errors"]:
-            print("Не удалось автоматически восстановить транзакцию Aura:", error)
+            message = "Не удалось автоматически восстановить транзакцию Aura: " + str(error)
+            print(message)
+            try:
+                with open(os.path.join(DATA_DIR, "aura_recovery.log"), "a", encoding="utf-8") as recovery_log:
+                    recovery_log.write(time.strftime("%Y-%m-%d %H:%M:%S") + " " + message + "\\n")
+            except OSError:
+                pass
         if recovery["transactions"]:
             return (
                 f"Готов к запуску. После прерывания автоматически восстановлено "
                 f"операций: {len(recovery['transactions'])}, файлов: {recovery['files']}."
             )
         if recovery["errors"]:
-            return "Готов к запуску. Не все аварийные копии удалось проверить; подробности в журнале."
+            return "Готов к запуску. Не все аварийные копии удалось проверить; подробности в aura_recovery.log."
         return "Готов к запуску"
 
     def _start_task(self, text, func, on_complete=None, on_error=None):
