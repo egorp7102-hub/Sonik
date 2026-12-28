@@ -65,7 +65,7 @@ public final class AuraPacksScreen extends Screen {
         this.addButton(new ButtonWidget(panelX + gap, buttonY, 142, 20,
                 new LiteralText("Папка resourcepacks"), button -> AuraPacks.openResourcePackFolder()));
         this.addButton(new ButtonWidget(panelX + panelW - gap - 92, buttonY, 92, 20,
-                new LiteralText("Назад"), button -> close()));
+                new LiteralText("Назад"), button -> onClose()));
     }
 
     private void beginInstall(AuraPacks.Pack pack, ButtonWidget button) {
@@ -95,7 +95,7 @@ public final class AuraPacksScreen extends Screen {
     }
 
     @Override
-    public void close() {
+    public void onClose() {
         if (client != null) client.openScreen(parent);
     }
 
