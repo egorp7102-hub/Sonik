@@ -216,14 +216,13 @@ public final class TextureStudioScreen extends Screen {
     }
 
     @Override
-    public boolean mouseClicked(net.minecraft.client.gui.Click click, boolean doubled) {
-        double mx = click.x();
-        double my = click.y();
-        if (mx >= canvasX && mx < canvasX + canvasW && my >= canvasY && my < canvasY + canvasH) {
-            paintAt(mx, my, click.button());
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (mouseX >= canvasX && mouseX < canvasX + canvasW
+                && mouseY >= canvasY && mouseY < canvasY + canvasH) {
+            paintAt(mouseX, mouseY, button);
             return true;
         }
-        return super.mouseClicked(click, doubled);
+        return super.mouseClicked(mouseX, mouseY, button);
     }
 
     @Override
