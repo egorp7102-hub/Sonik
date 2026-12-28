@@ -386,10 +386,7 @@ public class AuraScreen extends Screen {
                 open(out, "Редактор прицела Aura", "Форма, размер, цвет, прозрачность, обводка и сохранение четырёх пресетов", () -> client.setScreen(new CrosshairScreen()));
                 open(out, "Aura Inventory Tools", "Обзор 36 слотов, сортировка инвентаря и быстрый выбор хотбара", () -> client.setScreen(new AuraInventoryScreen(this)));
                 toggle(out, "Автопополнение хотбара", "Пополнять выбранный стак из основного инвентаря, когда остаётся 4 предмета или меньше", () -> c.inventoryAutoRefill, () -> c.inventoryAutoRefill = !c.inventoryAutoRefill);
-                open(out, "Ресурспаки Aura", "6 паков Aura: включи стрелкой", () -> client.setScreen(new PackScreen(client.getResourcePackManager(), manager -> {
-                    client.options.refreshResourcePacks(manager);
-                    client.setScreen(this);
-                }, client.getResourcePackDir(), Text.translatable("resourcePack.title"))));
+                open(out, "Ресурспаки Aura", "Каталог из 13 паков с проверкой версии и установкой с официальных источников", () -> client.setScreen(new AuraPacksScreen(this, "1.21.11")));
                 open(out, "Буст FPS", "Дальность прорисовки, облака, тени", this::boost);
                 toggle(out, "Smooth Boot (Reloaded)", "Снижает приоритет только фоновых потоков загрузки ресурсов", () -> c.smoothBoot, () -> c.smoothBoot = !c.smoothBoot);
                 toggle(out, "Шалкер в подсказке", "Что лежит внутри шалкера", () -> c.shulkerTip, () -> c.shulkerTip = !c.shulkerTip);
