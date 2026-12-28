@@ -83,7 +83,6 @@ public final class AuraClient implements ClientModInitializer {
 
     private void onTick(MinecraftClient client) {
         ticks++;
-        SmoothBoot.tick();
         while (menuKey.wasPressed()) {
             if (client.currentScreen instanceof LegacyAuraScreen) {
                 client.openScreen(null);
@@ -170,25 +169,8 @@ public final class AuraClient implements ClientModInitializer {
                     Math.round(lastTarget.getHealth() * 10.0F) / 10.0F + " HP";
             client.textRenderer.draw(matrices, target, 8.0F, y, 0xFFFF8797);
         }
-        if (config.dynamicCrosshair) renderDynamicCrosshair(client, matrices);
+        if (config.appleSkin) renderAppleSkin(client, matrices);
         if (config.minimap) renderMiniMap(client, matrices);
-    }
-
-    private void renderDynamicCrosshair(MinecraftClient client, MatrixStack matrices) {
-        double vx = client.player.getVelocity().x;
-        double vz = client.player.getVelocity().z;
-        float spread = (float) Math.min(7.0, Math.sqrt(vx * vx + vz * vz) * 10.0);
-        if (client.player.isSprinting()) spread += 1.5F;
-        if (!client.player.isOnGround()) spread += 1.0F;
-        if (client.crosshairTarget instanceof EntityHitResult) spread += 2.0F;
-        int cx = client.getWindow().getScaledWidth() / 2;
-        int cy = client.getWindow().getScaledHeight() / 2;
-        int gap = 5 + Math.round(spread);
-        int color = 0xFFE4C7FF;
-        net.minecraft.client.gui.DrawableHelper.fill(matrices, cx - 1, cy - gap - 5, cx + 1, cy - gap, color);
-        net.minecraft.client.gui.DrawableHelper.fill(matrices, cx - 1, cy + gap, cx + 1, cy + gap + 5, color);
-        net.minecraft.client.gui.DrawableHelper.fill(matrices, cx - gap - 5, cy - 1, cx - gap, cy + 1, color);
-        net.minecraft.client.gui.DrawableHelper.fill(matrices, cx + gap, cy - 1, cx + gap + 5, cy + 1, color);
     }
 
     private void renderMiniMap(MinecraftClient client, MatrixStack matrices) {
