@@ -208,7 +208,7 @@ public final class AuraClient implements ClientModInitializer {
         int cx = left + size / 2;
         int cy = top + size / 2;
         net.minecraft.client.gui.DrawableHelper.fill(matrices, cx - 2, cy - 2, cx + 3, cy + 3, 0xFFBFA0FF);
-        double yaw = Math.toRadians(client.player.getYaw());
+        double yaw = Math.toRadians(client.player.getYaw(1.0F));
         double sin = Math.sin(yaw);
         double cos = Math.cos(yaw);
         double range = 80.0;
