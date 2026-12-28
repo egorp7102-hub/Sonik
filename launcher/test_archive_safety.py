@@ -160,6 +160,42 @@ class ArchiveSafetyTests(unittest.TestCase):
             with open(manifest_path, encoding="utf-8") as stream:
                 self.assertEqual(json.load(stream)["state"], "restored")
 
+
+    def test_startup_recovery_unwinds_multiple_operations_in_reverse_order(self):
+        with tempfile.TemporaryDirectory() as root:
+            target = os.path.join(root, "config", "settings.json")
+            os.makedirs(os.path.dirname(target))
+            with open(target, "wb") as stream:
+                stream.write(b"state-A")
+            stage1 = os.path.join(root, ".stage1", "settings.json")
+            os.makedirs(os.path.dirname(stage1))
+            with open(stage1, "wb") as stream:
+                stream.write(b"state-B")
+            backup1, _ = archive_safety.apply_file_transaction(
+                root, [("config/settings.json", stage1)], "aura-import-backups", "first"
+            )
+            stage2 = os.path.join(root, ".stage2", "settings.json")
+            os.makedirs(os.path.dirname(stage2))
+            with open(stage2, "wb") as stream:
+                stream.write(b"state-C")
+            backup2, _ = archive_safety.apply_file_transaction(
+                root, [("config/settings.json", stage2)], "aura-import-backups", "second"
+            )
+            for path, stamp in ((backup1, 100), (backup2, 200)):
+                manifest_path = os.path.join(path, archive_safety.MANIFEST_NAME)
+                with open(manifest_path, encoding="utf-8") as stream:
+                    manifest = json.load(stream)
+                manifest["state"] = "prepared"
+                manifest["created_ns"] = stamp
+                with open(manifest_path, "w", encoding="utf-8") as stream:
+                    json.dump(manifest, stream)
+
+            result = archive_safety.recover_prepared_transactions(root)
+            self.assertEqual(len(result["transactions"]), 2)
+            self.assertFalse(result["errors"])
+            with open(target, "rb") as stream:
+                self.assertEqual(stream.read(), b"state-A")
+
     def test_rejects_symlink_target(self):
         if not hasattr(os, "symlink"):
             self.skipTest("symlink is unavailable")
