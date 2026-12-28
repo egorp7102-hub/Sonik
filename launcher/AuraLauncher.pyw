@@ -4817,6 +4817,8 @@ class AuraLauncher:
              self.create_game_backup),
             ("Восстановить резервную копию", "Вернуть файлы из ранее созданного архива Aura.",
              self.restore_game_backup),
+            ("Откатить импорт модпака", "Вернуть файлы, заменённые последним импортом Modrinth.",
+             self.restore_modpack_import_backup),
             ("Экспортировать сборку", "Упаковать моды, ресурспаки, шейдеры и конфиги в переносимый ZIP.",
              self.export_modpack),
             ("Импортировать сборку", "Установить содержимое совместимой сборки из ZIP.",
@@ -5132,6 +5134,63 @@ class AuraLauncher:
             messagebox.showinfo("Aura Backup", "Готово. Для применения некоторых изменений перезапусти Minecraft.", parent=self.root)
         except (OSError, zipfile.BadZipFile, ValueError) as exc:
             messagebox.showerror("Aura Backup", f"Архив не удалось восстановить: {exc}", parent=self.root)
+
+    def restore_modpack_import_backup(self):
+        """Восстанавливает оригиналы файлов, сохранённые перед импортом Modrinth."""
+        backup_root = os.path.join(self.game_dir, "aura-import-backups")
+        if not os.path.isdir(backup_root):
+            messagebox.showinfo("Aura Backup", "Резервных копий импорта пока нет.", parent=self.root)
+            return
+        source = filedialog.askdirectory(
+            parent=self.root, title="Выбери папку резервной копии импорта",
+            initialdir=backup_root)
+        if not source:
+            return
+        base = os.path.realpath(backup_root)
+        selected = os.path.realpath(source)
+        try:
+            if os.path.commonpath((base, selected)) != base or selected == base:
+                raise ValueError("Выбери папку конкретной резервной копии внутри aura-import-backups")
+            files_to_restore = []
+            for root, dirs, files in os.walk(selected, followlinks=False):
+                dirs[:] = [d for d in dirs if not os.path.islink(os.path.join(root, d))]
+                for filename in files:
+                    full = os.path.join(root, filename)
+                    if os.path.islink(full) or not os.path.isfile(full):
+                        continue
+                    relative = os.path.relpath(full, selected)
+                    destination = os.path.abspath(os.path.join(self.game_dir, relative))
+                    if os.path.commonpath((os.path.abspath(self.game_dir), destination)) != os.path.abspath(self.game_dir):
+                        raise ValueError("В резервной копии найден небезопасный путь")
+                    files_to_restore.append((full, destination))
+            if not files_to_restore:
+                messagebox.showinfo("Aura Backup", "В выбранной копии нет файлов для восстановления.", parent=self.root)
+                return
+            if not messagebox.askyesno(
+                "Aura Backup",
+                f"Восстановить {len(files_to_restore)} файлов из выбранной копии? Текущие файлы с такими именами будут заменены.",
+                parent=self.root,
+            ):
+                return
+            restored = 0
+            game_root = os.path.realpath(self.game_dir)
+            for saved, destination in files_to_restore:
+                os.makedirs(os.path.dirname(destination), exist_ok=True)
+                real_destination = os.path.realpath(destination)
+                if os.path.commonpath((game_root, real_destination)) != game_root:
+                    raise ValueError("Путь восстановления выходит за пределы папки Minecraft")
+                temporary = destination + ".aura-restore-part"
+                try:
+                    shutil.copy2(saved, temporary)
+                    os.replace(temporary, destination)
+                finally:
+                    if os.path.exists(temporary):
+                        os.remove(temporary)
+                restored += 1
+            self._set_status(f"Восстановлено файлов: {restored}", "#4ADE80")
+            messagebox.showinfo("Aura Backup", f"Готово. Восстановлено файлов: {restored}. Перезапусти Minecraft.", parent=self.root)
+        except (OSError, ValueError) as exc:
+            messagebox.showerror("Aura Backup", f"Не удалось восстановить копию: {exc}", parent=self.root)
 
     def export_modpack(self):
         target = filedialog.asksaveasfilename(parent=self.root, defaultextension=".zip",
