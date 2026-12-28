@@ -17,8 +17,6 @@ public final class AuraScreen extends Screen {
         int left = this.width / 2 - 220;
         int right = this.width / 2 + 10;
         int y = this.height / 2 - 158;
-
-        // Base Aura controls.
         this.addRenderableWidget(toggle("Имя", () -> AuraClient.config.showName,
                 value -> AuraClient.config.showName = value, left, y));
         this.addRenderableWidget(toggle("Координаты", () -> AuraClient.config.showCoordinates,
@@ -33,54 +31,38 @@ public final class AuraScreen extends Screen {
             button.setMessage(Component.literal("Вариант частиц: " + styleName(AuraClient.config.particleStyle)));
         }).bounds(left, y + 96, 210, 20).build());
 
-        // Additional mods and built-in Aura equivalents for 26.3.
         int featureY = y + 128;
-        String[] leftNames = {
-                "AppleSkin", "Dynamic Lights", "Shulker Box Tooltip", "Inventory Profiles Next",
-                "Smooth Chat", "Smooth Scrolling", "Smooth HUD", "Smooth Swapping"
-        };
-        java.util.function.BooleanSupplier[] leftGetters = {
-                () -> AuraClient.config.appleSkin, () -> AuraClient.config.dynamicLights,
-                () -> AuraClient.config.shulkerTooltip, () -> AuraClient.config.inventoryProfiles,
-                () -> AuraClient.config.smoothChat, () -> AuraClient.config.smoothScrolling,
-                () -> AuraClient.config.smoothHud, () -> AuraClient.config.smoothSwapping
-        };
-        java.util.function.Consumer<Boolean>[] leftSetters = new java.util.function.Consumer[] {
-                value -> AuraClient.config.appleSkin = value,
-                value -> AuraClient.config.dynamicLights = value,
-                value -> AuraClient.config.shulkerTooltip = value,
-                value -> AuraClient.config.inventoryProfiles = value,
-                value -> AuraClient.config.smoothChat = value,
-                value -> AuraClient.config.smoothScrolling = value,
-                value -> AuraClient.config.smoothHud = value,
-                value -> AuraClient.config.smoothSwapping = value
-        };
-        for (int i = 0; i < leftNames.length; i++) {
-            this.addRenderableWidget(toggle(leftNames[i], leftGetters[i], leftSetters[i], left, featureY + i * 23));
-        }
+        this.addRenderableWidget(toggle("AppleSkin", () -> AuraClient.config.appleSkin,
+                value -> AuraClient.config.appleSkin = value, left, featureY));
+        this.addRenderableWidget(toggle("Dynamic Lights", () -> AuraClient.config.dynamicLights,
+                value -> AuraClient.config.dynamicLights = value, left, featureY + 23));
+        this.addRenderableWidget(toggle("Shulker Box Tooltip", () -> AuraClient.config.shulkerTooltip,
+                value -> AuraClient.config.shulkerTooltip = value, left, featureY + 46));
+        this.addRenderableWidget(toggle("Inventory Profiles Next", () -> AuraClient.config.inventoryProfiles,
+                value -> AuraClient.config.inventoryProfiles = value, left, featureY + 69));
+        this.addRenderableWidget(toggle("Smooth Chat", () -> AuraClient.config.smoothChat,
+                value -> AuraClient.config.smoothChat = value, left, featureY + 92));
+        this.addRenderableWidget(toggle("Smooth Scrolling", () -> AuraClient.config.smoothScrolling,
+                value -> AuraClient.config.smoothScrolling = value, left, featureY + 115));
+        this.addRenderableWidget(toggle("Smooth HUD", () -> AuraClient.config.smoothHud,
+                value -> AuraClient.config.smoothHud = value, left, featureY + 138));
+        this.addRenderableWidget(toggle("Smooth Swapping", () -> AuraClient.config.smoothSwapping,
+                value -> AuraClient.config.smoothSwapping = value, left, featureY + 161));
 
-        String[] rightNames = {
-                "Smooth Boot (Reloaded)", "Dynamic Crosshair", "Aura Minimap", "Physics Mod",
-                "ETF: Entity Textures", "EMF: Entity Models", "Punchy! Hand Animations"
-        };
-        java.util.function.BooleanSupplier[] rightGetters = {
-                () -> AuraClient.config.smoothBoot, () -> AuraClient.config.dynamicCrosshair,
-                () -> AuraClient.config.minimap, () -> AuraClient.config.itemPhysics,
-                () -> AuraClient.config.entityTextures, () -> AuraClient.config.entityModels,
-                () -> AuraClient.config.punchyHands
-        };
-        java.util.function.Consumer<Boolean>[] rightSetters = new java.util.function.Consumer[] {
-                value -> AuraClient.config.smoothBoot = value,
-                value -> AuraClient.config.dynamicCrosshair = value,
-                value -> AuraClient.config.minimap = value,
-                value -> AuraClient.config.itemPhysics = value,
-                value -> AuraClient.config.entityTextures = value,
-                value -> AuraClient.config.entityModels = value,
-                value -> AuraClient.config.punchyHands = value
-        };
-        for (int i = 0; i < rightNames.length; i++) {
-            this.addRenderableWidget(toggle(rightNames[i], rightGetters[i], rightSetters[i], right, featureY + i * 23));
-        }
+        this.addRenderableWidget(toggle("Smooth Boot (Reloaded)", () -> AuraClient.config.smoothBoot,
+                value -> AuraClient.config.smoothBoot = value, right, featureY));
+        this.addRenderableWidget(toggle("Dynamic Crosshair", () -> AuraClient.config.dynamicCrosshair,
+                value -> AuraClient.config.dynamicCrosshair = value, right, featureY + 23));
+        this.addRenderableWidget(toggle("Aura Minimap", () -> AuraClient.config.minimap,
+                value -> AuraClient.config.minimap = value, right, featureY + 46));
+        this.addRenderableWidget(toggle("Physics Mod", () -> AuraClient.config.itemPhysics,
+                value -> AuraClient.config.itemPhysics = value, right, featureY + 69));
+        this.addRenderableWidget(toggle("ETF: Entity Textures", () -> AuraClient.config.entityTextures,
+                value -> AuraClient.config.entityTextures = value, right, featureY + 92));
+        this.addRenderableWidget(toggle("EMF: Entity Models", () -> AuraClient.config.entityModels,
+                value -> AuraClient.config.entityModels = value, right, featureY + 115));
+        this.addRenderableWidget(toggle("Punchy! Hand Animations", () -> AuraClient.config.punchyHands,
+                value -> AuraClient.config.punchyHands = value, right, featureY + 138));
 
         this.addRenderableWidget(Button.builder(Component.literal("Закрыть"),
                 button -> Minecraft.getInstance().gui.setScreen(null))
