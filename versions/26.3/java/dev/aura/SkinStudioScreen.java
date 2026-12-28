@@ -22,7 +22,7 @@ public final class SkinStudioScreen extends Screen {
     private BufferedImage image;
     private String status = "ЛКМ — рисовать · ПКМ — выбрать цвет";
     private int selectedColor = COLORS[2];
-    private int canvasX, canvasY, scale, galleryX;
+    private int canvasX, canvasY, scale, galleryX, paletteX;
 
     public SkinStudioScreen(Screen parent) {
         super(Component.literal("Aura Skin Studio"));
@@ -39,7 +39,7 @@ public final class SkinStudioScreen extends Screen {
         galleryX = canvasX + canvasSize + 22;
 
         int paletteWidth = 8 * 34 + 7 * 4;
-        int paletteX = (width - paletteWidth) / 2;
+        paletteX = (width - paletteWidth) / 2;
         for (int i = 0; i < COLORS.length; i++) {
             final int color = COLORS[i];
             addRenderableWidget(Button.builder(Component.literal("■"), button -> selectedColor = color)
@@ -180,6 +180,9 @@ public final class SkinStudioScreen extends Screen {
         graphics.text(font, "ГАЛЕРЕЯ СКИНОВ", galleryX, canvasY, 0xFFE6C7FF);
         graphics.centeredText(font, status, width / 2, height - 78, 0xFFFFFFFF);
         super.extractRenderState(graphics, mouseX, mouseY, delta);
+        for (int i = 0; i < COLORS.length; i++) {
+            graphics.fill(paletteX + i * 38 + 12, height - 57, paletteX + i * 38 + 22, height - 47, COLORS[i]);
+        }
     }
 
     @Override
