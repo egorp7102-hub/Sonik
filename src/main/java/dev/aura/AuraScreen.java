@@ -260,6 +260,7 @@ public class AuraScreen extends Screen {
                 toggle(out, "Кристаллы Энда", "Объёмные кубики вокруг кристаллов", () -> c.crystalEffects, () -> c.crystalEffects = !c.crystalEffects);
                 toggle(out, "Границы чанка", "Объёмная рамка текущего чанка", () -> c.chunkBorders, () -> c.chunkBorders = !c.chunkBorders);
                 toggle(out, "Физика предметов", "Предметы лежат плоско и вращаются", () -> c.itemPhysics, () -> c.itemPhysics = !c.itemPhysics);
+                toggle(out, "LambDynamicLights", "Свет от факелов и светящихся предметов в руке и рядом", () -> c.dynamicLights, () -> c.dynamicLights = !c.dynamicLights);
                 list(out, "Погода", "Своя погода только у тебя", WEATHER, () -> c.weather, v -> c.weather = v);
                 toggle(out, "Кольцо при прыжке", "Анимированное кольцо частиц при отрыве от земли", () -> c.jumpRing, () -> c.jumpRing = !c.jumpRing);
                 list(out, "Цвет кольца прыжка", "Фиолетовый, белый или золотой", new String[]{"фиолетовый", "белый", "золотой"}, () -> Math.floorMod(c.jumpRingColor, 3), v -> c.jumpRingColor = v);
@@ -382,11 +383,13 @@ public class AuraScreen extends Screen {
                 toggle(out, "Dynamic Crosshair", "Прицел плавно раскрывается при движении и наведении на цель", () -> c.dynamicCrosshair, () -> c.dynamicCrosshair = !c.dynamicCrosshair);
                 open(out, "Редактор прицела Aura", "Форма, размер, цвет, прозрачность, обводка и сохранение четырёх пресетов", () -> client.setScreen(new CrosshairScreen()));
                 open(out, "Aura Inventory Tools", "Обзор 36 слотов, сортировка инвентаря и быстрый выбор хотбара", () -> client.setScreen(new AuraInventoryScreen(this)));
+                toggle(out, "Автопополнение хотбара", "Пополнять выбранный стак из основного инвентаря, когда остаётся 4 предмета или меньше", () -> c.inventoryAutoRefill, () -> c.inventoryAutoRefill = !c.inventoryAutoRefill);
                 open(out, "Ресурспаки Aura", "6 паков Aura: включи стрелкой", () -> client.setScreen(new PackScreen(client.getResourcePackManager(), manager -> {
                     client.options.refreshResourcePacks(manager);
                     client.setScreen(this);
                 }, client.getResourcePackDir(), Text.translatable("resourcePack.title"))));
                 open(out, "Буст FPS", "Дальность прорисовки, облака, тени", this::boost);
+                toggle(out, "Smooth Boot (Reloaded)", "Снижает приоритет только фоновых потоков загрузки ресурсов", () -> c.smoothBoot, () -> c.smoothBoot = !c.smoothBoot);
                 toggle(out, "Шалкер в подсказке", "Что лежит внутри шалкера", () -> c.shulkerTip, () -> c.shulkerTip = !c.shulkerTip);
                 open(out, "Профили настроек", "Сохраняй до четырёх наборов и возвращайся к ним позже", () -> client.setScreen(new ProfileScreen(this)));
                 open(out, "Aura Cloud", "Резервные копии и синхронизация настроек через OneDrive или Google Drive", () -> client.setScreen(new AuraCloudScreen(this)));
