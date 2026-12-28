@@ -5,6 +5,7 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.ContainerComponent;
+import net.minecraft.component.type.FoodComponent;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.item.ItemStack;
 import net.minecraft.text.Text;
@@ -19,6 +20,13 @@ public final class Addons {
 
     public static void register() {
         ItemTooltipCallback.EVENT.register((stack, context, type, lines) -> {
+            FoodComponent food = stack.get(DataComponentTypes.FOOD);
+            if (AuraClient.config.foodTooltip && food != null) {
+                int nutrition = food.nutrition();
+                float saturation = nutrition * food.saturation() * 2.0f;
+                lines.add(Text.literal("Еда: +" + nutrition + " голода").formatted(Formatting.GREEN));
+                lines.add(Text.literal(String.format(java.util.Locale.ROOT, "Насыщение: +%.1f", saturation)).formatted(Formatting.GOLD));
+            }
             if (!AuraClient.config.shulkerTip) return;
             ContainerComponent container = stack.get(DataComponentTypes.CONTAINER);
             if (container == null || !stack.getItem().toString().contains("shulker_box")) return;
