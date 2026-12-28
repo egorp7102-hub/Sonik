@@ -213,8 +213,4 @@ public final class SkinStudioScreen extends Screen {
         client.setScreen(parent);
     }
 
-    @Override
-    public boolean isPauseScreen() {
-        return false;
-    }
 }
