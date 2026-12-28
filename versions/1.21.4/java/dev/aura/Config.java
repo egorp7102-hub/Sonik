@@ -17,6 +17,7 @@ public class Config {
     public boolean armor = false;
     public int crosshair = 0;   // 0 обычный, 1 точка, 2 крест, 3 квадрат
     public int hat = 0;        // 0 нет, 1 цилиндр, 2 корона, 3 колпак мага, 4 кошачьи уши, 5 рога
+    public int hatColor = 0;   // 0 как задумано, 1 красный, 2 синий, 3 зелёный, 4 золотой, 5 чёрный, 6 белый, 7 розовый
     public int wings = 0;      // 0 нет, 1 ангел, 2 демон, 3 аура
     public boolean marker = true;      // рамка вокруг игрока, которого ударил
     public boolean targetHud = true;
@@ -24,13 +25,19 @@ public class Config {
     public boolean effects = false;
     public boolean saturation = false;
     public boolean foodPreview = false;
+    public boolean directionHud = false;
+    public boolean biomeHud = false;
+    public boolean vitalsHud = false;
     public int markerColor = 0;
     public int hitParticles = 0;       // 0 нет, 1 сердца, 2 искры, 3 криты
     public int screenTone = 0;        // 0 обычный, 1 тёплый, 2 холодный, 3 фиолетовый, 4 закат
     public int toneStrength = 1;
     public boolean vignette = false;
+    public boolean auraPulse = false; // мягкое пульсирующее кольцо вокруг прицела
+    public int auraPulseStrength = 1; // 1..3
     public int weather = 0;           // 0 как на сервере, 1 ясно, 2 дождь, 3 гроза
     public boolean jumpRing = false;
+    public int jumpRingColor = 0; // 0 фиолетовый, 1 белый, 2 золотой
     public int cape = 0;
     public java.util.Map<String, Pos> hud = new java.util.HashMap<>();
 
@@ -74,6 +81,11 @@ public class Config {
     public int killFx = 0;            // 0 тело, 1 чёрная дыра, 2 шарик, 3 заморозка, 4 вспышка частиц
     public boolean itemPhysics = true;
     public int crosshairColor = 0;
+    public int crosshairSize = 6;
+    public int crosshairThickness = 2;
+    public int crosshairGap = 3;
+    public int crosshairOpacity = 100;
+    public boolean crosshairOutline = false;
     public int[] crosshairRows = defaultCrosshair();
     public int back = 0;              // 0 нет, 1 рюкзак, 2 меч, 3 ракетный ранец
     public int tail = 0;              // 0 нет, 1 дьявольский, 2 лисий
@@ -114,11 +126,19 @@ public class Config {
     public boolean topBarTime = true;
     public boolean durability = true; // прочность предмета и брони у прицела
     public boolean keySounds = false; // звуки нажатия клавиш и мыши
+    public boolean uiSounds = true; // звуки интерфейса Aura
     public int keySoundVolume = 3;    // 1..5
     public boolean shulkerTip = true; // содержимое шалкера в подсказке
     public int menuQuery = 0;
     public int targetSpeed = 3;       // 1..10, скорость вращения формы на цели
     public boolean targetFlash = true; // вспышка формы при ударе
+    public boolean minimap = false;
+    public boolean minimapEntities = true;
+    public boolean minimapPlayers = true;
+    public boolean minimapHostile = true;
+    public boolean minimapPassive = true;
+    public int minimapSize = 1; // 0 компактная, 1 обычная, 2 большая
+    public int minimapZoom = 3; // 0 ближе, 3 обычно, 6 дальше
     public boolean marks = true;
     public java.util.List<Mark> markList = new java.util.ArrayList<>();
     public boolean customTitle = true; // главное меню Aura вместо ванильного
@@ -131,13 +151,36 @@ public class Config {
     public int hudColor = 0;          // цвет панелей HUD
     public int customMenuColor = -1;  // пользовательский RGB цвет меню, -1 = цвет темы
     public int customHudColor = -1;   // пользовательский RGB цвет HUD, -1 = цвет темы
+    public boolean menuAnimations = true;
+    public int animationSpeed = 1; // 0 медленно, 1 обычно, 2 быстро
     public boolean notifications = true; // уведомления Aura при изменении настроек
+    public int notificationDuration = 1; // 0 коротко, 1 обычно, 2 долго
     public boolean nameHealth = true; // здоровье у ника игроков рядом
     public boolean nearby = false;     // список игроков рядом
     public int nearbyRange = 70;
 
+    // ===== Новые настройки (пока только хранятся, логика не подключена) =====
+    public boolean armorColorOn = false;   // цвет полосы брони в HUD
+    public boolean armorModelColorOn = false; // цвет окрашиваемых слоёв 3D-брони
+    public int armorColor = 0;             // 0 обычный, 1 красный, 2 синий, 3 зелёный, 4 золотой, 5 фиолетовый
+    public int armorColor2 = 0;            // второй цвет для градиента
+    public boolean armorGradient = false;  // переход между цветами
+    public boolean armorShimmer = false;   // мерцание
+    public int timeOfDay = -1;             // -1 как на сервере, 0..24000 своё время суток
+    public int hitSound = 0;               // 0 нет, 1 удар, 2 крит, 3 слабый удар
+    public int totemSound = 0;             // 0 как в игре, 1 тихо, 2 колокольчик
+    public int disorientSound = 0;         // 0 нет, 1 звон, 2 гул
+    public int tabAnim = 0;                // 0 нет, 1 плавное появление, 2 выезд
+    public int chatAnim = 0;               // 0 нет, 1 плавное появление, 2 выезд
+    public int hotbarAnim = 0;             // 0 нет, 1 подпрыгивание выбранного слота, 2 плавный переход
+    public int handShader = 0;             // 0 нет, 1 свечение, 2 неон
+    public boolean handOutline = false;    // обводка руки
+    public int handOutlineColor = 0;       // 0 фиолетовый, 1 белый, 2 золотой
+
     public static class Mark {
         public String name = "Метка";
+        public int colorIndex = 0;
+        public int iconIndex = 0; // 0 метка, 1 дом, 2 шахта, 3 деревня, 4 портал
         public double x;
         public double y;
         public double z;
