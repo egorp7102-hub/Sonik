@@ -73,21 +73,19 @@ public final class Marks {
         AuraClient.config.save();
     }
 
-    /** Ромб, луч и кольцо в самом мире. */
+    /** Локальные маркеры-точки над сохранёнными координатами. */
     public static void world(MinecraftClient client, long now) {
         Config c = AuraClient.config;
-        if (!c.marks || client.player == null) return;
+        if (!c.marks || client.player == null || client.world == null || AutoFps.lite()) return;
         for (Config.Mark mark : c.markList) {
             double dist = Math.sqrt(client.player.squaredDistanceTo(mark.x, mark.y, mark.z));
-            if (dist > 300) continue;
-            float bob = (float) Math.sin(now * 0.003 + mark.x) * 0.12f;
-            int markColor = color(mark);
-            Draw3D diamond = new Draw3D(mark.x, mark.y + 1.5 + bob, mark.z, now * 0.08f);
-            diamond.rotX(45f).rotZ(45f);
-            diamond.cube(-2.4f, -2.4f, -2.4f, 2.4f, 2.4f, 2.4f, markColor);
-            Draw3D base = new Draw3D(mark.x, mark.y + 0.03, mark.z, 0);
-            base.ring(0.35f, 0.5f, 0f, 20, markColor);
-            base.line(0, 0, 0, 0, 1.2, 0, (markColor & 0x00FFFFFF) | 0xAA000000, 4f);
+            if (dist > 160 || now % 3 != 0) continue;
+            for (int i = 0; i < 4; i++) {
+                double a = now * 0.025 + i * Math.PI / 2.0;
+                client.particleManager.addParticle(net.minecraft.particle.ParticleTypes.END_ROD,
+                        mark.x + Math.cos(a) * 0.32, mark.y + 1.35 + Math.sin(now * 0.004) * 0.12,
+                        mark.z + Math.sin(a) * 0.32, 0, 0.015, 0);
+            }
         }
     }
 
