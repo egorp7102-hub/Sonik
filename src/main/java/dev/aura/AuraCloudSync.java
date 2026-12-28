@@ -125,25 +125,35 @@ public final class AuraCloudSync {
         Path local = LOCAL_SNAPSHOTS.resolve(filename);
         writeAtomic(local, encoded);
 
-        Path cloud = cloudRoot();
-        if (cloud != null) {
-            Path cloudFolder = cloud.resolve("snapshots");
-            if (Files.isSymbolicLink(cloudFolder)) throw new IOException("Папка snapshots является символической ссылкой");
-            Files.createDirectories(cloudFolder);
-            writeAtomic(cloudFolder.resolve(filename), encoded);
+        Path published = null;
+        try {
+            Path cloud = cloudRoot();
+            if (cloud != null) {
+                Path cloudFolder = cloud.resolve("snapshots");
+                if (Files.isSymbolicLink(cloudFolder)) throw new IOException("Папка snapshots является символической ссылкой");
+                Files.createDirectories(cloudFolder);
+                published = cloudFolder.resolve(filename);
+                writeAtomic(published, encoded);
+            }
+        } catch (IOException ignored) {
+            // Keep the local snapshot even when the provider drive is temporarily offline.
         }
-        return readSnapshot(local, false);
+        return published != null ? readSnapshot(published, true) : readSnapshot(local, false);
     }
 
     public static List<Snapshot> snapshots() throws IOException {
         Map<String, Snapshot> byId = new LinkedHashMap<>();
         scanSnapshots(LOCAL_SNAPSHOTS, false, byId);
-        Path cloud = cloudRoot();
-        if (cloud != null) {
-            Path folder = cloud.resolve("snapshots");
-            if (Files.isSymbolicLink(folder)) throw new IOException("Папка snapshots является символической ссылкой");
-            Files.createDirectories(folder);
-            scanSnapshots(folder, true, byId);
+        try {
+            Path cloud = cloudRoot();
+            if (cloud != null) {
+                Path folder = cloud.resolve("snapshots");
+                if (Files.isSymbolicLink(folder)) throw new IOException("Папка snapshots является символической ссылкой");
+                Files.createDirectories(folder);
+                scanSnapshots(folder, true, byId);
+            }
+        } catch (IOException ignored) {
+            // Local restore points remain available while the sync provider is offline.
         }
         List<Snapshot> result = new ArrayList<>(byId.values());
         result.sort(Comparator.comparingLong((Snapshot item) -> item.createdAt)
