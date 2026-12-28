@@ -4512,11 +4512,9 @@ class AuraLauncher:
         surface=tk.Frame(parent,bg=base,bd=0,highlightthickness=0)
         def redraw(_event=None):
             w,h=max(2,surface.winfo_width()),max(2,surface.winfo_height())
-            r=min(radius,max(5,h//3),max(5,w//5))
-            pts = _side_rounded_points(w, h, r)
             canvas.delete("rounded-surface")
-            canvas.create_polygon(pts, smooth=False, fill=fill,
-                                  outline=outline,width=1,tags="rounded-surface")
+            canvas.create_rectangle(0, 0, w - 1, h - 1, fill=fill,
+                                    outline=outline, width=1, tags="rounded-surface")
         canvas=tk.Canvas(surface,bg=base,bd=0,highlightthickness=0)
         canvas.place(x=0,y=0,relwidth=1,relheight=1)
         surface.bind("<Configure>",redraw)
@@ -4537,12 +4535,10 @@ class AuraLauncher:
         if canvas is None: return
         row._aura_bg_fill=color
         w,h=max(2,row.winfo_width()),max(2,row.winfo_height())
-        r=min(12,max(5,h//3),max(5,w//5))
-        pts = _side_rounded_points(w, h, r)
         canvas.delete("nav-surface")
-        canvas.create_polygon(pts, smooth=False, fill=color,
-                              outline="#493477" if color!=SIDE_BG else "",width=1,
-                              tags="nav-surface")
+        canvas.create_rectangle(0, 0, w - 1, h - 1, fill=color,
+                                outline="#493477" if color!=SIDE_BG else "", width=1,
+                                tags="nav-surface")
 
     @staticmethod
     def _small_button(parent, text, command, bg="#262B45", fg=TEXT_COLOR, **extra):
@@ -4572,28 +4568,15 @@ class AuraLauncher:
         self._build_sidebar()
         # Создаём строку состояния до построения страниц: некоторые страницы
         # обновляют статус уже во время своей инициализации.
-        self.footer_status = tk.Frame(self.root, bg="#141626",
-                                       highlightthickness=1, highlightbackground="#493477")
-        self.footer_status.place(relx=0.5, x=SIDEBAR_W // 2, rely=1.0,
-                                 y=-8, anchor="s")
-        self.footer_dot = tk.Label(self.footer_status, text="●",
-                                   font=("Segoe UI", 8, "bold"),
-                                   fg="#C76DF5", bg="#141626")
-        self.footer_dot.pack(side="left", padx=(11, 6), pady=6)
+        # Статус сохраняется как переменная интерфейса, но нижняя панель больше не показывается.
+        self.footer_status = tk.Frame(self.root, bg="#141626")
         self.status_label = tk.Label(self.footer_status, text="Статус: Ожидание запуска",
                                      font=("Segoe UI", 9, "bold"),
-                                     fg=SUBTEXT_COLOR, bg="#141626",
-                                     padx=0, pady=6)
-        self.status_label.pack(side="left")
-        self.footer_version = tk.Label(self.footer_status, text="  •  Minecraft: ",
-                                       font=("Segoe UI", 8), fg="#8F86B8",
-                                       bg="#141626")
-        self.footer_version.pack(side="left", padx=(8, 0))
+                                     fg=SUBTEXT_COLOR, bg="#141626")
         self.footer_version_value = tk.Label(self.footer_status,
                                              textvariable=self.version_title,
                                              font=("Segoe UI", 8, "bold"),
                                              fg="#D9C8FF", bg="#141626")
-        self.footer_version_value.pack(side="left", padx=(0, 11), pady=6)
         self.pages = {
             "home": self._build_home(),
             "profile": self._build_profile(),
@@ -5699,6 +5682,20 @@ class AuraLauncher:
                  font=("Segoe UI", 10), fg="#B99BFF", bg=CARD_BG).pack(anchor="w", padx=18)
         self._small_button(card, "Проверить обновления", self.check_updates,
                            bg="#6B32E8").pack(anchor="w", padx=18, pady=(12, 16))
+
+        status_card = self._card(page)
+        status_card.pack(fill="x", padx=22, pady=(0, 10))
+        self._caption(status_card, "СОСТОЯНИЕ ЛАУНЧЕРА").pack(anchor="w", padx=18, pady=(12, 5))
+        self.about_status_label = tk.Label(
+            status_card, text="Статус: Ожидание запуска",
+            font=("Segoe UI", 9, "bold"), fg=SUBTEXT_COLOR, bg=CARD_BG)
+        self.about_status_label.pack(anchor="w", padx=18, pady=(0, 5))
+        version_row = tk.Frame(status_card, bg=CARD_BG)
+        version_row.pack(fill="x", padx=18, pady=(0, 12))
+        tk.Label(version_row, text="Minecraft:",
+                 font=("Segoe UI", 8), fg="#8F86B8", bg=CARD_BG).pack(side="left")
+        tk.Label(version_row, textvariable=self.version_title,
+                 font=("Segoe UI", 8, "bold"), fg="#D9C8FF", bg=CARD_BG).pack(side="left", padx=(6, 0))
 
         news = self._card(page)
         news.pack(fill="x", padx=22, pady=(0, 18))
@@ -7072,6 +7069,9 @@ class AuraLauncher:
 
     def _set_status(self, text, color=SUBTEXT_COLOR):
         self.status_label.config(text=text, fg=color)
+        about_label = getattr(self, "about_status_label", None)
+        if about_label is not None:
+            about_label.config(text=text, fg=color)
 
 
     def launch_game(self):
