@@ -6081,7 +6081,25 @@ class AuraLauncher:
                             raise RuntimeError(f"Нет ссылки для обязательного файла: {rel}")
                         continue
                     mod_files.append((rel, urls[0], entry.get("hashes", {}), entry.get("required", True)))
-                game_root = self.game_dir
+                game_root = os.path.abspath(self.game_dir)
+                backup_stamp = time.strftime("%Y%m%d-%H%M%S")
+                backup_root = os.path.join(game_root, "aura-import-backups", backup_stamp)
+
+                def backup_existing_target(target):
+                    """Сохраняет прежний файл до замены; ошибка копирования отменяет запись."""
+                    target_abs = os.path.abspath(target)
+                    if os.path.commonpath((game_root, target_abs)) != game_root:
+                        raise RuntimeError("Путь файла выходит за пределы папки Minecraft")
+                    if not os.path.isfile(target_abs):
+                        if os.path.exists(target_abs):
+                            raise RuntimeError("Нельзя безопасно заменить папку или специальный файл")
+                        return
+                    relative = os.path.relpath(target_abs, game_root)
+                    backup_path = os.path.join(backup_root, *relative.split(os.sep))
+                    os.makedirs(os.path.dirname(backup_path), exist_ok=True)
+                    if not os.path.exists(backup_path):
+                        shutil.copy2(target_abs, backup_path)
+
                 mods_dir = os.path.join(game_root, "mods")
                 os.makedirs(mods_dir, exist_ok=True)
                 installed = 0
@@ -6097,6 +6115,7 @@ class AuraLauncher:
                             raise RuntimeError("SHA-1 не совпал")
                         target = os.path.join(game_root, *rel.split("/"))
                         os.makedirs(os.path.dirname(target), exist_ok=True)
+                        backup_existing_target(target)
                         with open(target + ".part", "wb") as f:
                             f.write(data)
                         os.replace(target + ".part", target)
@@ -6122,6 +6141,7 @@ class AuraLauncher:
                             raise RuntimeError("Символические ссылки в сборке запрещены")
                         target = os.path.join(game_root, *parts)
                         os.makedirs(os.path.dirname(target), exist_ok=True)
+                        backup_existing_target(target)
                         data = pack.read(member)
                         with open(target + ".part", "wb") as f:
                             f.write(data)
