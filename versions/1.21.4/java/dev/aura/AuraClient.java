@@ -43,6 +43,7 @@ public class AuraClient implements ClientModInitializer {
 
         Friends.load();
         HitSound.register();
+        Target.register();
 
         HudRenderCallback.EVENT.register((context, tickCounter) -> {
             Hud.tone(context);
@@ -115,6 +116,7 @@ public class AuraClient implements ClientModInitializer {
             Cosmetics.tick(client);
             Pets.tick(client);
             CombatFx.tick(client);
+            Target.tick(client);
             Marks.world(client, System.currentTimeMillis());
             Graffiti.draw(client);
         } else {
@@ -122,6 +124,7 @@ public class AuraClient implements ClientModInitializer {
             Extras.tick(client);
             Effects.tick(client);
             CombatFx.tick(client);
+            Target.tick(client);
         }
     }
 }
