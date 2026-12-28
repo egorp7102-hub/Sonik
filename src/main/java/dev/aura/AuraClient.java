@@ -28,6 +28,7 @@ public class AuraClient implements ClientModInitializer {
     private static KeyBinding markKey;
     private static KeyBinding graffitiKey;
     private static Perspective previousPerspective;
+    private boolean rightMouseDown;
 
     @Override
     public void onInitializeClient() {
@@ -55,6 +56,7 @@ public class AuraClient implements ClientModInitializer {
             }
         });
         HudElementRegistry.addFirst(Identifier.of("aura", "tone"), (context, tickCounter) -> Hud.tone(context));
+        HudElementRegistry.addLast(Identifier.of("aura", "notifications"), (context, tickCounter) -> Notifications.render(context));
         HudElementRegistry.addLast(Identifier.of("aura", "hud"), (context, tickCounter) -> {
             Effects.overlay(context);
             Hud.render(context);
@@ -67,10 +69,24 @@ public class AuraClient implements ClientModInitializer {
     }
 
     private void tick(MinecraftClient client) {
-        while (menuKey.wasPressed()) {
-            if (client.currentScreen == null) client.setScreen(new AuraScreen());
+        boolean rightDown = GLFW.glfwGetMouseButton(client.getWindow().getHandle(), GLFW.GLFW_MOUSE_BUTTON_RIGHT) == GLFW.GLFW_PRESS;
+        if (rightDown && !rightMouseDown && config.topBar && client.player != null && client.currentScreen == null) {
+            var window = client.getWindow();
+            double mx = client.mouse.getX() * window.getScaledWidth() / (double) window.getWidth();
+            double my = client.mouse.getY() * window.getScaledHeight() / (double) window.getHeight();
+            if (Island.isTopBarHit(client, window.getScaledWidth(), mx, my)) {
+                client.setScreen(new TopBarSettingsScreen());
+            }
         }
-        boolean wanted = freelookKey.isPressed() && client.player != null && client.currentScreen == null;
+        rightMouseDown = rightDown;
+        while (menuKey.wasPressed()) {
+            if (client.currentScreen instanceof AuraScreen) {
+                client.setScreen(null);
+            } else if (client.currentScreen == null) {
+                client.setScreen(new AuraScreen());
+            }
+        }
+        boolean wanted = config.freelookEnabled && freelookKey.isPressed() && client.player != null && client.currentScreen == null;
         if (wanted && !freelook) {
             previousPerspective = client.options.getPerspective();
             lookYaw = client.player.getYaw();
@@ -81,6 +97,7 @@ public class AuraClient implements ClientModInitializer {
             client.options.setPerspective(previousPerspective);
             freelook = false;
         }
+        Notifications.tick(client);
         AutoFps.tick(client);
         Target.tick(client);
         World.tick(client);
@@ -88,6 +105,7 @@ public class AuraClient implements ClientModInitializer {
         while (brightKey.wasPressed()) {
             config.fullBright = !config.fullBright;
             config.save();
+            Notifications.show(client, config.fullBright ? "Полная яркость включена" : "Полная яркость выключена");
         }
         while (sonarKey.wasPressed()) Extras.sonar(client);
         while (markKey.wasPressed()) Marks.add(client);
@@ -97,6 +115,7 @@ public class AuraClient implements ClientModInitializer {
         while (hitboxKey.wasPressed()) {
             config.hitboxes = (config.hitboxes + 1) % 4;
             config.save();
+            Notifications.show(client, "Режим hitboxes: " + config.hitboxes);
         }
     }
 }

@@ -31,6 +31,12 @@ public class SkyScreen extends Screen {
         slider(left, 78, 0, 3, c.imgBrightness, v -> "Яркость: " + BRIGHTNESS[v], v -> c.imgBrightness = v);
         button(left, 102, "Туман: " + FOG[Math.floorMod(c.fogMode, 3)], () -> c.fogMode = (c.fogMode + 1) % 3);
         button(left, 126, "В небе: " + SKY[Math.floorMod(c.skyEffect, SKY.length)], () -> c.skyEffect = (c.skyEffect + 1) % SKY.length);
+        button(right, 126, "Время: " + timeName(c.timeOfDay), () -> {
+            int[] times = {-1, 0, 6000, 12000, 18000, 23000};
+            int current = 0;
+            for (int i = 0; i < times.length; i++) if (times[i] == c.timeOfDay) current = i;
+            c.timeOfDay = times[(current + 1) % times.length];
+        });
         slider(right, 30, 0, 255, c.fogRed, v -> "Туман, красный: " + v, v -> c.fogRed = v);
         slider(right, 54, 0, 255, c.fogGreen, v -> "Туман, зелёный: " + v, v -> c.fogGreen = v);
         slider(right, 78, 0, 255, c.fogBlue, v -> "Туман, синий: " + v, v -> c.fogBlue = v);
@@ -48,6 +54,17 @@ public class SkyScreen extends Screen {
             c.fogStrength = fresh.fogStrength;
         });
         addDrawableChild(ButtonWidget.builder(Text.literal("Готово"), pressed -> close()).dimensions(right, 158, 150, 20).build());
+    }
+
+    private static String timeName(int time) {
+        return switch (time) {
+            case 0 -> "утро";
+            case 6000 -> "день";
+            case 12000 -> "вечер";
+            case 18000 -> "ночь";
+            case 23000 -> "полночь";
+            default -> "как на сервере";
+        };
     }
 
     private void button(int x, int y, String label, Runnable action) {

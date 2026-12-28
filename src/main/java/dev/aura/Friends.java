@@ -23,6 +23,15 @@ public final class Friends {
         }
     }
 
+    /** Проверяет имя игрока по локальному списку друзей. */
+    public static boolean isFriend(String playerName) {
+        if (playerName == null || playerName.isBlank()) return false;
+        for (String name : names) {
+            if (name != null && name.equalsIgnoreCase(playerName)) return true;
+        }
+        return false;
+    }
+
     public static String online(MinecraftClient client) {
         if (names.length == 0 || client.getNetworkHandler() == null) return null;
         List<String> found = new ArrayList<>();

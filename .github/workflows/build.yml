@@ -4,7 +4,6 @@ jobs:
   mod:
     # Каждая версия игры собирается отдельно: если одна упадёт, остальные и лаунчер всё равно соберутся.
     runs-on: ubuntu-latest
-    continue-on-error: true
     strategy:
       fail-fast: false
       matrix:
@@ -49,7 +48,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
-      - run: python -m pip install pyinstaller minecraft-launcher-lib certifi
+      - run: python -m pip install pyinstaller minecraft-launcher-lib certifi pillow
+      - name: Validate launcher source and bundled mod jars
+        run: |
+          python -c "from pathlib import Path; compile(Path('launcher/AuraLauncher.pyw').read_text(encoding='utf-8'), 'AuraLauncher.pyw', 'exec')"
+          test -s launcher/aura.ico
+          test "$(find launcher/jars -maxdepth 1 -type f -name '*.jar' | wc -l)" -ge 2
       - name: Build AuraClient.exe with every built mod jar inside
         working-directory: launcher
         run: |
@@ -57,6 +61,7 @@ jobs:
           args=()
           for f in jars/*.jar; do args+=(--add-data "$f:."); done
           python -m PyInstaller --onefile --noconsole --icon=aura.ico --collect-data minecraft_launcher_lib "${args[@]}" --name AuraClient AuraLauncher.pyw
+          test -s dist/AuraClient.exe
       - uses: actions/upload-artifact@v4
         with:
           name: AuraClient

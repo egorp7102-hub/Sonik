@@ -57,8 +57,23 @@ public class AuraTitleScreen extends Screen {
 
     @Override
     public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
-        context.fillGradient(0, 0, width, height, 0xFF111C38, 0xFF060914);
-        context.fill(0, 0, width, 1, 0x00000000);
+        context.fillGradient(0, 0, width, height, 0xFF211344, 0xFF070914);
+        context.fillGradient(0, height / 3, width, height, 0x00120B28, 0xD8050814);
+        int cx = width / 2;
+        int cy = Math.max(58, height / 2 - 112);
+        float pulse = 0.5f + 0.5f * (float) Math.sin(System.currentTimeMillis() / 850.0);
+        for (int i = 9; i >= 0; i--) {
+            int radius = 24 + i * 13 + (int) (pulse * 5);
+            int alpha = Math.max(5, 30 - i * 2);
+            int color = (alpha << 24) | 0x007A42FF;
+            context.fill(cx - radius, cy - radius, cx + radius, cy + radius, color);
+        }
+        for (int i = 0; i < 18; i++) {
+            double phase = System.currentTimeMillis() / 1700.0 + i * 1.7;
+            int px = Math.floorMod((int) (i * 137 + Math.sin(phase) * 24), Math.max(1, width));
+            int py = Math.floorMod((int) (i * 83 + Math.cos(phase) * 18), Math.max(1, height));
+            context.fill(px, py, px + 2, py + 2, 0x887F65D9);
+        }
     }
 
     @Override
@@ -94,7 +109,8 @@ public class AuraTitleScreen extends Screen {
         context.drawCenteredTextWithShadow(textRenderer, date, width / 2, cy + 5 * unit + 8, 0xFF9AA6C8);
 
         // логотип
-        context.drawCenteredTextWithShadow(textRenderer, "Aura", width / 2, logoY, 0xFFEDEBFF);
+        context.drawCenteredTextWithShadow(textRenderer, "A U R A", width / 2, logoY - 13, 0xFFFFFFFF);
+        context.drawCenteredTextWithShadow(textRenderer, "CLIENT  •  YOUR WORLD, YOUR STYLE", width / 2, logoY + 2, 0xFFB9A5FF);
         // кнопки
         for (int i = 0; i < buttons.size(); i++) {
             ButtonWidget b = buttons.get(i);
@@ -112,7 +128,8 @@ public class AuraTitleScreen extends Screen {
         int u = Math.max(2, Math.min(4, (cosmetics.getY() - 30) / 36));
         int figX = cosmetics.getX() + cosmetics.getWidth() / 2;
         Skin3D.draw(context, figX, cosmetics.getY() - 10 - 32 * u, u, Skin3D.yawFor(mouseX, figX, width));
-        context.drawTextWithShadow(textRenderer, "Aura Client 1.3.0  /  Minecraft 1.21.11", 8, height - 14, 0xFF6C7899);
+        context.drawTextWithShadow(textRenderer, "AURA CLIENT 1.3.0  •  MINECRAFT 1.21.11", 12, height - 16, 0xFF8E83B8);
+        context.drawTextWithShadow(textRenderer, "RIGHT SHIFT  •  CLIENT MENU", width - 174, height - 16, 0xFF8E83B8);
     }
 
     @Override

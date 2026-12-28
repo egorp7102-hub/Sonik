@@ -225,7 +225,11 @@ class AuraEntry(tk.Frame):
         self.entry = tk.Entry(self,bg=self._fill,bd=0,relief="flat",highlightthickness=0,**kw)
         self.entry.place(x=10,y=4,relwidth=1,relheight=1,width=-20,height=-8)
         tk.Frame.bind(self,"<Configure>",self._redraw)
+<<<<<<< HEAD
         self.entry.bind("<FocusIn>",lambda _e:self._redraw("#B05CEB"))
+=======
+        self.entry.bind("<FocusIn>",lambda _e:self._redraw("#8B5CF6"))
+>>>>>>> d6c42ccf0250b9a2cc05620da9f61e1c16b6f321
         self.entry.bind("<FocusOut>",lambda _e:self._redraw("#39285F"))
 
     def _redraw(self, color="#39285F"):
@@ -259,7 +263,11 @@ class AuraCombo(tk.Frame):
         self.combo=ttk.Combobox(self,style=style_name,**kw)
         self.combo.place(x=7,y=3,relwidth=1,relheight=1,width=-14,height=-6)
         tk.Frame.bind(self,"<Configure>",self._redraw)
+<<<<<<< HEAD
         self.combo.bind("<FocusIn>",lambda _e:self._redraw("#B05CEB"))
+=======
+        self.combo.bind("<FocusIn>",lambda _e:self._redraw("#8B5CF6"))
+>>>>>>> d6c42ccf0250b9a2cc05620da9f61e1c16b6f321
         self.combo.bind("<FocusOut>",lambda _e:self._redraw())
 
     def _redraw(self,color="#39285F"):
@@ -295,7 +303,11 @@ class AuraCheckbutton(tk.Frame):
         self.fg = kw.pop("fg", TEXT_COLOR)
         self.bg = kw.pop("bg", CARD_BG)
         self.font = kw.pop("font", ("Segoe UI", 10))
+<<<<<<< HEAD
         self.select_color = kw.pop("selectcolor", "#B05CEB")
+=======
+        self.select_color = kw.pop("selectcolor", "#8B5CF6")
+>>>>>>> d6c42ccf0250b9a2cc05620da9f61e1c16b6f321
         for key in ("activebackground", "activeforeground", "onvalue", "offvalue",
                     "indicatoron", "relief", "bd", "highlightthickness"):
             kw.pop(key, None)
@@ -3243,7 +3255,11 @@ class AuraLauncher:
         account_select_row.pack(fill="x", padx=18, pady=(0, 10))
         self.account_avatar_label = tk.Label(
             account_select_row, text="A", width=3, height=2,
+<<<<<<< HEAD
             font=("Segoe UI", 12, "bold"), fg="#D8C8FF", bg="#22243A")
+=======
+            font=("Segoe UI", 12, "bold"), fg="#D8C8FF", bg="#302052")
+>>>>>>> d6c42ccf0250b9a2cc05620da9f61e1c16b6f321
         self.account_avatar_label.pack(side="left", padx=(0, 10))
         self.account_combo = AuraCombo(
             account_select_row, state="readonly", font=("Segoe UI", 10), width=36)
@@ -3275,9 +3291,15 @@ class AuraLauncher:
         shortcuts = tk.Frame(card, bg=CARD_BG)
         shortcuts.pack(fill="x", padx=18, pady=(0, 16))
         self._small_button(shortcuts, "Открыть скины",
+<<<<<<< HEAD
                            lambda: self.show_page("skins"), bg="#22243A").pack(side="left")
         self._small_button(shortcuts, "Открыть друзей",
                            lambda: self.show_page("friends"), bg="#22243A").pack(side="left", padx=8)
+=======
+                           lambda: self.show_page("skins"), bg="#302052").pack(side="left")
+        self._small_button(shortcuts, "Открыть друзей",
+                           lambda: self.show_page("friends"), bg="#302052").pack(side="left", padx=8)
+>>>>>>> d6c42ccf0250b9a2cc05620da9f61e1c16b6f321
         return page
 
     def _build_skins(self):
@@ -3293,7 +3315,11 @@ class AuraLauncher:
                                      font=("Segoe UI", 9, "bold"), fg=TEXT_COLOR, bg=CARD_BG)
         self.skin_caption.pack(pady=(0, 6))
         self.skin_canvas = tk.Canvas(preview, width=150, height=250,
+<<<<<<< HEAD
                                      bg="#0A0B14", highlightthickness=0)
+=======
+                                     bg="#0B0E17", highlightthickness=0)
+>>>>>>> d6c42ccf0250b9a2cc05620da9f61e1c16b6f321
         self.skin_canvas.pack()
         controls = tk.Frame(body, bg=CARD_BG)
         controls.pack(side="left", fill="x", expand=True, pady=12)
@@ -3307,12 +3333,20 @@ class AuraLauncher:
             self._small_button(
                 preset_buttons, preset_name,
                 lambda name=preset_name: self._show_skin(name, self.skin_canvas, self.skin_caption),
+<<<<<<< HEAD
                 bg="#22243A").pack(side="left", padx=(0, 7))
+=======
+                bg="#302052").pack(side="left", padx=(0, 7))
+>>>>>>> d6c42ccf0250b9a2cc05620da9f61e1c16b6f321
         self._small_button(
             controls, "Показать скин аккаунта",
             lambda: self._show_skin(self.nick_entry.get().strip() or "Player",
                                     self.skin_canvas, self.skin_caption),
+<<<<<<< HEAD
             bg="#22243A").pack(anchor="w", pady=4)
+=======
+            bg="#302052").pack(anchor="w", pady=4)
+>>>>>>> d6c42ccf0250b9a2cc05620da9f61e1c16b6f321
         self._small_button(
             controls, "Загрузить PNG-скин",
             lambda: self._choose_skin(self.skin_canvas, self.skin_caption),
@@ -4143,7 +4177,11 @@ class AuraLauncher:
         self.root.option_add("*TCombobox*Listbox.selectBackground", "#6B32E8")
         self.root.option_add("*TCombobox*Listbox.selectForeground", "#FFFFFF")
 
+<<<<<<< HEAD
     def _rounded_surface(self,parent,fill=CARD_BG,outline="#262941",base=None,radius=18):
+=======
+    def _rounded_surface(self,parent,fill=CARD_BG,outline="#35265A",base=None,radius=18):
+>>>>>>> d6c42ccf0250b9a2cc05620da9f61e1c16b6f321
         """Контейнер с округлённым фоном."""
         if base is None:
             try: base=parent.cget("bg")
@@ -4168,7 +4206,11 @@ class AuraLauncher:
         return surface
 
     def _card(self,parent):
+<<<<<<< HEAD
         return self._rounded_surface(parent,fill=CARD_BG,outline="#262941",base=PAGE_BG,radius=18)
+=======
+        return self._rounded_surface(parent,fill=CARD_BG,outline="#35265A",base=PAGE_BG,radius=18)
+>>>>>>> d6c42ccf0250b9a2cc05620da9f61e1c16b6f321
 
     @staticmethod
     def _rounded_nav_surface(row,color):
@@ -4210,27 +4252,47 @@ class AuraLauncher:
         self._build_sidebar()
         # Создаём строку состояния до построения страниц: некоторые страницы
         # обновляют статус уже во время своей инициализации.
+<<<<<<< HEAD
         self.footer_status = tk.Frame(self.root, bg="#141626",
+=======
+        self.footer_status = tk.Frame(self.root, bg="#17102A",
+>>>>>>> d6c42ccf0250b9a2cc05620da9f61e1c16b6f321
                                        highlightthickness=1, highlightbackground="#493477")
         self.footer_status.place(relx=0.5, x=SIDEBAR_W // 2, rely=1.0,
                                  y=-8, anchor="s")
         self.footer_dot = tk.Label(self.footer_status, text="●",
                                    font=("Segoe UI", 8, "bold"),
+<<<<<<< HEAD
                                    fg="#C76DF5", bg="#141626")
         self.footer_dot.pack(side="left", padx=(11, 6), pady=6)
         self.status_label = tk.Label(self.footer_status, text="Статус: Ожидание запуска",
                                      font=("Segoe UI", 9, "bold"),
                                      fg=SUBTEXT_COLOR, bg="#141626",
+=======
+                                   fg="#A78BFA", bg="#17102A")
+        self.footer_dot.pack(side="left", padx=(11, 6), pady=6)
+        self.status_label = tk.Label(self.footer_status, text="Статус: Ожидание запуска",
+                                     font=("Segoe UI", 9, "bold"),
+                                     fg=SUBTEXT_COLOR, bg="#17102A",
+>>>>>>> d6c42ccf0250b9a2cc05620da9f61e1c16b6f321
                                      padx=0, pady=6)
         self.status_label.pack(side="left")
         self.footer_version = tk.Label(self.footer_status, text="  •  Minecraft: ",
                                        font=("Segoe UI", 8), fg="#8F86B8",
+<<<<<<< HEAD
                                        bg="#141626")
+=======
+                                       bg="#17102A")
+>>>>>>> d6c42ccf0250b9a2cc05620da9f61e1c16b6f321
         self.footer_version.pack(side="left", padx=(8, 0))
         self.footer_version_value = tk.Label(self.footer_status,
                                              textvariable=self.version_title,
                                              font=("Segoe UI", 8, "bold"),
+<<<<<<< HEAD
                                              fg="#D9C8FF", bg="#141626")
+=======
+                                             fg="#D9C8FF", bg="#17102A")
+>>>>>>> d6c42ccf0250b9a2cc05620da9f61e1c16b6f321
         self.footer_version_value.pack(side="left", padx=(0, 11), pady=6)
         self.pages = {
             "home": self._build_home(),
@@ -4258,7 +4320,11 @@ class AuraLauncher:
         side.place(x=0, y=0, width=SIDEBAR_W, relheight=1)
         tk.Frame(side, bg="#1D1733", width=1).pack(side="right", fill="y")
         head = tk.Frame(side, bg=SIDE_BG)
+<<<<<<< HEAD
         head.pack(fill="x", padx=18, pady=(14, 10))
+=======
+        head.pack(fill="x", padx=18, pady=(22, 24))
+>>>>>>> d6c42ccf0250b9a2cc05620da9f61e1c16b6f321
         tk.Label(head, image=self.logo, bg=SIDE_BG).pack(side="left")
         tk.Label(head, text="AURA CLIENT", font=("Segoe UI", 12, "bold"),
                  fg="#C4A5FF", bg=SIDE_BG).pack(side="left", padx=(9, 0))
@@ -4273,7 +4339,10 @@ class AuraLauncher:
             ("mods", "✣", "Моды"),
             ("resourcepacks", "▧", "Ресурспаки"),
             ("shaders", "☼", "Шейдеры"),
+<<<<<<< HEAD
             ("gfx", "◈", "Графика"),
+=======
+>>>>>>> d6c42ccf0250b9a2cc05620da9f61e1c16b6f321
             ("journal", "◷", "Журнал"),
             ("tools", "✦", "Инструменты"),
             ("settings", "⚙", "Настройки"),
@@ -4281,7 +4350,11 @@ class AuraLauncher:
         )
         for key, glyph, title in entries:
             row = tk.Frame(side, bg=SIDE_BG, cursor="hand2")
+<<<<<<< HEAD
             row.pack(fill="x", padx=11, pady=1)
+=======
+            row.pack(fill="x", padx=11, pady=2)
+>>>>>>> d6c42ccf0250b9a2cc05620da9f61e1c16b6f321
             row_bg = tk.Canvas(row, bg=SIDE_BG, bd=0, highlightthickness=0)
             row_bg.place(x=0, y=0, relwidth=1, relheight=1)
             row._aura_bg_canvas = row_bg
@@ -4291,16 +4364,27 @@ class AuraLauncher:
             bar.pack(side="left", fill="y", padx=(5, 8), pady=6)
             icon = tk.Label(row, text=glyph, font=("Segoe UI Symbol", 16, "bold"),
                             fg="#B995FF", bg=SIDE_BG, width=2, cursor="hand2")
+<<<<<<< HEAD
             icon.pack(side="left", pady=1)
             label = tk.Label(row, text=title, font=("Segoe UI", 9, "bold"),
                              fg=SUBTEXT_COLOR, bg=SIDE_BG, anchor="w", cursor="hand2")
             label.pack(side="left", fill="x", expand=True, pady=4)
+=======
+            icon.pack(side="left", pady=4)
+            label = tk.Label(row, text=title, font=("Segoe UI", 9, "bold"),
+                             fg=SUBTEXT_COLOR, bg=SIDE_BG, anchor="w", cursor="hand2")
+            label.pack(side="left", fill="x", expand=True, pady=7)
+>>>>>>> d6c42ccf0250b9a2cc05620da9f61e1c16b6f321
             for widget in (row, bar, icon, label):
                 widget.bind("<Button-1>", lambda _e, k=key: self._nav(k))
                 widget.bind("<Enter>", lambda _e, k=key: self._nav_hover(k, True))
                 widget.bind("<Leave>", lambda _e, k=key: self._nav_hover(k, False))
             self.nav_items[key] = (row, bar, icon, label)
+<<<<<<< HEAD
         self.side_info = tk.Label(side, text=f"Aura Client  {APP_VERSION}",
+=======
+        self.side_info = tk.Label(side, text=f"AURA CLIENT  {APP_VERSION}",
+>>>>>>> d6c42ccf0250b9a2cc05620da9f61e1c16b6f321
                                   font=("Segoe UI", 8), fg="#756895", bg=SIDE_BG)
         self.side_info.pack(side="bottom", pady=16)
 
@@ -4308,7 +4392,11 @@ class AuraLauncher:
         if key == getattr(self, "current_page", None):
             return
         row, bar, icon, label = self.nav_items[key]
+<<<<<<< HEAD
         color = "#1A1C30" if inside else SIDE_BG
+=======
+        color = "#14102A" if inside else SIDE_BG
+>>>>>>> d6c42ccf0250b9a2cc05620da9f61e1c16b6f321
         self._rounded_nav_surface(row,color)
         for widget in (bar,icon,label): widget.config(bg=color)
 
@@ -4346,10 +4434,17 @@ class AuraLauncher:
             self._refresh_skin_page()
         for name, (row, bar, icon, label) in self.nav_items.items():
             active = name == key
+<<<<<<< HEAD
             bg = "#C76DF5" if active else SIDE_BG
             self._rounded_nav_surface(row, bg)
             bar.config(bg=bg)
             icon.config(bg=bg, fg="#FFFFFF" if active else "#8A8E9E")
+=======
+            bg = "#241442" if active else SIDE_BG
+            self._rounded_nav_surface(row, bg)
+            bar.config(bg="#A56BFF" if active else SIDE_BG)
+            icon.config(bg=bg, fg="#F0E5FF" if active else "#B995FF")
+>>>>>>> d6c42ccf0250b9a2cc05620da9f61e1c16b6f321
             label.config(bg=bg, fg=TEXT_COLOR if active else SUBTEXT_COLOR)
         self._place_page(self.pages[page_key])
 
@@ -4429,13 +4524,19 @@ class AuraLauncher:
         }.get(current, "Сбалансированный")
         for button, mode in controls:
             button.configure(
+<<<<<<< HEAD
                 bg="#2E3150" if mode == selected else "#181A2C",
                 highlightbackground="#C76DF5" if mode == selected else "#262941"
+=======
+                bg="#56358C" if mode == selected else "#211638",
+                highlightbackground="#A78BFA" if mode == selected else "#39265F"
+>>>>>>> d6c42ccf0250b9a2cc05620da9f61e1c16b6f321
             )
 
     def _build_home(self):
         page = tk.Frame(self.root, bg=PAGE_BG, highlightthickness=0)
 
+<<<<<<< HEAD
         # нижняя панель: версия и запуск
         dock = tk.Frame(page, bg="#0E0F1C")
         dock.pack(side="bottom", fill="x", pady=(0, 40))
@@ -4458,10 +4559,31 @@ class AuraLauncher:
 
         hero = tk.Canvas(page, height=170, bg="#141030", bd=0, highlightthickness=0)
         hero.pack(fill="x", padx=24, pady=(18, 12))
+=======
+        topbar = tk.Frame(page, bg=PAGE_BG)
+        topbar.pack(fill="x", padx=24, pady=(14, 8))
+        brand = tk.Frame(topbar, bg=PAGE_BG)
+        brand.pack(side="left", fill="x", expand=True)
+        tk.Label(brand, text="A U R A", font=("Segoe UI", 9, "bold"),
+                 fg="#B99BFF", bg=PAGE_BG).pack(anchor="w")
+        tk.Label(brand, text="AURA CLIENT", font=("Segoe UI", 19, "bold"),
+                 fg="#FFFFFF", bg=PAGE_BG).pack(anchor="w", pady=(1, 0))
+        tk.Label(brand, text="ТВОЙ МИР. ТВОИ ПРАВИЛА.",
+                 font=("Segoe UI", 9, "bold"), fg="#C7A9FF", bg=PAGE_BG).pack(anchor="w")
+        self._small_button(topbar, "♧  ДРУЗЬЯ", lambda: self._nav("friends"),
+                           bg="#21183A").pack(side="right", anchor="n", pady=8)
+
+        hero_shell = self._rounded_surface(page, fill="#100A20", outline="#56358C",
+                                           base=PAGE_BG, radius=18)
+        hero_shell.pack(fill="x", padx=24, pady=(2, 10))
+        hero = tk.Canvas(hero_shell, height=164, bg="#100A20", bd=0, highlightthickness=0)
+        hero.pack(fill="x", padx=3, pady=3)
+>>>>>>> d6c42ccf0250b9a2cc05620da9f61e1c16b6f321
 
         def draw_hero(_event=None):
             hero.delete("all")
             w = max(hero.winfo_width(), 520)
+<<<<<<< HEAD
             for n, color in enumerate(("#141030", "#1C1442", "#261A55", "#332268")):
                 hero.create_rectangle(0, n * 43, w, n * 43 + 43, fill=color, outline="")
             rnd = random.Random(7)
@@ -4480,14 +4602,77 @@ class AuraLauncher:
                              font=("Segoe UI", 24, "bold"))
         hero.bind("<Configure>", draw_hero)
 
+=======
+            h = 164
+            hero.create_rectangle(0, 0, w, h, fill="#100A20", outline="")
+            for k, color in enumerate(("#1A1030", "#21133B", "#2B1850")):
+                hero.create_oval(w * .48 + k * 13, -100 - k * 9,
+                                 w * .98 + k * 18, 220 + k * 9,
+                                 fill=color, outline="")
+            hero.create_rectangle(0, 0, w, 4, fill="#6D3BC5", outline="")
+            hero.create_text(26, 25, anchor="w", text="AURA CLIENT",
+                             fill="#B99BFF", font=("Segoe UI", 9, "bold"))
+            hero.create_text(26, 59, anchor="w", text="ТВОЙ МИР.",
+                             fill="#FFFFFF", font=("Segoe UI", 23, "bold"))
+            hero.create_text(26, 88, anchor="w", text="ТВОИ ПРАВИЛА.",
+                             fill="#D8C8FF", font=("Segoe UI", 19, "bold"))
+            hero.create_text(28, 120, anchor="w",
+                             text="Fabric  •  Настройки  •  Aura Client",
+                             fill="#B9A9D8", font=("Segoe UI", 9))
+            cx, cy = int(w * .76), 80
+            for radius, color in ((43, "#392064"), (34, "#57318D"),
+                                  (25, "#8A5BE0"), (17, "#C3A4FF")):
+                hero.create_oval(cx-radius, cy-radius, cx+radius, cy+radius,
+                                 fill=color, outline="")
+            hero.create_oval(cx-8, cy-8, cx+8, cy+8, fill="#F0E6FF", outline="")
+            ex, ey = int(w * .90), 91
+            hero.create_rectangle(ex-17, ey-43, ex+17, ey-9,
+                                  fill="#080710", outline="#5A3B8C", width=2)
+            hero.create_rectangle(ex-13, ey-31, ex-4, ey-28, fill="#D8B7FF", outline="")
+            hero.create_rectangle(ex+4, ey-31, ex+13, ey-28, fill="#D8B7FF", outline="")
+            hero.create_rectangle(ex-11, ey-7, ex+11, ey+39,
+                                  fill="#090812", outline="#4C3278", width=2)
+            hero.create_rectangle(ex-24, ey-5, ex-12, ey+30, fill="#090812", outline="#4C3278")
+            hero.create_rectangle(ex+12, ey-5, ex+24, ey+30, fill="#090812", outline="#4C3278")
+            hero.create_rectangle(ex-10, ey+37, ex-2, ey+58, fill="#090812", outline="#4C3278")
+            hero.create_rectangle(ex+2, ey+37, ex+10, ey+58, fill="#090812", outline="#4C3278")
+            hero.create_text(w-22, 20, anchor="e", text="MINECRAFT  •  FABRIC",
+                             fill="#A99BC8", font=("Segoe UI", 8, "bold"))
+        hero.bind("<Configure>", draw_hero)
+
+        version_card = self._rounded_surface(page, fill="#17102A", outline="#65449A",
+                                              base=PAGE_BG, radius=14)
+        version_card.pack(fill="x", padx=24, pady=(0, 9))
+        version_row = tk.Frame(version_card, bg="#17102A")
+        version_row.pack(fill="x", padx=14, pady=10)
+        version_info = tk.Frame(version_row, bg="#17102A")
+        version_info.pack(side="left", fill="x", expand=True)
+        tk.Label(version_info, text="MINECRAFT  ·  ВЕРСИЯ",
+                 font=("Segoe UI", 9, "bold"), fg="#D4BEFF",
+                 bg="#17102A").pack(anchor="w")
+        tk.Label(version_info, text="Профиль запуска  •  Fabric",
+                 font=("Segoe UI", 8), fg="#A99BC8",
+                 bg="#17102A").pack(anchor="w", pady=(2, 0))
+        self.home_version_combo = AuraCombo(
+            version_row, textvariable=self.mc_ver_var, values=MC_VERSIONS,
+            state="readonly", width=13, font=("Segoe UI", 10))
+        self.home_version_combo.pack(side="right", ipady=3)
+        self.home_version_combo.bind("<<ComboboxSelected>>", self._change_mc_version)
+
+>>>>>>> d6c42ccf0250b9a2cc05620da9f61e1c16b6f321
         perf_section = tk.Frame(page, bg=PAGE_BG)
         perf_section.pack(fill="x", padx=24, pady=(0, 8))
         tk.Label(perf_section, text="РЕЖИМ ПРОИЗВОДИТЕЛЬНОСТИ",
                  font=("Segoe UI", 9, "bold"), fg="#C7A9FF", bg=PAGE_BG).pack(anchor="w", pady=(0, 5))
         self.home_perf_buttons = tk.Frame(perf_section, bg=PAGE_BG)
         self.home_perf_buttons.pack(fill="x")
+<<<<<<< HEAD
         for col in range(4):
             self.home_perf_buttons.grid_columnconfigure(col, weight=1, uniform="perf")
+=======
+        self.home_perf_buttons.grid_columnconfigure(0, weight=1, uniform="perf")
+        self.home_perf_buttons.grid_columnconfigure(1, weight=1, uniform="perf")
+>>>>>>> d6c42ccf0250b9a2cc05620da9f61e1c16b6f321
         self.home_perf_controls = []
         perf_choices = (
             ("🚀  Максимальная", "Максимальная производительность"),
@@ -4499,13 +4684,21 @@ class AuraLauncher:
             control = self._small_button(
                 self.home_perf_buttons, title,
                 lambda value=mode: self._choose_home_performance(value),
+<<<<<<< HEAD
                 bg="#181A2C", pady=2, font=("Segoe UI", 8)
             )
             control.grid(row=0, column=index, sticky="ew", padx=3)
+=======
+                bg="#211638", pady=8
+            )
+            control.grid(row=index // 2, column=index % 2, sticky="ew",
+                         padx=3, pady=3)
+>>>>>>> d6c42ccf0250b9a2cc05620da9f61e1c16b6f321
             self.home_perf_controls.append((control, mode))
         self._refresh_home_perf_buttons()
 
         # Компактная карточка новостей и обновлений Aura на главном экране.
+<<<<<<< HEAD
         news = self._rounded_surface(page, fill="#141626", outline="#262941",
                                      base=PAGE_BG, radius=14)
         news.pack(fill="x", padx=24, pady=(0, 9))
@@ -4555,6 +4748,94 @@ class AuraLauncher:
                            lambda: self.show_page("profile"),
                            bg="#2A2140").pack(side="right")
 
+=======
+        news = self._rounded_surface(page, fill="#17102A", outline="#65449A",
+                                     base=PAGE_BG, radius=14)
+        news.pack(fill="x", padx=24, pady=(0, 9))
+        news_row = tk.Frame(news, bg="#17102A")
+        news_row.pack(fill="x", padx=14, pady=10)
+        news_text = tk.Frame(news_row, bg="#17102A")
+        news_text.pack(side="left", fill="x", expand=True)
+        tk.Label(news_text, text="✦  НОВОСТИ И ОБНОВЛЕНИЯ AURA",
+                 font=("Segoe UI", 9, "bold"), fg="#D4BEFF",
+                 bg="#17102A").pack(anchor="w")
+        tk.Label(news_text, text="27.12.2026  •  ОБНОВЛЕНИЕ ЛАУНЧЕРА",
+                 font=("Segoe UI", 7, "bold"), fg="#A78BFA",
+                 bg="#17102A").pack(anchor="w", pady=(5, 1))
+        tk.Label(news_text, text="Обновлены карточки аккаунта, версии и режимов производительности.",
+                 font=("Segoe UI", 8), fg="#C4B8DA",
+                 bg="#17102A", wraplength=390, justify="left").pack(anchor="w")
+        tk.Label(news_text, text="Следи за новыми версиями и изменениями проекта.",
+                 font=("Segoe UI", 8), fg="#8F86B8",
+                 bg="#17102A").pack(anchor="w", pady=(3, 0))
+        self._small_button(news_row, "Проверить", self.check_updates,
+                           bg="#39245E").pack(side="right", padx=(8, 0))
+
+        # Карточка текущего аккаунта с переходом к существующему менеджеру.
+        account_card = self._rounded_surface(page, fill="#17102A", outline="#65449A",
+                                             base=PAGE_BG, radius=14)
+        account_card.pack(fill="x", padx=24, pady=(0, 9))
+        account_row = tk.Frame(account_card, bg="#17102A")
+        account_row.pack(fill="x", padx=14, pady=10)
+        self.home_account_avatar = tk.Label(
+            account_row, text="A", width=3, height=2,
+            font=("Segoe UI", 12, "bold"), fg="#E4D7FF", bg="#302052")
+        self.home_account_avatar.pack(side="left", padx=(0, 10))
+        account_info = tk.Frame(account_row, bg="#17102A")
+        account_info.pack(side="left", fill="x", expand=True)
+        tk.Label(account_info, text="АКТИВНЫЙ АККАУНТ",
+                 font=("Segoe UI", 8, "bold"), fg="#B99BFF",
+                 bg="#17102A").pack(anchor="w")
+        self.home_account_name = tk.Label(
+            account_info, text="Загрузка аккаунта...",
+            font=("Segoe UI", 10, "bold"), fg="#FFFFFF", bg="#17102A")
+        self.home_account_name.pack(anchor="w", pady=(2, 0))
+        self.home_account_type = tk.Label(
+            account_info, text="", font=("Segoe UI", 8),
+            fg="#A99BC8", bg="#17102A")
+        self.home_account_type.pack(anchor="w")
+        self._small_button(account_row, "Управление",
+                           lambda: self.show_page("profile"),
+                           bg="#39245E").pack(side="right")
+
+        friends = self._rounded_surface(page, fill="#17102A", outline="#56358C",
+                                        base=PAGE_BG, radius=14)
+        friends.pack(fill="x", padx=24, pady=(0, 9))
+        friends_row = tk.Frame(friends, bg="#17102A")
+        friends_row.pack(fill="x", padx=14, pady=10)
+        friends_text = tk.Frame(friends_row, bg="#17102A")
+        friends_text.pack(side="left", fill="x", expand=True)
+        tk.Label(friends_text, text="♧  ДРУЗЬЯ",
+                 font=("Segoe UI", 9, "bold"), fg="#C7A9FF", bg="#17102A").pack(anchor="w")
+        tk.Label(friends_text, text="Добавляй игроков по никнейму и храни свой список друзей.",
+                 font=("Segoe UI", 8), fg="#A99BC8", bg="#17102A").pack(anchor="w", pady=(2, 0))
+        self._small_button(friends_row, "＋  Добавить друга",
+                           lambda: self._nav("friends"), bg="#302052").pack(side="right")
+
+        launch_area = tk.Frame(page, bg=PAGE_BG)
+        launch_area.pack(fill="x", padx=24, pady=(5, 4))
+        launch_heading = tk.Frame(launch_area, bg=PAGE_BG)
+        launch_heading.pack(fill="x", pady=(0, 7))
+        tk.Label(launch_heading, text="ГОТОВ К ИГРЕ?",
+                 font=("Segoe UI", 9, "bold"), fg="#D9C8FF",
+                 bg=PAGE_BG).pack(side="left")
+        tk.Label(launch_heading, text="AURA  •  FABRIC",
+                 font=("Segoe UI", 8, "bold"), fg="#9D7BE8",
+                 bg=PAGE_BG).pack(side="right")
+        self.btn_glow = self._rounded_surface(launch_area, fill="#8B5CF6",
+                                               outline="#D2BFFF", base=PAGE_BG, radius=18)
+        self.btn_glow.pack(fill="x")
+        self.play_btn = Button(
+            self.btn_glow, text="▶   ЗАПУСТИТЬ MINECRAFT",
+            font=("Segoe UI", 14, "bold"), bg="#8B5CF6", fg="#FFFFFF",
+            activebackground="#A78BFA", activeforeground="#FFFFFF",
+            relief="flat", padx=20, pady=15, cursor="hand2",
+            command=self.launch_game)
+        self.play_btn.pack(fill="x", padx=4, pady=4)
+        tk.Label(page, text="AURA CLIENT   •   ВАШ МИР НАЧИНАЕТСЯ ЗДЕСЬ",
+                 font=("Segoe UI", 8, "bold"), fg="#756493",
+                 bg=PAGE_BG).pack(pady=(5, 2))
+>>>>>>> d6c42ccf0250b9a2cc05620da9f61e1c16b6f321
         return page
 
     # ---------------- дополнительные инструменты Aura ----------------
@@ -4629,9 +4910,15 @@ class AuraLauncher:
 
     def _save_launcher_theme(self, _event=None):
         theme = self.launcher_theme_var.get()
+<<<<<<< HEAD
         colors = {"Фиолетовая": "#B05CEB", "Синяя": "#3978F6",
                   "Бирюзовая": "#16A6A1", "Розовая": "#D14D9B"}
         self._save_extra_settings({"theme": theme, "theme_accent": colors.get(theme, "#B05CEB")})
+=======
+        colors = {"Фиолетовая": "#783CFF", "Синяя": "#3978F6",
+                  "Бирюзовая": "#16A6A1", "Розовая": "#D14D9B"}
+        self._save_extra_settings({"theme": theme, "theme_accent": colors.get(theme, "#783CFF")})
+>>>>>>> d6c42ccf0250b9a2cc05620da9f61e1c16b6f321
         self._set_status(f"Тема «{theme}» сохранена. Полное применение темы будет расширено в следующем этапе.", "#4ADE80")
 
     def open_screenshots_folder(self):
@@ -5183,7 +5470,11 @@ class AuraLauncher:
         for key, widgets in getattr(self, "mod_card_widgets", {}).items():
             frame = widgets.get("frame")
             if frame is not None:
+<<<<<<< HEAD
                 frame.config(highlightbackground="#B05CEB" if key == slug else "#38285D",
+=======
+                frame.config(highlightbackground="#8B5CF6" if key == slug else "#38285D",
+>>>>>>> d6c42ccf0250b9a2cc05620da9f61e1c16b6f321
                              highlightthickness=2 if key == slug else 1)
 
     def _install_mod_card(self, slug):
@@ -5285,7 +5576,11 @@ class AuraLauncher:
             actions.pack(side="right", padx=10, pady=8)
             self._small_button(actions, "Открыть",
                                lambda saved=dict(item): self._open_favorite(saved),
+<<<<<<< HEAD
                                bg="#262941").pack(side="left", padx=(0, 6))
+=======
+                               bg="#39265F").pack(side="left", padx=(0, 6))
+>>>>>>> d6c42ccf0250b9a2cc05620da9f61e1c16b6f321
             self._small_button(actions, "Установить",
                                lambda saved=dict(item): self._open_favorite(saved, install=True),
                                bg="#6B32E8").pack(side="left", padx=(0, 6))
@@ -5341,7 +5636,11 @@ class AuraLauncher:
             downloads = f"{int(hit.get('downloads', 0)):,}".replace(",", " ")
             icon = self.mod_icon_refs.get(slug) or self.mod_icon_placeholders.get(slug)
             card = tk.Frame(self.mod_cards_inner, bg="#171329", highlightthickness=1,
+<<<<<<< HEAD
                             highlightbackground="#B05CEB" if self.mod_tree.selection() and self.mod_tree.selection()[0] == slug else "#38285D")
+=======
+                            highlightbackground="#8B5CF6" if self.mod_tree.selection() and self.mod_tree.selection()[0] == slug else "#38285D")
+>>>>>>> d6c42ccf0250b9a2cc05620da9f61e1c16b6f321
             card.grid(row=index // columns, column=index % columns, sticky="nsew",
                       padx=6, pady=6)
             self.mod_cards_inner.grid_columnconfigure(index % columns, weight=1, uniform="modcards")
@@ -5599,8 +5898,13 @@ class AuraLauncher:
         photo=tk.PhotoImage(width=36,height=36)
         photo.put("#24183B",to=(0,0,36,36))
         photo.put("#62439A",to=(2,2,34,4))
+<<<<<<< HEAD
         photo.put("#262941",to=(2,32,34,34))
         photo.put("#B05CEB",to=(5,9,31,27))
+=======
+        photo.put("#39265F",to=(2,32,34,34))
+        photo.put("#8B5CF6",to=(5,9,31,27))
+>>>>>>> d6c42ccf0250b9a2cc05620da9f61e1c16b6f321
         photo.put("#C4A5FF",to=(9,13,27,23))
         return photo
 
@@ -6137,9 +6441,15 @@ class AuraLauncher:
             canvas.create_oval(orb_x - radius, orb_y - radius, orb_x + radius, orb_y + radius,
                                fill=color, outline="", stipple="gray50")
         canvas.create_oval(orb_x - 20, orb_y - 20, orb_x + 20, orb_y + 20,
+<<<<<<< HEAD
                            fill="#C76DF5", outline="#D8CCFF", width=2)
         canvas.create_oval(orb_x - 92, orb_y - 30, orb_x + 92, orb_y + 30,
                            outline="#B05CEB", width=2)
+=======
+                           fill="#A78BFA", outline="#D8CCFF", width=2)
+        canvas.create_oval(orb_x - 92, orb_y - 30, orb_x + 92, orb_y + 30,
+                           outline="#8B5CF6", width=2)
+>>>>>>> d6c42ccf0250b9a2cc05620da9f61e1c16b6f321
         canvas.create_oval(orb_x - 102, orb_y - 42, orb_x + 102, orb_y + 42,
                            outline="#493477", width=1)
         cx = SIDEBAR_W + (width - SIDEBAR_W) // 2
@@ -6208,7 +6518,11 @@ class AuraLauncher:
 
     def animate_pulse(self):
         if self.is_low_pc_mode.get() or self.performance_mode == "battery":
+<<<<<<< HEAD
             self.btn_glow._aura_set_fill("#B05CEB")
+=======
+            self.btn_glow._aura_set_fill("#783CFF")
+>>>>>>> d6c42ccf0250b9a2cc05620da9f61e1c16b6f321
             self.root.after(1000, self.animate_pulse)
             return
 

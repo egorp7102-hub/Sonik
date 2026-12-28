@@ -15,13 +15,25 @@ import net.minecraft.world.LightType;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.HashMap;
+import java.util.Map;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
 
 /** HUD для 1.21.4. Те же элементы и настройки, что и в версии для 1.21.11. */
 public final class Hud {
     private static final int WHITE = 0xFFFFFFFF;
-    private static final int PANEL = 0x90100E22;
+    private static int panelColor() {
+        int[] colors = {0xFF7A5CFF, 0xFF4C8CFF, 0xFFFF5C9A, 0xFF2EE08A, 0xFFFFC04C};
+        int color = AuraClient.config.customHudColor >= 0
+                ? AuraClient.config.customHudColor
+                : colors[Math.floorMod(AuraClient.config.hudColor, colors.length)];
+        return 0x90000000 | (color & 0x00FFFFFF);
+    }
 
     public static final String[] ELEMENTS = {"info", "keys", "armor", "items", "effects"};
+    public static final Map<String, int[]> BOUNDS = new HashMap<>();
+    public static boolean editing;
     private static final float[][] DEFAULTS = {{0.01f, 0.02f}, {0.01f, 0.32f}, {0.01f, 0.62f}, {0.90f, 0.62f}, {0.74f, 0.30f}};
 
     public static Config.Pos position(String id) {
@@ -34,10 +46,14 @@ public final class Hud {
     }
 
     /** Закруглённая плашка из прямоугольников. */
+    /** Плашка с мягко закруглёнными углами. */
     public static void pill(DrawContext c, int x, int y, int w, int h, int color) {
-        c.fill(x + 2, y, x + w - 2, y + h, color);
-        c.fill(x, y + 2, x + w, y + h - 2, color);
-        c.fill(x + 1, y + 1, x + w - 1, y + h - 1, color);
+        if (w <= 0 || h <= 0) return;
+        int radius = Math.min(4, Math.min(w / 2, h / 2));
+        for (int row = 0; row < h; row++) {
+            int inset = row < radius ? radius - row : (row >= h - radius ? row - (h - radius) + 1 : 0);
+            c.fill(x + inset, y + row, x + w - inset, y + row + 1, color);
+        }
     }
 
     /** Цветовой фильтр экрана и затемнение по краям. */
@@ -66,6 +82,7 @@ public final class Hud {
         MinecraftClient client = MinecraftClient.getInstance();
         if (client.player == null || client.options.hudHidden) return;
         Config config = AuraClient.config;
+        topBar(context, client);
         for (String id : ELEMENTS) {
             Config.Pos pos = position(id);
             float scale = Math.max(10, Math.min(100, pos.scale)) / 100f;
@@ -84,9 +101,74 @@ public final class Hud {
                 case "items" -> items(context, client, config);
                 default -> effects(context, client, config);
             }
+            int[] size = elementSize(id, client, config);
+            if (editing && size[1] == 0) {
+                size = new int[]{70, 16};
+                pill(context, 0, 0, 70, 16, panelColor());
+                context.drawTextWithShadow(client.textRenderer, id, 4, 4, WHITE);
+            }
             matrices.pop();
+            BOUNDS.put(id, new int[]{x, y, Math.max(8, (int) (size[0] * scale)),
+                    Math.max(size[1] > 0 ? 4 : 0, (int) (size[1] * scale))});
         }
         center(context, client, config);
+    }
+
+    private static int[] elementSize(String id, MinecraftClient client, Config config) {
+        return switch (id) {
+            case "info" -> {
+                int lines = (config.fps ? 1 : 0) + (config.coords ? 1 : 0) + (config.ping ? 1 : 0)
+                        + (config.lightLevel ? 2 : 0);
+                yield new int[]{Math.max(70, client.textRenderer.getWidth("XYZ: -000 -000 -000") + 8), lines * 14};
+            }
+            case "keys" -> config.keys ? new int[]{74, 58} : new int[]{0, 0};
+            case "armor" -> config.armor ? new int[]{44, 72} : new int[]{0, 0};
+            case "items" -> config.items ? new int[]{44, 90} : new int[]{0, 0};
+            default -> config.effects ? new int[]{140, Math.max(14, client.player.getStatusEffects().size() * 14)} : new int[]{0, 0};
+        };
+    }
+
+    public static int[] topBarBounds(MinecraftClient client, int screenWidth) {
+        if (!AuraClient.config.topBar || client.player == null) return new int[]{0, 0, 0, 0};
+        int ping = 0;
+        if (AuraClient.config.topBarPing && client.getNetworkHandler() != null) {
+            PlayerListEntry entry = client.getNetworkHandler().getPlayerListEntry(client.player.getUuid());
+            if (entry != null) ping = entry.getLatency();
+        }
+        Config cfg = AuraClient.config;
+        List<String> parts = new ArrayList<>();
+        if (cfg.topBarName) parts.add("Aura Client");
+        if (cfg.topBarPing && client.getNetworkHandler() != null) parts.add(ping + " ms");
+        if (cfg.topBarFps) parts.add(client.getCurrentFps() + " FPS");
+        if (cfg.topBarTime) parts.add(LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm")));
+        int w = client.textRenderer.getWidth(String.join("  /  ", parts)) + 34;
+        return new int[]{(screenWidth - w) / 2, 4, w, 20};
+    }
+
+    public static boolean isTopBarHit(MinecraftClient client, int screenWidth, double mouseX, double mouseY) {
+        int[] b = topBarBounds(client, screenWidth);
+        return b[2] > 0 && mouseX >= b[0] && mouseX <= b[0] + b[2]
+                && mouseY >= b[1] && mouseY <= b[1] + b[3];
+    }
+
+    private static void topBar(DrawContext context, MinecraftClient client) {
+        if (!AuraClient.config.topBar || client.player == null) return;
+        int[] b = topBarBounds(client, context.getScaledWindowWidth());
+        Config cfg = AuraClient.config;
+        int ping = 0;
+        if (cfg.topBarPing && client.getNetworkHandler() != null) {
+            PlayerListEntry entry = client.getNetworkHandler().getPlayerListEntry(client.player.getUuid());
+            if (entry != null) ping = entry.getLatency();
+        }
+        List<String> parts = new ArrayList<>();
+        if (cfg.topBarName) parts.add("Aura Client");
+        if (cfg.topBarPing && client.getNetworkHandler() != null) parts.add(ping + " ms");
+        if (cfg.topBarFps) parts.add(client.getCurrentFps() + " FPS");
+        if (cfg.topBarTime) parts.add(LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm")));
+        pill(context, b[0], b[1], b[2], b[3], 0xE0121022);
+        pill(context, b[0] + 4, b[1] + 3, 14, 14, 0xFF8A5CFF);
+        context.drawTextWithShadow(client.textRenderer, "A", b[0] + 9, b[1] + 6, WHITE);
+        context.drawTextWithShadow(client.textRenderer, String.join("  /  ", parts), b[0] + 24, b[1] + 6, 0xFFE8E4FF);
     }
 
     private static void info(DrawContext context, MinecraftClient client, Config config) {
@@ -107,7 +189,7 @@ public final class Hud {
         int y = 2;
         for (String text : lines) {
             int w = client.textRenderer.getWidth(text) + 6;
-            context.fill(0, y - 2, w, y + 10, PANEL);
+            pill(context, 0, y - 2, w, 12, panelColor());
             context.drawTextWithShadow(client.textRenderer, text, 3, y, WHITE);
             y += 14;
         }
@@ -152,7 +234,7 @@ public final class Hud {
                     : String.format("%d:%02d", effect.getDuration() / 1200, effect.getDuration() / 20 % 60);
             String text = name + " " + (effect.getAmplifier() + 1) + "  " + time;
             int w = client.textRenderer.getWidth(text) + 6;
-            context.fill(0, y - 2, w, y + 10, PANEL);
+            pill(context, 0, y - 2, w, 12, panelColor());
             context.drawTextWithShadow(client.textRenderer, text, 3, y, WHITE);
             y += 14;
         }
@@ -166,8 +248,8 @@ public final class Hud {
         int y = height - 52;
         float saturation = client.player.getHungerManager().getSaturationLevel();
         if (config.saturation) {
-            context.fill(x, y, x + 81, y + 3, PANEL);
-            context.fill(x, y, x + (int) (81 * Math.min(saturation, 20f) / 20f), y + 3, 0xFFFFC928);
+            pill(context, x, y, 81, 3, panelColor());
+            pill(context, x, y, (int) (81 * Math.min(saturation, 20f) / 20f), 3, 0xFFFFC928);
             context.drawTextWithShadow(client.textRenderer, String.format("%.1f", saturation), x + 85, y - 3, 0xFFFFD95A);
         }
         FoodComponent food = client.player.getMainHandStack().get(DataComponentTypes.FOOD);

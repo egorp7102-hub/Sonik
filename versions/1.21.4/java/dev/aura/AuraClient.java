@@ -22,6 +22,7 @@ public class AuraClient implements ClientModInitializer {
     private static KeyBinding menuKey;
     private static KeyBinding freelookKey;
     private static Perspective previousPerspective;
+    private boolean rightMouseDown;
 
     @Override
     public void onInitializeClient() {
@@ -45,10 +46,20 @@ public class AuraClient implements ClientModInitializer {
     }
 
     private void tick(MinecraftClient client) {
+        boolean rightDown = GLFW.glfwGetMouseButton(client.getWindow().getHandle(), GLFW.GLFW_MOUSE_BUTTON_RIGHT) == GLFW.GLFW_PRESS;
+        if (rightDown && !rightMouseDown && config.topBar && client.player != null && client.currentScreen == null) {
+            var window = client.getWindow();
+            double mx = client.mouse.getX() * window.getScaledWidth() / (double) window.getWidth();
+            double my = client.mouse.getY() * window.getScaledHeight() / (double) window.getHeight();
+            if (Hud.isTopBarHit(client, window.getScaledWidth(), mx, my)) {
+                client.setScreen(new TopBarSettingsScreen());
+            }
+        }
+        rightMouseDown = rightDown;
         while (menuKey.wasPressed()) {
             if (client.currentScreen == null) client.setScreen(new AuraScreen());
         }
-        boolean wanted = freelookKey.isPressed() && client.player != null && client.currentScreen == null;
+        boolean wanted = config.freelookEnabled && freelookKey.isPressed() && client.player != null && client.currentScreen == null;
         if (wanted && !freelook) {
             previousPerspective = client.options.getPerspective();
             lookYaw = client.player.getYaw();

@@ -39,7 +39,7 @@ public final class AutoFps {
             }
         } else {
             // возвращаем эффекты только если FPS с запасом выше порога, иначе они будут мигать
-            high = fps > limit * 2 ? high + 1 : 0;
+            high = fps > limit + 15 ? high + 1 : 0;
             if (high >= 10) {
                 lite = false;
                 low = high = 0;
@@ -49,6 +49,7 @@ public final class AutoFps {
     }
 
     private static void note(MinecraftClient client, String text) {
+        if (!AuraClient.config.notifications) return;
         try {
             client.inGameHud.setOverlayMessage(Text.literal(text), false);
         } catch (Throwable ignored) {

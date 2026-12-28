@@ -4,24 +4,26 @@ import com.google.gson.Gson;
 import net.fabricmc.loader.api.FabricLoader;
 
 import java.io.IOException;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 
 public class Config {
-    public boolean fps = true;
-    public boolean coords = true;
-    public boolean ping = true;
-    public boolean keys = true;
-    public boolean armor = true;
+    public boolean fps = false;
+    public boolean coords = false;
+    public boolean ping = false;
+    public boolean keys = false;
+    public boolean armor = false;
     public int crosshair = 0;   // 0 обычный, 1 точка, 2 крест, 3 квадрат
     public int hat = 0;        // 0 нет, 1 цилиндр, 2 корона, 3 колпак мага, 4 кошачьи уши, 5 рога
     public int wings = 0;      // 0 нет, 1 ангел, 2 демон, 3 аура
     public boolean marker = true;      // рамка вокруг игрока, которого ударил
     public boolean targetHud = true;
-    public boolean items = true;       // счётчик тотемов, яблок, стрел
-    public boolean effects = true;
-    public boolean saturation = true;
-    public boolean foodPreview = true;
+    public boolean items = false;       // счётчик тотемов, яблок, стрел
+    public boolean effects = false;
+    public boolean saturation = false;
+    public boolean foodPreview = false;
     public int markerColor = 0;
     public int hitParticles = 0;       // 0 нет, 1 сердца, 2 искры, 3 криты
     public int screenTone = 0;        // 0 обычный, 1 тёплый, 2 холодный, 3 фиолетовый, 4 закат
@@ -96,6 +98,7 @@ public class Config {
     public boolean trajectory = false;
     public boolean pickupFlash = false;
     public boolean friends = true;
+    public boolean freelookEnabled = true; // разрешить свободную камеру на Left Alt
     public boolean autoFps = true;    // сам отключать тяжёлые эффекты при низком FPS
     public int autoFpsLimit = 2;      // порог: 0 это 30, 1 это 45, 2 это 60, 3 это 90 FPS
     public int swingAnim = 0;         // анимация меча: 0 обычная, 1 слэш, 2 рубящий, 3 тычок, 4 вращение, 5 как в старых версиях
@@ -103,8 +106,12 @@ public class Config {
     public int hitAnim = 1;           // 0 нет, 1 кольцо, 2 осколки, 3 разрез, 4 звезда, 5 спираль, 6 сердечки, 7 молния
     public int petType = 0;           // 0 нет, см. Pets.NAMES
     public boolean snowCloud = false; // новогоднее облако со снегом над головой
-    public boolean targetCard = true; // карточка с именем и сердцами того, кого бьёшь
-    public boolean topBar = true;     // верхняя плашка: название, пинг, FPS, время
+    public boolean targetCard = false; // карточка с именем и сердцами того, кого бьёшь
+    public boolean topBar = true;     // верхняя плашка
+    public boolean topBarName = true;
+    public boolean topBarPing = true;
+    public boolean topBarFps = true;
+    public boolean topBarTime = true;
     public boolean durability = true; // прочность предмета и брони у прицела
     public boolean keySounds = false; // звуки нажатия клавиш и мыши
     public int keySoundVolume = 3;    // 1..5
@@ -115,13 +122,18 @@ public class Config {
     public boolean marks = true;
     public java.util.List<Mark> markList = new java.util.ArrayList<>();
     public boolean customTitle = true; // главное меню Aura вместо ванильного
-    public boolean potionsHud = true;  // список эффектов слева
+    public boolean potionsHud = false;  // список эффектов слева
     public boolean hotkeysHud = false; // список клавиш Aura слева
     public boolean noFireOverlay = false;
     public int petSize = 100;
     public int menuTheme = 0;         // см. AuraScreen.THEMES
+    public int menuAccent = 0;        // цвет акцента меню
+    public int hudColor = 0;          // цвет панелей HUD
+    public int customMenuColor = -1;  // пользовательский RGB цвет меню, -1 = цвет темы
+    public int customHudColor = -1;   // пользовательский RGB цвет HUD, -1 = цвет темы
+    public boolean notifications = true; // уведомления Aura при изменении настроек
     public boolean nameHealth = true; // здоровье у ника игроков рядом
-    public boolean nearby = true;     // список игроков рядом
+    public boolean nearby = false;     // список игроков рядом
     public int nearbyRange = 70;
 
     public static class Mark {
@@ -157,9 +169,21 @@ public class Config {
     }
 
     public void save() {
+        Path temporary = FILE.resolveSibling(FILE.getFileName() + ".tmp");
         try {
-            Files.writeString(FILE, new Gson().toJson(this));
+            Files.createDirectories(FILE.getParent());
+            Files.writeString(temporary, new Gson().toJson(this));
+            try {
+                Files.move(temporary, FILE, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } catch (AtomicMoveNotSupportedException ignored) {
+                Files.move(temporary, FILE, StandardCopyOption.REPLACE_EXISTING);
+            }
         } catch (IOException e) {
+            try {
+                Files.deleteIfExists(temporary);
+            } catch (IOException cleanupError) {
+                e.addSuppressed(cleanupError);
+            }
             System.err.println("Aura: не удалось сохранить настройки: " + e);
         }
     }
