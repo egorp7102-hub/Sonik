@@ -23,8 +23,13 @@ public final class Config {
     public boolean auraParticles = false;
     public boolean hitParticles = true;
     public boolean hitSound = false;
-    public boolean smoothBoot = false;
-    public boolean dynamicCrosshair = false;
+    // The legacy 1.16.5 build intentionally contains only the requested subset.
+    public boolean appleSkin = true;
+    public boolean dynamicLights = false;
+    public boolean smoothChat = true;
+    public boolean smoothScrolling = true;
+    public boolean smoothHud = true;
+    public boolean smoothSwapping = true;
     public boolean minimap = false;
 
     public static Config load() {
