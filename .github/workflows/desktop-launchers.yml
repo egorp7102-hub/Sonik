@@ -55,6 +55,9 @@ jobs:
           test "$(find launcher -maxdepth 1 -type f -name 'aura-client-*.jar' | wc -l)" -eq 2
           ls -lh launcher/aura-client-*.jar
 
+      - name: Run archive safety and recovery tests
+        run: python -m unittest discover -s launcher -p "test_*.py" -v
+
       - name: Validate launcher and bundled mods
         run: |
           python -c "from pathlib import Path; compile(Path('launcher/AuraLauncher.pyw').read_text(encoding='utf-8'), 'AuraLauncher.pyw', 'exec')"
