@@ -15,6 +15,7 @@ import threading
 import time
 import uuid
 import zipfile
+from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
@@ -24,6 +25,9 @@ MAX_BACKUP_BYTES = 1024 * 1024 * 1024
 MAX_BACKUP_ENTRIES = 50000
 MAX_BACKUP_UNPACKED = 2 * 1024 * 1024 * 1024
 MAX_BACKUP_FILE = 512 * 1024 * 1024
+MAX_BACKUPS_PER_ACCOUNT = 100
+MAX_BACKUP_STORAGE_PER_ACCOUNT = 10 * 1024 * 1024 * 1024
+MAX_SETTINGS_PER_ACCOUNT = 500
 SESSION_SECONDS = 30 * 24 * 60 * 60
 PASSWORD_MIN = 12
 USERNAME_RE = re.compile(r"^[A-Za-z0-9_.-]{3,24}$")
@@ -120,12 +124,16 @@ class CloudStore:
         self.db_path = self.data_dir / "aura-cloud.sqlite3"
         self._init_db()
 
+    @contextmanager
     def connect(self):
         db = sqlite3.connect(self.db_path, timeout=20)
         db.row_factory = sqlite3.Row
         db.execute("PRAGMA foreign_keys = ON")
         db.execute("PRAGMA busy_timeout = 20000")
-        return db
+        try:
+            yield db
+        finally:
+            db.close()
 
     def _init_db(self):
         with self.connect() as db:
@@ -299,6 +307,13 @@ class CloudStore:
                 VALUES(?,?,?,?,?,?,?,?)
             """, (snapshot_id, account_id, device_id, str(device_name)[:80], mc_version,
                   payload, digest, created))
+            db.execute("""
+                DELETE FROM settings_snapshots
+                WHERE account_id=? AND id NOT IN (
+                    SELECT id FROM settings_snapshots WHERE account_id=?
+                    ORDER BY created_at DESC,id DESC LIMIT ?
+                )
+            """, (account_id, account_id, MAX_SETTINGS_PER_ACCOUNT))
         return {"id": snapshot_id, "createdAt": created, "sha256": digest}
 
     def list_settings(self, account_id: int, limit: int = 50) -> list[dict]:
@@ -346,6 +361,16 @@ class CloudStore:
                    name: str, temp_path: Path, size: int, digest: str) -> dict:
         if not isinstance(device_id, str) or not DEVICE_RE.fullmatch(device_id):
             raise ApiError(400, "Некорректный идентификатор устройства")
+        with self.connect() as db:
+            current = db.execute(
+                "SELECT COUNT(*) AS count, COALESCE(SUM(size),0) AS total FROM backups WHERE account_id=?",
+                (account_id,),
+            ).fetchone()
+        if current["count"] >= MAX_BACKUPS_PER_ACCOUNT:
+            raise ApiError(413, f"Можно хранить не более {MAX_BACKUPS_PER_ACCOUNT} ZIP-копий на аккаунт")
+        if current["total"] + size > MAX_BACKUP_STORAGE_PER_ACCOUNT:
+            raise ApiError(413, "Хранилище резервных копий аккаунта заполнено (лимит 10 ГБ)")
+
         backup_id = uuid.uuid4().hex
         folder = self.backup_dir / str(account_id)
         folder.mkdir(parents=True, exist_ok=True)
