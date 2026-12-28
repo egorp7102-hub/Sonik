@@ -134,7 +134,7 @@ def _side_rounded_points(width, height, radius, steps=16):
 
 
 class AuraButton(tk.Canvas):
-    """Canvas-кнопка Aura со скруглёнными углами."""
+    """Canvas-кнопка Aura с прямоугольными углами."""
 
     def __init__(self, master=None, **kw):
         self._text = kw.pop("text", "")
@@ -196,14 +196,12 @@ class AuraButton(tk.Canvas):
         self.delete("aura-button")
         w = max(2, self.winfo_width(), int(float(super().cget("width"))))
         h = max(2, self.winfo_height(), int(float(super().cget("height"))))
-        r = min(12, max(5, h//3), w//4)
-        pts = _side_rounded_points(w, h, r)
         fill = self._active_bg if (self._hover or self._pressed) else self._bg
         fg = self._active_fg if self._hover else self._fg
         if self._state == "disabled":
             fill, fg = "#292536", "#777184"
-        self.create_polygon(pts, smooth=False, fill=fill,
-                            outline=self._outline, width=1, tags="aura-button")
+        self.create_rectangle(0, 0, w - 1, h - 1, fill=fill,
+                              outline=self._outline, width=1, tags="aura-button")
         self.create_text(w/2, h/2, text=self._text, font=self._font, fill=fg, tags="aura-button")
 
     def configure(self, cnf=None, **kw):
@@ -263,11 +261,9 @@ class AuraEntry(tk.Frame):
 
     def _redraw(self, color="#39285F"):
         w,h=max(2,self.winfo_width()),max(2,self.winfo_height())
-        r=min(11,h//3,w//5)
-        pts = _side_rounded_points(w, h, r)
         self.surface.delete("field")
-        self.surface.create_polygon(pts, smooth=False, fill=self._fill,
-                                    outline=color,width=1,tags="field")
+        self.surface.create_rectangle(0, 0, w - 1, h - 1, fill=self._fill,
+                                      outline=color, width=1, tags="field")
 
     def get(self): return self.entry.get()
     def insert(self,index,value): return self.entry.insert(index,value)
@@ -297,11 +293,9 @@ class AuraCombo(tk.Frame):
 
     def _redraw(self,color="#39285F"):
         w,h=max(2,self.winfo_width()),max(2,self.winfo_height())
-        r=min(11,h//3,w//5)
-        pts = _side_rounded_points(w, h, r)
         self.surface.delete("field")
-        self.surface.create_polygon(pts, smooth=False, fill="#0B0E15",
-                                    outline=color,width=1,tags="field")
+        self.surface.create_rectangle(0, 0, w - 1, h - 1, fill="#0B0E15",
+                                      outline=color, width=1, tags="field")
 
     def bind(self,sequence=None,func=None,add=None): return self.combo.bind(sequence,func,add)
     def configure(self,cnf=None,**kw): return self.combo.configure(cnf,**kw)
@@ -354,12 +348,11 @@ class AuraCheckbutton(tk.Frame):
         selected = bool(self.variable.get())
         fill = self.select_color if selected else "#171326"
         outline = "#B99BFF" if selected else "#55456F"
-        points = [5, 1, 17, 1, 21, 5, 21, 17, 17, 21, 5, 21, 1, 17, 1, 5]
-        self.indicator.create_polygon(points, smooth=True, splinesteps=12,
-                                      fill=fill, outline=outline, width=1, tags="check")
+        self.indicator.create_rectangle(1, 1, 21, 21, fill=fill,
+                                         outline=outline, width=1, tags="check")
         if selected:
             self.indicator.create_line(6, 11, 9, 14, 16, 7, fill="#FFFFFF",
-                                       width=2, capstyle="round", joinstyle="round", tags="check")
+                                       width=2, capstyle="butt", joinstyle="miter", tags="check")
         self.label.configure(fg=("#D9C9FF" if self._hovered else self.fg)
                              if self.state != "disabled" else "#777184")
 
@@ -5687,8 +5680,8 @@ class AuraLauncher:
         status_card.pack(fill="x", padx=22, pady=(0, 10))
         self._caption(status_card, "СОСТОЯНИЕ ЛАУНЧЕРА").pack(anchor="w", padx=18, pady=(12, 5))
         self.about_status_label = tk.Label(
-            status_card, text="Статус: Ожидание запуска",
-            font=("Segoe UI", 9, "bold"), fg=SUBTEXT_COLOR, bg=CARD_BG)
+            status_card, text=self.status_label.cget("text"),
+            font=("Segoe UI", 9, "bold"), fg=self.status_label.cget("fg"), bg=CARD_BG)
         self.about_status_label.pack(anchor="w", padx=18, pady=(0, 5))
         version_row = tk.Frame(status_card, bg=CARD_BG)
         version_row.pack(fill="x", padx=18, pady=(0, 12))
