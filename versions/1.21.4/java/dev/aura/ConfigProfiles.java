@@ -69,6 +69,86 @@ public final class ConfigProfiles {
         }
     }
 
+
+    /** Папка обмена переносимыми настройками: её содержимое можно скопировать на другой ПК. */
+    private static final Path TRANSFER = ROOT.resolve("aura-transfer");
+
+    public static Path transferFolder() throws IOException {
+        Files.createDirectories(TRANSFER);
+        return TRANSFER;
+    }
+
+    public static Path exportCurrentSettings() throws IOException {
+        Files.createDirectories(TRANSFER);
+        String stamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss-SSS"));
+        Path file = TRANSFER.resolve("aura-export-" + stamp + ".json");
+        Path temporary = file.resolveSibling(file.getFileName() + ".tmp");
+        Files.writeString(temporary, GSON.toJson(AuraClient.config), java.nio.charset.StandardCharsets.UTF_8);
+        try {
+            Files.move(temporary, file, java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                    java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+        } catch (java.nio.file.AtomicMoveNotSupportedException ignored) {
+            Files.move(temporary, file, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        }
+        return file;
+    }
+
+    public static Path latestTransfer() throws IOException {
+        if (!Files.isDirectory(TRANSFER)) return null;
+        try (Stream<Path> files = Files.list(TRANSFER)) {
+            return files.filter(Files::isRegularFile)
+                    .filter(p -> p.getFileName().toString().startsWith("aura-export-")
+                            && p.getFileName().toString().endsWith(".json"))
+                    .max(Comparator.comparingLong(p -> {
+                        try { return Files.getLastModifiedTime(p).toMillis(); }
+                        catch (IOException ignored) { return 0L; }
+                    }))
+                    .orElse(null);
+        }
+    }
+
+    /** Импортирует только экспорт Aura из папки обмена и предварительно страхует текущие настройки. */
+    public static boolean importTransfer(Path file) throws IOException {
+        if (file == null || !Files.isRegularFile(file)
+                || !TRANSFER.toAbsolutePath().normalize().equals(
+                        file.toAbsolutePath().normalize().getParent())
+                || !file.getFileName().toString().startsWith("aura-export-")
+                || !file.getFileName().toString().endsWith(".json")) {
+            throw new IOException("помести файл экспорта Aura в папку config/aura-transfer");
+        }
+
+        com.google.gson.JsonElement element;
+        try {
+            element = com.google.gson.JsonParser.parseString(
+                    Files.readString(file, java.nio.charset.StandardCharsets.UTF_8));
+        } catch (RuntimeException e) {
+            throw new IOException("файл экспорта повреждён", e);
+        }
+        if (!element.isJsonObject()) throw new IOException("файл не содержит настройки Aura");
+        com.google.gson.JsonObject json = element.getAsJsonObject();
+        if (!json.has("fps") && !json.has("marker") && !json.has("crosshairRows")
+                && !json.has("menuTheme") && !json.has("minimap")) {
+            throw new IOException("это не файл настроек Aura");
+        }
+
+        Config imported;
+        try {
+            imported = GSON.fromJson(json, Config.class);
+        } catch (RuntimeException e) {
+            throw new IOException("не удалось прочитать настройки Aura", e);
+        }
+        if (imported == null) throw new IOException("файл настроек пустой");
+        if (imported.crosshairRows == null || imported.crosshairRows.length != 15) {
+            imported.crosshairRows = Config.defaultCrosshair();
+        }
+
+        // Сохраняем текущие настройки в локальный архив до замены.
+        createBackup();
+        AuraClient.config = imported;
+        AuraClient.config.save();
+        return true;
+    }
+
     private static Path profilePath(int slot) {
         return PROFILES.resolve("profile-" + Math.max(1, Math.min(4, slot)) + ".json");
     }

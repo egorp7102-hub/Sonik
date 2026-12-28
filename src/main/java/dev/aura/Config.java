@@ -199,34 +199,111 @@ public class Config {
     }
 
     private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("aura.json");
+    private static final Path BACKUP_FILE = FILE.resolveSibling("aura.json.bak");
+    private static final Path BROKEN_FILE = FILE.resolveSibling("aura.json.broken");
+
+    private static Config readConfig(Path path) throws IOException {
+        String raw = Files.readString(path);
+        com.google.gson.JsonElement json;
+        try {
+            json = com.google.gson.JsonParser.parseString(raw);
+        } catch (RuntimeException e) {
+            throw new IOException("повреждённый JSON", e);
+        }
+        if (!json.isJsonObject()) throw new IOException("корень файла настроек не является объектом");
+        com.google.gson.JsonObject object = json.getAsJsonObject();
+        if (!object.has("fps") && !object.has("coords") && !object.has("crosshair")
+                && !object.has("marker") && !object.has("minimap") && !object.has("menuTheme")) {
+            throw new IOException("файл не похож на настройки Aura");
+        }
+        Config config = new Gson().fromJson(object, Config.class);
+        if (config == null) throw new IOException("файл настроек пустой");
+        if (config.crosshairRows == null || config.crosshairRows.length != 15) {
+            config.crosshairRows = defaultCrosshair();
+        }
+        return config;
+    }
+
+    private static void moveReplace(Path source, Path target) throws IOException {
+        try {
+            Files.move(source, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } catch (AtomicMoveNotSupportedException ignored) {
+            Files.move(source, target, StandardCopyOption.REPLACE_EXISTING);
+        }
+    }
+
+    private static void preserveBroken(Path path) {
+        try {
+            Files.copy(path, BROKEN_FILE, StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException e) {
+            System.err.println("Aura: не удалось сохранить повреждённый файл " + path + ": " + e);
+        }
+    }
 
     public static Config load() {
+        if (!Files.isRegularFile(FILE)) {
+            if (Files.isRegularFile(BACKUP_FILE)) {
+                try {
+                    Config restored = readConfig(BACKUP_FILE);
+                    Path temp = FILE.resolveSibling(FILE.getFileName() + ".restore.tmp");
+                    Files.createDirectories(FILE.getParent());
+                    Files.copy(BACKUP_FILE, temp, StandardCopyOption.REPLACE_EXISTING);
+                    moveReplace(temp, FILE);
+                    System.err.println("Aura: настройки восстановлены из aura.json.bak");
+                    return restored;
+                } catch (IOException | RuntimeException e) {
+                    preserveBroken(BACKUP_FILE);
+                    System.err.println("Aura: резервная копия настроек недоступна: " + e);
+                }
+            }
+            return new Config();
+        }
+
         try {
-            Config config = new Gson().fromJson(Files.readString(FILE), Config.class);
-            if (config == null) return new Config();
-            if (config.crosshairRows == null || config.crosshairRows.length != 15) config.crosshairRows = defaultCrosshair();
-            return config;
-        } catch (IOException | RuntimeException e) {
+            return readConfig(FILE);
+        } catch (IOException | RuntimeException primaryError) {
+            preserveBroken(FILE);
+            if (Files.isRegularFile(BACKUP_FILE)) {
+                try {
+                    Config restored = readConfig(BACKUP_FILE);
+                    Path temp = FILE.resolveSibling(FILE.getFileName() + ".restore.tmp");
+                    Files.createDirectories(FILE.getParent());
+                    Files.copy(BACKUP_FILE, temp, StandardCopyOption.REPLACE_EXISTING);
+                    moveReplace(temp, FILE);
+                    System.err.println("Aura: повреждённый aura.json сохранён как aura.json.broken; настройки восстановлены из копии");
+                    return restored;
+                } catch (IOException | RuntimeException backupError) {
+                    preserveBroken(BACKUP_FILE);
+                    System.err.println("Aura: не удалось прочитать резервную копию: " + backupError);
+                }
+            } else {
+                System.err.println("Aura: aura.json повреждён, резервной копии нет: " + primaryError);
+            }
             return new Config();
         }
     }
 
     public void save() {
         Path temporary = FILE.resolveSibling(FILE.getFileName() + ".tmp");
+        Path backupTemporary = BACKUP_FILE.resolveSibling(BACKUP_FILE.getFileName() + ".tmp");
         try {
             Files.createDirectories(FILE.getParent());
             Files.writeString(temporary, new Gson().toJson(this));
-            try {
-                Files.move(temporary, FILE, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-            } catch (AtomicMoveNotSupportedException ignored) {
-                Files.move(temporary, FILE, StandardCopyOption.REPLACE_EXISTING);
+
+            // Перед заменой текущего файла сохраняем последнюю исправную версию.
+            if (Files.isRegularFile(FILE)) {
+                try {
+                    readConfig(FILE);
+                    Files.copy(FILE, backupTemporary, StandardCopyOption.REPLACE_EXISTING);
+                    moveReplace(backupTemporary, BACKUP_FILE);
+                } catch (IOException | RuntimeException invalidCurrent) {
+                    preserveBroken(FILE);
+                }
             }
+            moveReplace(temporary, FILE);
         } catch (IOException e) {
-            try {
-                Files.deleteIfExists(temporary);
-            } catch (IOException cleanupError) {
-                e.addSuppressed(cleanupError);
-            }
+            try { Files.deleteIfExists(temporary); } catch (IOException cleanupError) { e.addSuppressed(cleanupError); }
+            try { Files.deleteIfExists(backupTemporary); } catch (IOException cleanupError) { e.addSuppressed(cleanupError); }
             System.err.println("Aura: не удалось сохранить настройки: " + e);
         }
     }

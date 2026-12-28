@@ -1,6 +1,5 @@
 package dev.aura;
 
-import com.google.gson.Gson;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.ConfirmScreen;
@@ -10,28 +9,24 @@ import net.minecraft.text.Text;
 import net.minecraft.util.Util;
 
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
-import java.util.Comparator;
 import java.util.List;
-import java.util.stream.Stream;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 
-/**
- * Aura Cloud preparation screen.
- * Until an authenticated cloud service is configured, snapshots remain local
- * and are stored in the Minecraft config directory.
- */
+/** Aura Cloud: shared, versioned settings snapshots on the Aura server or provider drive. */
 public final class AuraCloudScreen extends Screen {
-    private static final Gson GSON = new Gson();
     private static final DateTimeFormatter DATE =
             DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm").withZone(ZoneId.systemDefault());
     private final Screen parent;
-    private final Path cloudFolder = FabricLoader.getInstance().getConfigDir().resolve("aura-cloud");
-    private List<Path> snapshots = List.of();
-    private String status = "Облачный сервер пока не подключён";
+    private List<AuraCloudSync.Snapshot> snapshots = List.of();
+    private String status = "Настройки Aura Cloud";
+    private String connection = "Проверка подключения...";
+    private int localCount;
+    private int cloudCount;
+    private boolean busy;
 
     public AuraCloudScreen(Screen parent) {
         super(Text.literal("Aura Cloud"));
@@ -47,86 +42,149 @@ public final class AuraCloudScreen extends Screen {
                 .dimensions(center - 154, y, 150, 22).build());
         addDrawableChild(ButtonWidget.builder(Text.literal("Восстановить последнюю"), b -> confirmRestore())
                 .dimensions(center + 4, y, 150, 22).build());
-        addDrawableChild(ButtonWidget.builder(Text.literal("Открыть папку"), b ->
-                Util.getOperatingSystem().open(cloudFolder.toFile()))
-                .dimensions(center - 154, y + 30, 150, 22).build());
-        addDrawableChild(ButtonWidget.builder(Text.literal("Обновить список"), b -> {
-            refresh();
-            clearAndInit();
-        }).dimensions(center + 4, y + 30, 150, 22).build());
+        addDrawableChild(ButtonWidget.builder(Text.literal("Открыть папку"), b -> {
+            try {
+                Util.getOperatingSystem().open(AuraCloudSync.openFolder().toFile());
+            } catch (IOException | RuntimeException e) {
+                status = "Не удалось открыть папку: " + e.getMessage();
+            }
+        }).dimensions(center - 154, y + 30, 150, 22).build());
+        addDrawableChild(ButtonWidget.builder(Text.literal("Обновить список"), b -> refresh())
+                .dimensions(center + 4, y + 30, 150, 22).build());
         addDrawableChild(ButtonWidget.builder(Text.literal("Назад"), b -> client.setScreen(parent))
                 .dimensions(center - 75, height - 30, 150, 20).build());
     }
 
-
     private void createSnapshot() {
-        try {
-            Files.createDirectories(cloudFolder);
-            String stamp = java.time.LocalDateTime.now()
-                    .format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"));
-            Path file = cloudFolder.resolve("aura-cloud-" + stamp + ".json");
-            Files.writeString(file, GSON.toJson(AuraClient.config));
-            status = "Копия сохранена: " + file.getFileName();
-            refresh();
-        } catch (IOException e) {
-            status = "Не удалось создать копию: " + e.getMessage();
-        }
+        if (busy) return;
+        busy = true;
+        status = "Создаю копию настроек...";
+        String version = FabricLoader.getInstance().getModContainer("minecraft")
+                .map(container -> container.getMetadata().getVersion().getFriendlyString())
+                .orElse("unknown");
+        Config current = AuraClient.config;
+        CompletableFuture.supplyAsync(() -> {
+            try {
+                return AuraCloudSync.createSnapshot(current, version);
+            } catch (IOException e) {
+                throw new CompletionException(e);
+            }
+        }).whenComplete((snapshot, error) -> client.execute(() -> {
+            busy = false;
+            if (error != null) {
+                status = "Не удалось создать копию: " + errorMessage(error);
+                return;
+            }
+            if (snapshot.remoteServer) {
+                status = "Копия сохранена на сервере Aura Cloud";
+            } else if (snapshot.cloud) {
+                status = "Копия сохранена в папке облачного диска";
+            } else {
+                status = "Копия сохранена локально. Войди в облако через Aura Launcher";
+            }
+            loadSnapshots(null);
+        }));
     }
 
     private void confirmRestore() {
-        Path latest = latestSnapshot();
-        if (latest == null) {
-            status = "Сохранённых копий пока нет";
-            return;
-        }
-        client.setScreen(new ConfirmScreen(confirmed -> {
-            if (confirmed) restore(latest);
-            client.setScreen(this);
-        }, Text.literal("Восстановить настройки Aura?"),
-                Text.literal("Текущие настройки будут заменены копией " + latest.getFileName()),
-                Text.literal("Восстановить"), Text.literal("Отмена")));
-    }
-
-    private void restore(Path file) {
-        try {
-            Config restored = GSON.fromJson(Files.readString(file), Config.class);
-            if (restored == null) {
-                status = "Файл копии пустой или повреждён";
+        if (busy) return;
+        busy = true;
+        status = "Ищу последнюю облачную копию...";
+        CompletableFuture.supplyAsync(() -> {
+            try {
+                return AuraCloudSync.latestSnapshot();
+            } catch (IOException e) {
+                throw new CompletionException(e);
+            }
+        }).whenComplete((latest, error) -> client.execute(() -> {
+            busy = false;
+            if (error != null) {
+                status = "Не удалось проверить копии: " + errorMessage(error);
                 return;
             }
-            if (restored.crosshairRows == null || restored.crosshairRows.length != 15) {
-                restored.crosshairRows = Config.defaultCrosshair();
+            if (latest == null) {
+                status = "Сохранённых копий пока нет";
+                return;
+            }
+            String source = latest.remoteServer ? "с сервера Aura Cloud"
+                    : latest.cloud ? "из папки облачного диска" : "с этого компьютера";
+            String device = latest.deviceName == null ? "Aura Device" : latest.deviceName;
+            String details = source + " • " + device + " • " + latest.minecraftVersion
+                    + " • " + DATE.format(Instant.ofEpochMilli(latest.createdAt));
+            client.setScreen(new ConfirmScreen(confirmed -> {
+                if (client == null) return;
+                client.setScreen(this);
+                if (confirmed) restore(latest);
+            }, Text.literal("Восстановить настройки Aura?"),
+                    Text.literal("Последняя копия: " + details
+                            + ". Текущие настройки сначала будут сохранены."),
+                    Text.literal("Восстановить"), Text.literal("Отмена")));
+        }));
+    }
+
+    private void restore(AuraCloudSync.Snapshot snapshot) {
+        if (busy) return;
+        busy = true;
+        status = "Загружаю настройки из облака...";
+        CompletableFuture.supplyAsync(() -> {
+            try {
+                ConfigProfiles.createBackup();
+                return AuraCloudSync.configFromSnapshot(snapshot);
+            } catch (IOException e) {
+                throw new CompletionException(e);
+            }
+        }).whenComplete((restored, error) -> client.execute(() -> {
+            busy = false;
+            if (error != null) {
+                status = "Ошибка восстановления: " + errorMessage(error);
+                return;
             }
             AuraClient.config = restored;
             AuraClient.config.save();
-            status = "Настройки восстановлены из " + file.getFileName();
-        } catch (IOException | RuntimeException e) {
-            status = "Ошибка восстановления: " + e.getMessage();
-        }
+            status = snapshot.remoteServer
+                    ? "Настройки восстановлены с сервера Aura Cloud"
+                    : snapshot.cloud
+                        ? "Настройки восстановлены из папки облака"
+                        : "Настройки восстановлены из локальной копии";
+            loadSnapshots(null);
+        }));
     }
 
     private void refresh() {
-        try {
-            Files.createDirectories(cloudFolder);
-            try (Stream<Path> files = Files.list(cloudFolder)) {
-                snapshots = files.filter(Files::isRegularFile)
-                        .filter(p -> p.getFileName().toString().endsWith(".json"))
-                        .sorted(Comparator.comparingLong(this::modified).reversed())
-                        .toList();
+        if (busy) return;
+        status = "Обновляю список облачных копий...";
+        loadSnapshots("Список облачных копий обновлён");
+    }
+
+    private void loadSnapshots(String successStatus) {
+        if (busy) return;
+        busy = true;
+        connection = AuraCloudSync.connectionDescription();
+        localCount = AuraCloudSync.localSnapshotCount();
+        CompletableFuture.supplyAsync(() -> {
+            try {
+                return AuraCloudSync.snapshots();
+            } catch (IOException e) {
+                throw new CompletionException(e);
             }
-        } catch (IOException e) {
-            snapshots = List.of();
-            status = "Не удалось прочитать папку Aura Cloud";
+        }).whenComplete((loaded, error) -> client.execute(() -> {
+            busy = false;
+            if (error != null) {
+                status = "Не удалось обновить копии: " + errorMessage(error);
+                return;
+            }
+            snapshots = loaded;
+            cloudCount = (int) loaded.stream().filter(item -> item.cloud).count();
+            if (successStatus != null) status = successStatus;
+        }));
+    }
+
+    private static String errorMessage(Throwable error) {
+        Throwable current = error;
+        while (current instanceof CompletionException && current.getCause() != null) {
+            current = current.getCause();
         }
-    }
-
-    private Path latestSnapshot() {
-        return snapshots.isEmpty() ? null : snapshots.get(0);
-    }
-
-    private long modified(Path path) {
-        try { return Files.getLastModifiedTime(path).toMillis(); }
-        catch (IOException ignored) { return 0L; }
+        return current.getMessage() == null ? current.getClass().getSimpleName() : current.getMessage();
     }
 
     @Override
@@ -137,20 +195,28 @@ public final class AuraCloudScreen extends Screen {
         context.drawCenteredTextWithShadow(textRenderer, "AURA CLOUD", width / 2, 34, 0xFFFFFFFF);
         context.drawCenteredTextWithShadow(textRenderer,
                 "Резервные копии настроек Aura", width / 2, 49, 0xFFBDB5E8);
-        context.drawCenteredTextWithShadow(textRenderer, status, width / 2, height / 2 - 65, 0xFFBDB5E8);
-
-        context.drawCenteredTextWithShadow(textRenderer, "Локальные копии: " + snapshots.size(),
+        context.drawCenteredTextWithShadow(textRenderer,
+                textRenderer.trimToWidth(connection, width - 64),
+                width / 2, height / 2 - 78, AuraCloudSync.isConnected() ? 0xFF80E0A0 : 0xFFFFC978);
+        context.drawCenteredTextWithShadow(textRenderer,
+                textRenderer.trimToWidth(status, width - 64),
+                width / 2, height / 2 - 62, 0xFFBDB5E8);
+        context.drawCenteredTextWithShadow(textRenderer,
+                "Локально: " + localCount + "   •   В облаке: " + cloudCount,
                 width / 2, height / 2 + 16, 0xFFFFFFFF);
         int shown = Math.min(3, snapshots.size());
         for (int i = 0; i < shown; i++) {
-            Path file = snapshots.get(i);
-            String line = file.getFileName() + "  •  " + DATE.format(Instant.ofEpochMilli(modified(file)));
+            AuraCloudSync.Snapshot snapshot = snapshots.get(i);
+            String source = snapshot.remoteServer ? "сервер" : snapshot.cloud ? "облако" : "локально";
+            String device = snapshot.deviceName == null ? "Aura Device" : snapshot.deviceName;
+            String line = source + " • " + device + " • " + snapshot.minecraftVersion
+                    + " • " + DATE.format(Instant.ofEpochMilli(snapshot.createdAt));
             context.drawCenteredTextWithShadow(textRenderer,
                     textRenderer.trimToWidth(line, width - 70), width / 2, height / 2 + 34 + i * 13,
                     0xFFAAA2D0);
         }
         context.drawCenteredTextWithShadow(textRenderer,
-                "Сейчас копии хранятся на этом устройстве; облачная синхронизация требует сервера.",
+                "Вход выполняется в Aura Launcher; игровой клиент использует защищённую сессию.",
                 width / 2, height - 48, 0xFFFFC978);
         super.render(context, mouseX, mouseY, delta);
     }

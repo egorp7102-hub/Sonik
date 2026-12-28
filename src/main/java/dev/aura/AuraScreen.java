@@ -351,7 +351,12 @@ public class AuraScreen extends Screen {
                 });
             }
             case 5 -> {
+                list(out, "Звук удара", "Локальный звук при атаке", new String[]{"выкл", "сильный удар", "критический удар", "слабый удар"}, () -> c.hitSound, v -> c.hitSound = v);
                 toggle(out, "Звуки интерфейса Aura", "Мягкий звук при уведомлениях и действиях меню", () -> c.uiSounds, () -> c.uiSounds = !c.uiSounds);
+                toggle(out, "Звуки клавиш и мыши", "Короткий звук при нажатии клавиш или кнопок мыши", () -> c.keySounds, () -> c.keySounds = !c.keySounds);
+                list(out, "Громкость звуков клавиш", "Пять уровней громкости", new String[]{"очень тихо", "тихо", "средне", "громко", "максимум"},
+                        () -> Math.max(0, Math.min(4, c.keySoundVolume - 1)),
+                        v -> c.keySoundVolume = v + 1);
                 volume(out, "Общая громкость", SoundCategory.MASTER);
                 volume(out, "Музыка", SoundCategory.MUSIC);
                 volume(out, "Блоки", SoundCategory.BLOCKS);
@@ -379,7 +384,7 @@ public class AuraScreen extends Screen {
                 open(out, "Буст FPS", "Дальность прорисовки, облака, тени", this::boost);
                 toggle(out, "Шалкер в подсказке", "Что лежит внутри шалкера", () -> c.shulkerTip, () -> c.shulkerTip = !c.shulkerTip);
                 open(out, "Профили настроек", "Сохраняй до четырёх наборов и возвращайся к ним позже", () -> client.setScreen(new ProfileScreen(this)));
-                open(out, "Aura Cloud", "Резервные копии и восстановление настроек; облачный сервер подключается отдельно", () -> client.setScreen(new AuraCloudScreen(this)));
+                open(out, "Aura Cloud", "Резервные копии и синхронизация настроек через OneDrive или Google Drive", () -> client.setScreen(new AuraCloudScreen(this)));
                 toggle(out, "Анимации меню", "Плавное появление меню и переходы между вкладками", () -> c.menuAnimations, () -> c.menuAnimations = !c.menuAnimations);
                 list(out, "Скорость анимаций", "Медленно, обычно или быстро", new String[]{"медленно", "обычно", "быстро"}, () -> c.animationSpeed, v -> c.animationSpeed = v);
                 toggle(out, "Уведомления Aura", "Показывать сообщения при изменении настроек и профилей", () -> c.notifications, () -> c.notifications = !c.notifications);

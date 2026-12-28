@@ -27,9 +27,42 @@ jobs:
             !build/libs/*-sources.jar
             !build/libs/*-dev.jar
 
+  mod_compat:
+    name: Aura Client compatibility build (${{ matrix.mc }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - mc: '1.16.5'
+            project_dir: 'versions/1.16.5'
+            # Loom 1.20.x itself runs on Java 25; the produced 1.16.5 mod bytecode remains Java 8.
+            java: '25'
+          - mc: '26.3'
+            project_dir: 'versions/26.3'
+            java: '25'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.9.4'
+      - name: Build Aura Client ${{ matrix.mc }}
+        run: gradle -p ${{ matrix.project_dir }} build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jar-${{ matrix.mc }}
+          path: |
+            ${{ matrix.project_dir }}/build/libs/aura-client-*.jar
+            !${{ matrix.project_dir }}/build/libs/*-sources.jar
+            !${{ matrix.project_dir }}/build/libs/*-dev.jar
+
   launcher:
-    needs: mod
-    if: ${{ !cancelled() }}
+    # Stable launcher packages only the fully built 1.21.x mods; experimental compatibility jars are separate artifacts.
+    needs: [mod]
     runs-on: windows-latest
     defaults:
       run:
@@ -38,7 +71,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          pattern: jar-*
+          pattern: jar-1.21.*
           merge-multiple: true
           path: launcher/jars
       - uses: actions/upload-artifact@v4
@@ -49,11 +82,15 @@ jobs:
         with:
           python-version: '3.13'
       - run: python -m pip install pyinstaller minecraft-launcher-lib certifi pillow
+      - name: Run archive safety and recovery tests
+        run: python -m unittest discover -s launcher -p "test_*.py" -v
+      - name: Run Aura Cloud API and client tests
+        run: python -m unittest discover -s cloud -p "test_*.py" -v
       - name: Validate launcher source and bundled mod jars
         run: |
           python -c "from pathlib import Path; compile(Path('launcher/AuraLauncher.pyw').read_text(encoding='utf-8'), 'AuraLauncher.pyw', 'exec')"
           test -s launcher/aura.ico
-          test "$(find launcher/jars -maxdepth 1 -type f -name '*.jar' | wc -l)" -ge 2
+          test "$(find launcher/jars -maxdepth 1 -type f -name '*.jar' | wc -l)" -eq 2
       - name: Build AuraClient.exe with every built mod jar inside
         working-directory: launcher
         run: |

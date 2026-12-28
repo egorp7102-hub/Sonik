@@ -5,13 +5,17 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.network.PlayerListEntry;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.entity.LivingEntity;
 import net.minecraft.item.ItemStack;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.FoodComponent;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.Items;
+import net.minecraft.client.render.entity.state.LivingEntityRenderState;
 import net.minecraft.world.LightType;
 import net.minecraft.registry.tag.BlockTags;
 import java.util.ArrayList;
@@ -252,35 +256,48 @@ public final class Hud {
         minimapCacheWorldTime = worldTime;
     }
 
-    /** Возвращает ванильную иконку-голову для мини-карты. */
-    private static ItemStack minimapHead(net.minecraft.entity.Entity entity) {
-        ItemStack head;
-        if (entity instanceof PlayerEntity player) {
-            head = new ItemStack(Items.PLAYER_HEAD);
-            head.set(DataComponentTypes.PROFILE,
-                    net.minecraft.component.type.ProfileComponent.ofStatic(player.getGameProfile()));
-            return head;
-        }
-
-        String type = entity.getType().toString().toLowerCase();
-        // Используем настоящие ванильные черепа там, где Minecraft предоставляет их.
-        if (type.contains("creeper")) {
-            head = new ItemStack(Items.CREEPER_HEAD);
-        } else if (type.contains("wither_skeleton")) {
-            head = new ItemStack(Items.WITHER_SKELETON_SKULL);
-        } else if (type.contains("skeleton") || type.contains("stray") || type.contains("bogged")) {
-            head = new ItemStack(Items.SKELETON_SKULL);
-        } else if (type.contains("zombie") || type.contains("husk") || type.contains("drowned")) {
-            head = new ItemStack(Items.ZOMBIE_HEAD);
-        } else if (type.contains("piglin")) {
-            head = new ItemStack(Items.PIGLIN_HEAD);
-        } else if (type.contains("ender_dragon")) {
-            head = new ItemStack(Items.DRAGON_HEAD);
-        } else {
-            // Для мобов без отдельного ванильного черепа пока используем нейтральную заглушку.
-            head = new ItemStack(Items.ZOMBIE_HEAD);
-        }
+    /** Возвращает настоящий скин-череп игрока для мини-карты. */
+    private static ItemStack minimapPlayerHead(PlayerEntity player) {
+        ItemStack head = new ItemStack(Items.PLAYER_HEAD);
+        head.set(DataComponentTypes.PROFILE,
+                net.minecraft.component.type.ProfileComponent.ofStatic(player.getGameProfile()));
         return head;
+    }
+
+    /**
+     * Рисует самого моба через его ванильный EntityRenderer.
+     * Благодаря этому используются настоящие модель, текстура и вариант существа
+     * (например, окрас овцы или вариант волка), а не универсальная голова зомби.
+     */
+    private static void drawMinimapMob(DrawContext context, MinecraftClient client,
+                                       LivingEntity entity, int x, int y) {
+        try {
+            var renderer = client.getEntityRenderDispatcher().getRenderer(entity);
+            var state = renderer.getAndUpdateRenderState(entity, 1.0F);
+            if (state instanceof LivingEntityRenderState livingState) {
+                // Поворачиваем портрет к игроку, не меняя реальное направление моба в мире.
+                livingState.bodyYaw = 180.0F;
+                livingState.relativeHeadYaw = 0.0F;
+                livingState.pitch = 0.0F;
+            }
+
+            // Масштаб подбирается по ширине существа. Положение смещает верхнюю
+            // часть модели в центр окна, чтобы значок показывал морду/голову.
+            float iconScale = Math.max(18.0F, Math.min(36.0F,
+                    14.0F / Math.max(0.4F, entity.getWidth() * 0.7F)));
+            Vector3f translation = new Vector3f(0.0F, entity.getHeight() * 0.78F, 0.0F);
+            Quaternionf rotation = new Quaternionf().rotationZ((float) Math.PI);
+            Quaternionf camera = new Quaternionf().rotationX((float) Math.toRadians(10.0));
+            context.addEntity(state, iconScale, translation, rotation, camera,
+                    x, y, x + 16, y + 16);
+        } catch (RuntimeException exception) {
+            // Не подменяем неизвестного моба головой зомби, если его renderer
+            // не поддерживает предпросмотр: показываем короткую метку существа.
+            String name = entity.getName().getString();
+            String mark = name.isEmpty() ? "?" : name.substring(0, 1).toUpperCase();
+            context.drawCenteredTextWithShadow(client.textRenderer, mark,
+                    x + 8, y + 4, 0xFFFFFFFF);
+        }
     }
 
     /** Мини-карта местности с головами игроков и существ. */
@@ -521,7 +538,6 @@ public final class Hud {
                 double forward = -dx * sin + dz * cos, side = dx * cos + dz * sin;
                 int px = cx + (int)Math.round(side / range * (mapSize / 2.0 - 4));
                 int py = cy - (int)Math.round(forward / range * (mapSize / 2.0 - 4));
-                ItemStack head = minimapHead(entity);
                 // Разные цвета сразу показывают тип сущности; друзья выделены ярче.
                 boolean playerEntity = entity instanceof PlayerEntity;
                 boolean friend = entity instanceof PlayerEntity player
@@ -534,7 +550,11 @@ public final class Hud {
                         friend ? 0x5055DFFF : 0x30303030);
                 context.fill(px - 9, py - 9, px + 9, py + 9, markerColor);
                 context.fill(px - 8, py - 8, px + 8, py + 8, 0xF0181028);
-                context.drawItem(head, px - 8, py - 8);
+                if (entity instanceof PlayerEntity player) {
+                    context.drawItem(minimapPlayerHead(player), px - 8, py - 8);
+                } else {
+                    drawMinimapMob(context, client, (LivingEntity) entity, px - 8, py - 8);
+                }
 
                 // Имя сущности вместе с расстоянием помогает сразу понять, кто отмечен на карте.
                 int distance = (int) Math.round(Math.sqrt(dx * dx + dz * dz));
