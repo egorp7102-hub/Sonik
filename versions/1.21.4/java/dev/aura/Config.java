@@ -155,6 +155,7 @@ public class Config {
         return rows;
     }
 
+    private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("aura.json");
     private static final Path BACKUP_FILE = FILE.resolveSibling("aura.json.bak");
     private static final Path BROKEN_FILE = FILE.resolveSibling("aura.json.broken");
 
