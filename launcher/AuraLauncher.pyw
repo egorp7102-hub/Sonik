@@ -3511,14 +3511,77 @@ class AuraLauncher:
                     recovery_log.write(time.strftime("%Y-%m-%d %H:%M:%S") + " " + message + "\\n")
             except OSError:
                 pass
+        recovery_note = "Готов к запуску"
         if recovery["transactions"]:
-            return (
-                f"Готов к запуску. После прерывания автоматически восстановлено "
-                f"операций: {len(recovery['transactions'])}, файлов: {recovery['files']}."
+            recovery_note = (
+                f"После прерывания автоматически восстановлено операций: "
+                f"{len(recovery['transactions'])}, файлов: {recovery['files']}."
             )
-        if recovery["errors"]:
-            return "Готов к запуску. Не все аварийные копии удалось проверить; подробности в aura_recovery.log."
-        return "Готов к запуску"
+        elif recovery["errors"]:
+            recovery_note = (
+                "Не все аварийные копии удалось проверить; подробности в aura_recovery.log."
+            )
+
+        # На первом запуске автоматически загружаем выбранную версию Minecraft
+        # и подготавливаем Fabric. Для уже установленной игры повторной загрузки нет.
+        game_note = self._ensure_selected_game_ready()
+        return f"{recovery_note} {game_note}"
+
+    def _ensure_selected_game_ready(self):
+        """Автоматически устанавливает Minecraft и Fabric для выбранной версии."""
+        version = str(self.mc_ver or MC_VERSION).strip()
+        safe_version = re.sub(r"[^A-Za-z0-9._-]", "_", version)
+        marker = os.path.join(self.mc_dir, f".aura_setup_{safe_version}.done")
+        version_dir = os.path.join(self.mc_dir, "versions", version)
+        metadata_path = os.path.join(version_dir, f"{version}.json")
+        jar_path = os.path.join(version_dir, f"{version}.jar")
+
+        # Первый запуск этой версии: полная штатная установка проверит также
+        # библиотеки и ассеты, а не только основной client.jar.
+        if not os.path.isfile(marker) or not (
+            os.path.isfile(metadata_path) and os.path.isfile(jar_path)
+        ):
+            self.root.after(0, lambda: self._set_status(
+                f"Первая установка Minecraft {version}...", "#38BDF8"
+            ))
+            callback = self._progress_callback()
+            callback["setStatus"](f"Скачивание Minecraft {version}")
+            minecraft_launcher_lib.install.install_minecraft_version(
+                version, self.mc_dir, callback=callback
+            )
+
+        # Проверяем SHA-1 основного файла и восстанавливаем его, если он повреждён.
+        self._verify_base_game_files()
+
+        fabric_versions = [
+            item for item in self._installed_versions()
+            if self._is_fabric_for(item, version) and not self._loader_too_old(item)
+        ]
+        selected_fabric = None
+        for candidate in reversed(fabric_versions):
+            valid, _reason = self._verify_fabric_profile_files(candidate)
+            if valid:
+                selected_fabric = candidate
+                break
+
+        if selected_fabric is None:
+            self.root.after(0, lambda: self._set_status(
+                f"Установка Fabric для Minecraft {version}...", "#38BDF8"
+            ))
+            selected_fabric = self._install_fabric_files()
+            valid, reason = self._verify_fabric_profile_files(selected_fabric)
+            if not valid:
+                raise RuntimeError(f"Fabric не прошёл проверку после установки: {reason}")
+
+        # Маркер записывается только после успешной проверки игры и Fabric.
+        os.makedirs(self.mc_dir, exist_ok=True)
+        with open(marker, "w", encoding="utf-8") as marker_file:
+            marker_file.write(f"Minecraft {version}\\nFabric {selected_fabric}\\n")
+
+        self.root.after(0, lambda selected=selected_fabric: (
+            self._refresh_versions(), self.version_var.set(selected)
+        ))
+        return f"Minecraft {version} и Fabric готовы к запуску ({selected_fabric})."
 
     def _start_task(self, text, func, on_complete=None, on_error=None):
         """Выполняет долгую задачу в фоне и блокирует кнопки на это время."""
@@ -3843,6 +3906,7 @@ class AuraLauncher:
 
     def _install_fabric_files(self):
         callback = self._progress_callback()
+        callback["setStatus"](f"Установка Fabric {self.mc_ver}")
         minecraft_launcher_lib.install.install_minecraft_version(self.mc_ver, self.mc_dir, callback=callback)
         minecraft_launcher_lib.fabric.install_fabric(
             self.mc_ver, self.mc_dir, callback=callback, java=self._find_java(self.mc_ver)
