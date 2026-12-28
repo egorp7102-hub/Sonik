@@ -23,8 +23,8 @@ import uuid
 import zipfile
 import ssl
 from archive_safety import (
-    apply_file_transaction, normalize_relative_path, restore_file_transaction,
-    sha256_file, validate_zip_archive,
+    apply_file_transaction, normalize_relative_path, recover_prepared_transactions,
+    restore_file_transaction, sha256_file, validate_zip_archive,
 )
 
 try:
@@ -3477,6 +3477,19 @@ class AuraLauncher:
             self.root.after(0, self._refresh_modpack_lists)
 
         self.root.after(0, self._refresh_versions)
+
+        # Если приложение или ПК выключились во время импорта/восстановления,
+        # возвращаем файлы к состоянию из последней полной резервной копии.
+        recovery = recover_prepared_transactions(self.game_dir)
+        for error in recovery["errors"]:
+            print("Не удалось автоматически восстановить транзакцию Aura:", error)
+        if recovery["transactions"]:
+            return (
+                f"Готов к запуску. После прерывания автоматически восстановлено "
+                f"операций: {len(recovery['transactions'])}, файлов: {recovery['files']}."
+            )
+        if recovery["errors"]:
+            return "Готов к запуску. Не все аварийные копии удалось проверить; подробности в журнале."
         return "Готов к запуску"
 
     def _start_task(self, text, func, on_complete=None, on_error=None):
