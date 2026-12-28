@@ -15,6 +15,7 @@ import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.Items;
+import net.minecraft.client.render.entity.state.LivingEntityRenderState;
 import net.minecraft.world.LightType;
 import net.minecraft.registry.tag.BlockTags;
 import java.util.ArrayList;
@@ -273,13 +274,22 @@ public final class Hud {
         try {
             var renderer = client.getEntityRenderDispatcher().getRenderer(entity);
             var state = renderer.getAndUpdateRenderState(entity, 1.0F);
+            if (state instanceof LivingEntityRenderState livingState) {
+                // Поворачиваем портрет к игроку, не меняя реальное направление моба в мире.
+                livingState.bodyYaw = 180.0F;
+                livingState.relativeHeadYaw = 0.0F;
+                livingState.pitch = 0.0F;
+            }
 
-            // Фиксируем фронтальный ракурс. Окно ограничивает портрет квадратом и
-            // отсекает всё, что выходит за пределы значка мини-карты.
+            // Масштаб подбирается по ширине существа. Положение смещает верхнюю
+            // часть модели в центр окна, чтобы значок показывал морду/голову.
+            float iconScale = Math.max(18.0F, Math.min(36.0F,
+                    14.0F / Math.max(0.4F, entity.getWidth() * 0.7F)));
+            Vector3f translation = new Vector3f(0.0F, entity.getHeight() * 0.78F, 0.0F);
             Quaternionf rotation = new Quaternionf().rotationZ((float) Math.PI);
             Quaternionf camera = new Quaternionf().rotationX((float) Math.toRadians(10.0));
-            context.addEntity(state, 22.0F, new Vector3f(0.0F, 0.0F, 0.0F),
-                    rotation, camera, x, y, x + 16, y + 16);
+            context.addEntity(state, iconScale, translation, rotation, camera,
+                    x, y, x + 16, y + 16);
         } catch (RuntimeException exception) {
             // Не подменяем неизвестного моба головой зомби, если его renderer
             // не поддерживает предпросмотр: показываем короткую метку существа.
