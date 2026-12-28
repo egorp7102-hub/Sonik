@@ -5,10 +5,14 @@
   "client": [
     "GameRendererMixin",
     "InGameHudMixin",
-    "ChatHudMixin",\n    "HeldItemMixin",
+    "ChatHudMixin",
+    "HeldItemMixin",
     "CameraMixin",
     "EntityMixin",
-    "ItemPhysicsMixin"
+    "ItemPhysicsMixin",
+    "DynamicLightMixin",
+    "EntityRenderStateMixin",
+    "EntityFeaturesMixin"
   ],
   "injectors": {
     "defaultRequire": 0
