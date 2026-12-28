@@ -1,0 +1,140 @@
+package dev.aura;
+
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.component.DataComponentTypes;
+import net.minecraft.item.ItemStack;
+import net.minecraft.registry.Registries;
+import net.minecraft.screen.PlayerScreenHandler;
+import net.minecraft.screen.ScreenHandler;
+import net.minecraft.screen.slot.SlotActionType;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.Deque;
+import java.util.List;
+
+/** Client-side inventory sorting using normal vanilla slot-click actions. */
+public final class InventoryTools {
+    private static final Deque<Swap> PENDING = new ArrayDeque<>();
+    private static int activeSyncId = -1;
+    private static boolean sorting;
+
+    private InventoryTools() {}
+
+    private static final class Swap {
+        final int first;
+        final int second;
+        Swap(int first, int second) { this.first = first; this.second = second; }
+    }
+
+    /** Sorts main inventory and hotbar; equipment and offhand are not touched. */
+    public static void sort(MinecraftClient client) {
+        if (client == null || client.player == null || client.interactionManager == null) return;
+        if (sorting) {
+            Notifications.show(client, "Сортировка уже выполняется");
+            return;
+        }
+        ScreenHandler handler = client.player.currentScreenHandler;
+        if (!(handler instanceof PlayerScreenHandler) || handler.slots.size() < 46) {
+            Notifications.show(client, "Сначала закройте окно сундука");
+            return;
+        }
+        if (!handler.getCursorStack().isEmpty()) {
+            Notifications.show(client, "Сначала уберите предмет с курсора");
+            return;
+        }
+
+        int[] slotIds = new int[36];
+        List<String> current = new ArrayList<>(36);
+        int index = 0;
+        for (int slot = 10; slot <= 45; slot++) {
+            slotIds[index++] = slot;
+            current.add(sortKey(handler.slots.get(slot).getStack()));
+        }
+        List<String> desired = new ArrayList<>(current);
+        desired.sort(Comparator.naturalOrder());
+        PENDING.clear();
+
+        for (int target = 0; target < desired.size(); target++) {
+            String wanted = desired.get(target);
+            if (current.get(target).equals(wanted)) continue;
+            int found = -1;
+            for (int candidate = target + 1; candidate < current.size(); candidate++) {
+                if (current.get(candidate).equals(wanted)) {
+                    found = candidate;
+                    break;
+                }
+            }
+            if (found < 0) continue;
+            PENDING.addLast(new Swap(slotIds[target], slotIds[found]));
+            Collections.swap(current, target, found);
+        }
+
+        if (PENDING.isEmpty()) {
+            Notifications.show(client, "Инвентарь уже отсортирован");
+            return;
+        }
+        activeSyncId = handler.syncId;
+        sorting = true;
+        Notifications.show(client, "Сортировка инвентаря запущена");
+    }
+
+    /** Runs one swap each tick so clicks are not sent as one large burst. */
+    public static void tick(MinecraftClient client) {
+        if (!sorting) return;
+        if (client == null || client.player == null || client.interactionManager == null) {
+            cancel();
+            return;
+        }
+        ScreenHandler handler = client.player.currentScreenHandler;
+        if (!(handler instanceof PlayerScreenHandler) || handler.syncId != activeSyncId
+                || !handler.getCursorStack().isEmpty()) {
+            cancel();
+            Notifications.show(client, "Сортировка остановлена: окно инвентаря изменилось");
+            return;
+        }
+        Swap swap = PENDING.pollFirst();
+        if (swap == null) {
+            sorting = false;
+            activeSyncId = -1;
+            Notifications.show(client, "Инвентарь отсортирован");
+            return;
+        }
+        client.interactionManager.clickSlot(handler.syncId, swap.first, 0, SlotActionType.PICKUP, client.player);
+        client.interactionManager.clickSlot(handler.syncId, swap.second, 0, SlotActionType.PICKUP, client.player);
+        client.interactionManager.clickSlot(handler.syncId, swap.first, 0, SlotActionType.PICKUP, client.player);
+        if (PENDING.isEmpty()) {
+            sorting = false;
+            activeSyncId = -1;
+            Notifications.show(client, "Инвентарь отсортирован");
+        }
+    }
+
+    private static void cancel() {
+        PENDING.clear();
+        sorting = false;
+        activeSyncId = -1;
+    }
+
+    private static String sortKey(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) return "99:";
+        String id = Registries.ITEM.getId(stack.getItem()).getPath();
+        int group;
+        if (id.endsWith("_sword") || id.endsWith("_axe") || id.endsWith("_pickaxe")
+                || id.endsWith("_shovel") || id.endsWith("_hoe") || id.equals("trident")
+                || id.equals("bow") || id.equals("crossbow")) group = 0;
+        else if (id.endsWith("_helmet") || id.endsWith("_chestplate") || id.endsWith("_leggings")
+                || id.endsWith("_boots") || id.equals("elytra") || id.equals("shield")) group = 1;
+        else if (stack.get(DataComponentTypes.FOOD) != null || id.contains("potion")
+                || id.contains("golden_apple")) group = 2;
+        else if (id.contains("planks") || id.contains("stone") || id.contains("dirt")
+                || id.contains("deepslate") || id.contains("glass") || id.contains("wool")
+                || id.contains("concrete") || id.contains("terracotta")) group = 3;
+        else if (id.contains("ingot") || id.contains("nugget") || id.contains("ore")
+                || id.contains("gem") || id.contains("dust") || id.contains("raw_")) group = 4;
+        else group = 5;
+        return String.format(java.util.Locale.ROOT, "%02d:%s", group, id);
+    }
+}
