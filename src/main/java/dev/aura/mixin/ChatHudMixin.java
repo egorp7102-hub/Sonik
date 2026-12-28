@@ -46,8 +46,8 @@ public abstract class ChatHudMixin {
         if (progress >= 1.0f) return;
         float remaining = 1.0f - progress;
         float offset = remaining * remaining * 7.0f;
-        context.getMatrices().push();
-        context.getMatrices().translate(0.0f, offset, 0.0f);
+        context.getMatrices().pushMatrix();
+        context.getMatrices().translate(0.0f, offset);
         aura$chatPushed = true;
     }
 
@@ -57,7 +57,7 @@ public abstract class ChatHudMixin {
                                   int mouseX, int mouseY, boolean interactable, boolean expanded,
                                   CallbackInfo info) {
         if (aura$chatPushed) {
-            context.getMatrices().pop();
+            context.getMatrices().popMatrix();
             aura$chatPushed = false;
         }
     }
