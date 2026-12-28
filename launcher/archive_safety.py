@@ -184,7 +184,7 @@ def apply_file_transaction(game_root, staged_files, backup_parent, backup_label)
             entries.append(entry)
         manifest = {
             "format": 1, "kind": "aura-file-transaction", "state": "prepared",
-            "created": int(time.time()), "files": entries,
+            "created": int(time.time()), "created_ns": time.time_ns(), "files": entries,
         }
         _write_manifest(os.path.join(backup_root, MANIFEST_NAME), manifest)
     except Exception:
@@ -382,8 +382,11 @@ def recover_prepared_transactions(game_root):
                         if not isinstance(manifest, dict):
                             raise ValueError("неверный манифест")
                         if manifest.get("state") in ("prepared", "rollback_incomplete"):
+                            precise_created = manifest.get("created_ns")
+                            if not isinstance(precise_created, int) or precise_created < 0:
+                                precise_created = os.stat(manifest_path).st_mtime_ns
                             pending.append((
-                                int(manifest.get("created", 0)),
+                                precise_created,
                                 parent_name,
                                 entry.path,
                             ))
