@@ -5479,7 +5479,7 @@ class AuraLauncher:
             snapshot_path = None
             settings_error = None
             try:
-                device_id_path = os.path.join(DATA_DIR, "aura_cloud_device_id.txt")
+                device_id_path = os.path.join(self.game_dir, "config", "aura-cloud", "device-id")
                 snapshot_path = publish_settings_snapshot(
                     cloud_root, config_path, self.mc_ver, device_id_path
                 )
