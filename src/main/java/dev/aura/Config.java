@@ -28,6 +28,8 @@ public class Config {
     public boolean foodTooltip = true; // показатели еды в подсказке предмета (AppleSkin)
     public boolean dynamicCrosshair = false; // динамический разлёт прицела при движении и наведении
     public boolean dynamicLights = false; // локальное динамическое освещение от предметов в руках и рядом
+    public boolean entityTextures = false; // Aura-формат вариантов текстур существ, совместимый по назначению с ETF
+    public boolean entityModels = false; // Aura-формат простых масштабов моделей существ, ограниченная функция в духе EMF
     public boolean smoothBoot = false; // более низкий приоритет фоновых потоков загрузки ресурсов
     public boolean inventoryAutoRefill = false; // пополнять выбранный хотбар из основного инвентаря
     public boolean smoothScrolling = true;   // плавная прокрутка меню Aura
