@@ -246,6 +246,9 @@ public final class Hud {
     private static void center(DrawContext context, MinecraftClient client, Config config) {
         int width = context.getScaledWindowWidth();
         int height = context.getScaledWindowHeight();
+        int panelY = 28;
+        panelY += Island.potions(context, client, 6, panelY);
+        Island.hotkeys(context, client, 6, panelY);
         int x = width / 2 + 10;
         int y = height - 52;
         float saturation = client.player.getHungerManager().getSaturationLevel();
