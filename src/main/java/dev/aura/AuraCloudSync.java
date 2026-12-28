@@ -232,8 +232,15 @@ public final class AuraCloudSync {
                 request.addProperty("payload", payload);
                 JsonObject response = apiRequest(api, "POST", "/api/v1/settings", request);
                 JsonObject saved = response.getAsJsonObject("snapshot");
-                return new Snapshot(local, saved.get("createdAt").getAsLong(),
-                        saved.get("id").getAsString(), deviceId,
+                String serverId = saved.get("id").getAsString();
+                long serverCreatedAt = saved.get("createdAt").getAsLong();
+                // Reuse the server's ID locally so one save does not appear twice in the list.
+                envelope.addProperty("id", serverId);
+                envelope.addProperty("createdAt", serverCreatedAt);
+                byte[] serverEnvelope = GSON.toJson(envelope).getBytes(StandardCharsets.UTF_8);
+                writeAtomic(local, serverEnvelope);
+                if (published != null) writeAtomic(published, serverEnvelope);
+                return new Snapshot(local, serverCreatedAt, serverId, deviceId,
                         minecraftVersion == null ? "unknown" : minecraftVersion,
                         payload, true, true);
             }
