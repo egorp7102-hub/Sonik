@@ -6220,7 +6220,7 @@ class AuraLauncher:
             allowed_targets = {
                 "mods", "config", "resourcepacks", "shaderpacks", "datapacks",
                 "defaultconfigs", "kubejs", "scripts", "global_packs",
-                "options.txt", "servers.dat",
+                "options.txt",
             }
 
             def stage_bytes(relative, data):
