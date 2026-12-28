@@ -36,7 +36,8 @@ jobs:
         include:
           - mc: '1.16.5'
             project_dir: 'versions/1.16.5'
-            java: '21'
+            # Loom 1.20.x itself runs on Java 25; the produced 1.16.5 mod bytecode remains Java 8.
+            java: '25'
           - mc: '26.3'
             project_dir: 'versions/26.3'
             java: '25'
@@ -60,8 +61,8 @@ jobs:
             !${{ matrix.project_dir }}/build/libs/*-dev.jar
 
   launcher:
-    needs: [mod, mod_compat]
-    if: ${{ needs.mod.result == 'success' && needs.mod_compat.result == 'success' }}
+    # Stable launcher packages only the fully built 1.21.x mods; experimental compatibility jars are separate artifacts.
+    needs: [mod]
     runs-on: windows-latest
     defaults:
       run:
@@ -70,7 +71,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          pattern: jar-*
+          pattern: jar-1.21.*
           merge-multiple: true
           path: launcher/jars
       - uses: actions/upload-artifact@v4
@@ -89,7 +90,7 @@ jobs:
         run: |
           python -c "from pathlib import Path; compile(Path('launcher/AuraLauncher.pyw').read_text(encoding='utf-8'), 'AuraLauncher.pyw', 'exec')"
           test -s launcher/aura.ico
-          test "$(find launcher/jars -maxdepth 1 -type f -name '*.jar' | wc -l)" -ge 4
+          test "$(find launcher/jars -maxdepth 1 -type f -name '*.jar' | wc -l)" -eq 2
       - name: Build AuraClient.exe with every built mod jar inside
         working-directory: launcher
         run: |
