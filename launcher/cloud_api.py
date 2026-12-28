@@ -134,8 +134,8 @@ class AuraCloudApi:
                     current = {}
         except (OSError, ValueError):
             current = {}
-        current.pop("apiBaseUrl", None)
-        current.pop("accessToken", None)
+        for key in ("apiBaseUrl", "accessToken", "accountName", "expiresAt", "authMode"):
+            current.pop(key, None)
         if not clear:
             session = self._session()
             current["apiBaseUrl"] = self.base_url
