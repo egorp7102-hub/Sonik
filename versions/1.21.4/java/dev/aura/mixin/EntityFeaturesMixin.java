@@ -18,7 +18,7 @@ public abstract class EntityFeaturesMixin {
     @Redirect(method = "getRenderLayer",
             at = @At(value = "INVOKE",
                     target = "Lnet/minecraft/client/render/entity/LivingEntityRenderer;getTexture(Lnet/minecraft/client/render/entity/state/LivingEntityRenderState;)Lnet/minecraft/util/Identifier;"))
-    private Identifier aura$textureVariant(LivingEntityRenderer<?, ?, ?> renderer,
+    private Identifier aura$textureVariant(@SuppressWarnings("rawtypes") LivingEntityRenderer renderer,
                                              LivingEntityRenderState state) {
         return EntityFeatures.textureVariant(renderer.getTexture(state), state);
     }
