@@ -174,7 +174,6 @@ public final class SkinStudioScreen extends Screen {
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        super.render(context, mouseX, mouseY, delta);
         context.fill(0, 0, width, height, 0xE6090712);
         context.drawCenteredTextWithShadow(textRenderer, "AURA SKIN STUDIO · 64×64",
                 width / 2, 18, 0xFFE6C7FF);
@@ -200,6 +199,7 @@ public final class SkinStudioScreen extends Screen {
                     galleryX, canvasY + 30, 0xFF9A96BE);
         }
         context.drawCenteredTextWithShadow(textRenderer, status, width / 2, height - 78, 0xFFFFFFFF);
+        super.render(context, mouseX, mouseY, delta);
     }
 
     @Override
