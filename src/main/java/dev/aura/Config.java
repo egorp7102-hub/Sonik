@@ -25,6 +25,7 @@ public class Config {
     public boolean effects = false;
     public boolean saturation = false;
     public boolean foodPreview = false;
+    public boolean foodTooltip = true; // показатели еды в подсказке предмета (AppleSkin)
     public boolean dynamicCrosshair = false; // динамический разлёт прицела при движении и наведении
     public boolean smoothScrolling = true;   // плавная прокрутка меню Aura
     public boolean smoothSwapping = true;    // плавное изменение положения предмета при смене слота
