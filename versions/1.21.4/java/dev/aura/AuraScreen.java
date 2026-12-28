@@ -282,6 +282,7 @@ public class AuraScreen extends Screen {
                 toggle(out, "Кто рядом", "Список игроков рядом с расстоянием", () -> c.nearby, () -> c.nearby = !c.nearby);
                 toggle(out, "Эффекты зелий слева", "Список активных эффектов и времени действия", () -> c.potionsHud, () -> c.potionsHud = !c.potionsHud);
                 toggle(out, "Список клавиш слева", "Показывает горячие клавиши Aura и их состояние", () -> c.hotkeysHud, () -> c.hotkeysHud = !c.hotkeysHud);
+                list(out, "Chat Animation [Smooth Chat]", "Плавное появление новых сообщений в чате", new String[]{"выкл", "плавный въезд"}, () -> Math.floorMod(c.chatAnim, 2), v -> c.chatAnim = v);
                 open(out, "Двигать HUD", "Перетащи поддерживаемые элементы HUD", () -> client.setScreen(new HudEditScreen()));
             }
             case 6 -> {
