@@ -13,8 +13,9 @@ public final class LegacyAuraScreen extends Screen {
 
     @Override
     protected void init() {
-        int x = this.width / 2 - 104;
+        int x = this.width / 2 - 214;
         int y = this.height / 2 - 98;
+        int right = x + 220;
         this.addButton(toggle("Имя в HUD", () -> AuraClient.config.showName,
                 value -> AuraClient.config.showName = value, x, y));
         this.addButton(toggle("Координаты", () -> AuraClient.config.showCoordinates,
@@ -33,12 +34,21 @@ public final class LegacyAuraScreen extends Screen {
                 value -> AuraClient.config.hitParticles = value, x, y + 161));
         this.addButton(toggle("Звук при попадании", () -> AuraClient.config.hitSound,
                 value -> AuraClient.config.hitSound = value, x, y + 184));
-        this.addButton(toggle("Smooth Boot", () -> AuraClient.config.smoothBoot,
-                value -> AuraClient.config.smoothBoot = value, x, y + 207));
-        this.addButton(toggle("Dynamic Crosshair", () -> AuraClient.config.dynamicCrosshair,
-                value -> AuraClient.config.dynamicCrosshair = value, x, y + 230));
-        this.addButton(toggle("Aura Mini-map", () -> AuraClient.config.minimap,
-                value -> AuraClient.config.minimap = value, x, y + 253));
+
+        this.addButton(toggle("AppleSkin", () -> AuraClient.config.appleSkin,
+                value -> AuraClient.config.appleSkin = value, right, y));
+        this.addButton(toggle("Dynamic Lights", () -> AuraClient.config.dynamicLights,
+                value -> AuraClient.config.dynamicLights = value, right, y + 23));
+        this.addButton(toggle("Smooth Chat", () -> AuraClient.config.smoothChat,
+                value -> AuraClient.config.smoothChat = value, right, y + 46));
+        this.addButton(toggle("Smooth Scrolling", () -> AuraClient.config.smoothScrolling,
+                value -> AuraClient.config.smoothScrolling = value, right, y + 69));
+        this.addButton(toggle("Smooth HUD", () -> AuraClient.config.smoothHud,
+                value -> AuraClient.config.smoothHud = value, right, y + 92));
+        this.addButton(toggle("Smooth Swapping", () -> AuraClient.config.smoothSwapping,
+                value -> AuraClient.config.smoothSwapping = value, right, y + 115));
+        this.addButton(toggle("Aura Minimap", () -> AuraClient.config.minimap,
+                value -> AuraClient.config.minimap = value, right, y + 138));
     }
 
     private ButtonWidget toggle(String name, java.util.function.BooleanSupplier getter,
