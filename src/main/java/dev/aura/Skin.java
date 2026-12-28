@@ -33,4 +33,11 @@ public final class Skin {
         }
         return loaded ? ID : null;
     }
+
+    /** Re-read the selected local skin after the editor saves it. */
+    public static void reload() {
+        tried = false;
+        loaded = false;
+        get();
+    }
 }
