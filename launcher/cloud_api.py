@@ -197,7 +197,7 @@ class AuraCloudApi:
 
     def logout(self, game_dir: str | Path | None = None):
         try:
-            self._request_json("POST", "/api/v1/auth/logout", {})
+            self._request_json("POST", "/api/v1/auth/logout")
         finally:
             self.clear_session(game_dir=game_dir)
 
