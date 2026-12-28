@@ -149,6 +149,7 @@ def apply_file_transaction(game_root, staged_files, backup_parent, backup_label)
 
     normalized_files = []
     seen = set()
+    total_staged = 0
     for relative, staged_source in staged_files:
         _, target, normalized = _real_game_path(root, relative)
         key = normalized.casefold()
@@ -158,8 +159,10 @@ def apply_file_transaction(game_root, staged_files, backup_parent, backup_label)
         if staged_source is not None:
             if os.path.islink(staged_source) or not os.path.isfile(staged_source):
                 raise ValueError(f"Подготовленный файл отсутствует или небезопасен: {normalized}")
-            if os.path.getsize(staged_source) > MAX_TOTAL_SIZE:
-                raise ValueError(f"Файл превышает безопасный лимит размера: {normalized}")
+            staged_size = os.path.getsize(staged_source)
+            total_staged += staged_size
+            if total_staged > MAX_TOTAL_SIZE:
+                raise ValueError("Общий размер подготовленных файлов превышает лимит 1 ГБ")
         normalized_files.append((normalized, target, staged_source))
 
     os.makedirs(backup_parent_abs, exist_ok=True)
