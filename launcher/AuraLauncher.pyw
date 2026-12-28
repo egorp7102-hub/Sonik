@@ -110,6 +110,27 @@ else:
 LOG_FILE = os.path.join(DATA_DIR, "aura_game.log")
 
 
+def _side_rounded_points(width, height, radius, steps=16):
+    """Points for a rectangle with rounded left/right ends and straight top/bottom edges."""
+    w = max(2.0, float(width))
+    h = max(2.0, float(height))
+    r = max(0.0, min(float(radius), h / 2.0, w / 2.0))
+    if r <= 0.0:
+        return [0, 0, w, 0, w, h, 0, h]
+
+    points = [r, 0, w - r, 0]
+    for index in range(1, steps + 1):
+        angle = -math.pi / 2.0 + math.pi * index / steps
+        points.extend((w - r + r * math.cos(angle),
+                       h / 2.0 + r * math.sin(angle)))
+    points.extend((r, h))
+    for index in range(1, steps + 1):
+        angle = math.pi / 2.0 + math.pi * index / steps
+        points.extend((r + r * math.cos(angle),
+                       h / 2.0 + r * math.sin(angle)))
+    return points
+
+
 class AuraButton(tk.Canvas):
     """Canvas-кнопка Aura со скруглёнными углами."""
 
@@ -174,12 +195,12 @@ class AuraButton(tk.Canvas):
         w = max(2, self.winfo_width(), int(float(super().cget("width"))))
         h = max(2, self.winfo_height(), int(float(super().cget("height"))))
         r = min(12, max(5, h//3), w//4)
-        pts = [r,1,w-r,1,w-1,r,w-1,h-r,w-r,h-1,r,h-1,1,h-r,1,r]
+        pts = _side_rounded_points(w, h, r)
         fill = self._active_bg if (self._hover or self._pressed) else self._bg
         fg = self._active_fg if self._hover else self._fg
         if self._state == "disabled":
             fill, fg = "#292536", "#777184"
-        self.create_polygon(pts, smooth=True, splinesteps=20, fill=fill,
+        self.create_polygon(pts, smooth=False, fill=fill,
                             outline=self._outline, width=1, tags="aura-button")
         self.create_text(w/2, h/2, text=self._text, font=self._font, fill=fg, tags="aura-button")
 
@@ -241,9 +262,9 @@ class AuraEntry(tk.Frame):
     def _redraw(self, color="#39285F"):
         w,h=max(2,self.winfo_width()),max(2,self.winfo_height())
         r=min(11,h//3,w//5)
-        pts=[r,1,w-r,1,w-1,r,w-1,h-r,w-r,h-1,r,h-1,1,h-r,1,r]
+        pts = _side_rounded_points(w, h, r)
         self.surface.delete("field")
-        self.surface.create_polygon(pts,smooth=True,splinesteps=20,fill=self._fill,
+        self.surface.create_polygon(pts, smooth=False, fill=self._fill,
                                     outline=color,width=1,tags="field")
 
     def get(self): return self.entry.get()
@@ -275,9 +296,9 @@ class AuraCombo(tk.Frame):
     def _redraw(self,color="#39285F"):
         w,h=max(2,self.winfo_width()),max(2,self.winfo_height())
         r=min(11,h//3,w//5)
-        pts=[r,1,w-r,1,w-1,r,w-1,h-r,w-r,h-1,r,h-1,1,h-r,1,r]
+        pts = _side_rounded_points(w, h, r)
         self.surface.delete("field")
-        self.surface.create_polygon(pts,smooth=True,splinesteps=20,fill="#0B0E15",
+        self.surface.create_polygon(pts, smooth=False, fill="#0B0E15",
                                     outline=color,width=1,tags="field")
 
     def bind(self,sequence=None,func=None,add=None): return self.combo.bind(sequence,func,add)
@@ -4450,9 +4471,9 @@ class AuraLauncher:
         def redraw(_event=None):
             w,h=max(2,surface.winfo_width()),max(2,surface.winfo_height())
             r=min(radius,max(5,h//3),max(5,w//5))
-            pts=[r,1,w-r,1,w-1,r,w-1,h-r,w-r,h-1,r,h-1,1,h-r,1,r]
+            pts = _side_rounded_points(w, h, r)
             canvas.delete("rounded-surface")
-            canvas.create_polygon(pts,smooth=True,splinesteps=24,fill=fill,
+            canvas.create_polygon(pts, smooth=False, fill=fill,
                                   outline=outline,width=1,tags="rounded-surface")
         canvas=tk.Canvas(surface,bg=base,bd=0,highlightthickness=0)
         canvas.place(x=0,y=0,relwidth=1,relheight=1)
@@ -4475,9 +4496,9 @@ class AuraLauncher:
         row._aura_bg_fill=color
         w,h=max(2,row.winfo_width()),max(2,row.winfo_height())
         r=min(12,max(5,h//3),max(5,w//5))
-        pts=[r,1,w-r,1,w-1,r,w-1,h-r,w-r,h-1,r,h-1,1,h-r,1,r]
+        pts = _side_rounded_points(w, h, r)
         canvas.delete("nav-surface")
-        canvas.create_polygon(pts,smooth=True,splinesteps=18,fill=color,
+        canvas.create_polygon(pts, smooth=False, fill=color,
                               outline="#493477" if color!=SIDE_BG else "",width=1,
                               tags="nav-surface")
 
