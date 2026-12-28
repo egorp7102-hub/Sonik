@@ -7,7 +7,7 @@ import dev.aura.AuraItemGroundState;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.ItemEntityRenderer;
 import net.minecraft.client.renderer.entity.state.ItemEntityRenderState;
-import net.minecraft.client.renderer.state.CameraRenderState;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.world.entity.item.ItemEntity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -33,9 +33,9 @@ public abstract class ItemPhysicsMixin {
         matrices.pushPose();
         if (((AuraItemGroundState) state).aura$isGrounded()) {
             matrices.translate(0.0D, 0.025D, 0.0D);
-            matrices.mulPose(Axis.XP.rotationDegrees(90.0F));
+            matrices.rotateDegrees(Axis.XP, 90.0F);
         } else {
-            matrices.mulPose(Axis.YP.rotationDegrees(state.ageInTicks * 18.0F));
+            matrices.rotateDegrees(Axis.YP, state.ageInTicks * 18.0F);
         }
     }
 
