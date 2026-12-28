@@ -248,14 +248,17 @@ def apply_file_transaction(game_root, staged_files, backup_parent, backup_label)
         raise
 
 
-def restore_file_transaction(game_root, backup_dir, safety_parent="aura-restore-safety"):
+def restore_file_transaction(game_root, backup_dir, safety_parent="aura-restore-safety",
+                             backup_parent="aura-import-backups"):
     """Restore a saved import snapshot, verifying every original before changing files."""
     root = os.path.realpath(os.path.abspath(game_root))
     raw_selected = os.path.abspath(backup_dir)
     if os.path.islink(raw_selected):
         raise ValueError("Папка резервной копии не может быть символической ссылкой")
     selected = os.path.realpath(raw_selected)
-    backup_base = os.path.join(root, "aura-import-backups")
+    if backup_parent not in ("aura-import-backups", "aura-restore-safety"):
+        raise ValueError("Недопустимая папка источника резервной копии")
+    backup_base = os.path.join(root, backup_parent)
     if os.path.islink(backup_base):
         raise ValueError("Папка aura-import-backups не может быть символической ссылкой")
     expected_parent = os.path.realpath(backup_base)
@@ -340,3 +343,55 @@ def restore_file_transaction(game_root, backup_dir, safety_parent="aura-restore-
         return count, safety_path
     finally:
         shutil.rmtree(stage_root, ignore_errors=True)
+
+def recover_prepared_transactions(game_root):
+    """Recover transactions left in prepared state after a crash or forced shutdown."""
+    root = os.path.realpath(os.path.abspath(game_root))
+    pending = []
+    errors = []
+    for parent_name in ("aura-import-backups", "aura-restore-safety"):
+        parent = os.path.join(root, parent_name)
+        if os.path.islink(parent):
+            errors.append(f"{parent_name}: папка является символической ссылкой")
+            continue
+        if not os.path.isdir(parent):
+            continue
+        try:
+            with os.scandir(parent) as entries:
+                for entry in entries:
+                    if not entry.is_dir(follow_symlinks=False) or entry.is_symlink():
+                        continue
+                    manifest_path = os.path.join(entry.path, MANIFEST_NAME)
+                    if os.path.islink(manifest_path) or not os.path.isfile(manifest_path):
+                        continue
+                    try:
+                        if os.path.getsize(manifest_path) > 16 * 1024 * 1024:
+                            raise ValueError("манифест слишком большой")
+                        with open(manifest_path, "r", encoding="utf-8") as stream:
+                            manifest = json.load(stream)
+                        if not isinstance(manifest, dict):
+                            raise ValueError("неверный манифест")
+                        if manifest.get("state") in ("prepared", "rollback_incomplete"):
+                            pending.append((
+                                int(manifest.get("created", 0)),
+                                parent_name,
+                                entry.path,
+                            ))
+                    except (OSError, ValueError, TypeError) as exc:
+                        errors.append(f"{entry.name}: {exc}")
+        except OSError as exc:
+            errors.append(f"{parent_name}: {exc}")
+
+    recovered = []
+    recovered_files = 0
+    # Newer unfinished transactions are undone first, preserving the state before all of them.
+    for _created, parent_name, folder in sorted(pending, reverse=True):
+        try:
+            count, safety_path = restore_file_transaction(
+                root, folder, safety_parent="aura-recovery-points", backup_parent=parent_name
+            )
+            recovered.append(folder)
+            recovered_files += count
+        except (OSError, ValueError, RuntimeError) as exc:
+            errors.append(f"{os.path.basename(folder)}: {exc}")
+    return {"transactions": recovered, "files": recovered_files, "errors": errors}
