@@ -684,6 +684,13 @@ def create_server(host: str = "127.0.0.1", port: int = 8080,
 if __name__ == "__main__":
     host = os.environ.get("AURA_CLOUD_HOST", "127.0.0.1")
     port = int(os.environ.get("AURA_CLOUD_PORT", "8080"))
+    if host not in ("127.0.0.1", "::1", "localhost") and (
+        os.environ.get("AURA_CLOUD_TRUST_PROXY", "false").lower() != "true"
+    ):
+        raise SystemExit(
+            "Refusing a public bind without a trusted HTTPS reverse proxy. "
+            "Set AURA_CLOUD_TRUST_PROXY=true only behind Caddy or another trusted proxy."
+        )
     server = create_server(host, port)
     print(f"Aura Cloud API listening on {host}:{port}")
     try:
