@@ -390,6 +390,7 @@ public class AuraScreen extends Screen {
                 open(out, "Aura Cloud", "Резервные копии и синхронизация настроек через OneDrive или Google Drive", () -> client.setScreen(new AuraCloudScreen(this)));
                 toggle(out, "Анимации меню", "Плавное появление меню и переходы между вкладками", () -> c.menuAnimations, () -> c.menuAnimations = !c.menuAnimations);
                 toggle(out, "Smooth Scrolling", "Плавная прокрутка карточек меню Aura", () -> c.smoothScrolling, () -> c.smoothScrolling = !c.smoothScrolling);
+                toggle(out, "Smooth HUD", "Плавное перемещение панелей HUD при изменении их положения", () -> c.smoothHud, () -> c.smoothHud = !c.smoothHud);
                 toggle(out, "Smooth Swapping", "Более мягкое ускорение анимации смены предмета в руке", () -> c.smoothSwapping, () -> c.smoothSwapping = !c.smoothSwapping);
                 list(out, "Скорость анимаций", "Медленно, обычно или быстро", new String[]{"медленно", "обычно", "быстро"}, () -> c.animationSpeed, v -> c.animationSpeed = v);
                 toggle(out, "Уведомления Aura", "Показывать сообщения при изменении настроек и профилей", () -> c.notifications, () -> c.notifications = !c.notifications);
