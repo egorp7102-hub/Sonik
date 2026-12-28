@@ -15,7 +15,7 @@ public class InGameHudMixin {
     @Inject(method = "renderCrosshair", at = @At("HEAD"), cancellable = true)
     private void aura$crosshair(DrawContext context, RenderTickCounter tickCounter, CallbackInfo info) {
         int style = AuraClient.config.crosshair;
-        if (style != 0) {
+        if (style != 0 || AuraClient.config.dynamicCrosshair) {
             Hud.crosshair(context, style);
             info.cancel();
         }
