@@ -11,6 +11,12 @@ jobs:
         mc: ['1.21.11', '1.21.4']
     steps:
       - uses: actions/checkout@v4
+        with:
+          # без игровых файлов: они весят сотни мегабайт и для сборки не нужны
+          sparse-checkout: |
+            /*
+            !/launcher/clean_minecraft/
+          sparse-checkout-cone-mode: false
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -43,6 +49,12 @@ jobs:
             java: '25'
     steps:
       - uses: actions/checkout@v4
+        with:
+          # без игровых файлов: они весят сотни мегабайт и для сборки не нужны
+          sparse-checkout: |
+            /*
+            !/launcher/clean_minecraft/
+          sparse-checkout-cone-mode: false
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -69,6 +81,12 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v4
+        with:
+          # без игровых файлов: они весят сотни мегабайт и для сборки не нужны
+          sparse-checkout: |
+            /*
+            !/launcher/clean_minecraft/
+          sparse-checkout-cone-mode: false
       - uses: actions/download-artifact@v4
         with:
           pattern: jar-1.21.*

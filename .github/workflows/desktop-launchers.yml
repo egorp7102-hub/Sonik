@@ -22,6 +22,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # без игровых файлов: они весят сотни мегабайт и для сборки не нужны
+          sparse-checkout: |
+            /*
+            !/launcher/clean_minecraft/
+          sparse-checkout-cone-mode: false
 
       - uses: actions/setup-java@v4
         with:

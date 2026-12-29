@@ -23,6 +23,12 @@ jobs:
         python-version: ["3.11", "3.12", "3.13"]
     steps:
       - uses: actions/checkout@v4
+        with:
+          # без игровых файлов: они весят сотни мегабайт и для сборки не нужны
+          sparse-checkout: |
+            /*
+            !/launcher/clean_minecraft/
+          sparse-checkout-cone-mode: false
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
