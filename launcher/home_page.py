@@ -1,10 +1,12 @@
 """Главная страница в фиолетовом стиле и раздел «Ещё»."""
 import os
 import random
+import time
 import tkinter as tk
 from tkinter import ttk
 
 import profiles
+import worlds
 from extras_window import CHANGELOG, NO_PROFILE
 
 PAGE = "#0B0620"
@@ -16,13 +18,26 @@ TEXT = "#FFFFFF"
 MUTED = "#B9A8E8"
 
 
+THEMES = {  # название: (фон, карточка, рамка, кнопки)
+    "Фиолетовая": ("#0B0620", "#160C38", "#35207A", "#7A18F0"),
+    "Синяя": ("#060D20", "#0C1A38", "#1F3E7A", "#2563EB"),
+    "Бирюзовая": ("#041616", "#0A2A2A", "#155A58", "#0F8F8A"),
+    "Розовая": ("#1A0614", "#300C26", "#6E1F58", "#C2357F"),
+}
+
+
+def set_theme(name):
+    global PAGE, CARD, LINE, ACCENT
+    PAGE, CARD, LINE, ACCENT = THEMES.get(name, THEMES["Фиолетовая"])
+
+
 def _label(parent, text="", size=9, color=TEXT, bold=False, **extra):
     return tk.Label(parent, text=text, fg=color, bg=parent.cget("bg"),
                     font=("Segoe UI", size, "bold" if bold else "normal"), **extra)
 
 
-def _button(parent, text, command, color=ACCENT, size=10):
-    return tk.Button(parent, text=text, command=command, bg=color, fg=TEXT, relief="flat", bd=0,
+def _button(parent, text, command, color=None, size=10):
+    return tk.Button(parent, text=text, command=command, bg=color or ACCENT, fg=TEXT, relief="flat", bd=0,
                      activebackground="#9B45FF", activeforeground=TEXT, cursor="hand2",
                      font=("Segoe UI", size, "bold"), pady=6)
 
@@ -65,7 +80,9 @@ def build(app, version, mc_versions, banner_path, combo_class):
     top = tk.Frame(page, bg=PAGE)
     top.pack(fill="x", padx=12)
     app.home_status = _label(top, "● Готов к запуску", 10, "#4ADE80", True, anchor="w")
-    app.home_status.pack(fill="x", pady=(0, 6))
+    app.home_status.pack(fill="x")
+    app.home_progress = ttk.Progressbar(top, maximum=100)
+    app.home_progress.pack(fill="x", pady=(2, 6))
 
     banner = None
     if os.path.isfile(banner_path):
@@ -74,11 +91,11 @@ def build(app, version, mc_versions, banner_path, combo_class):
         except tk.TclError:
             banner = None
     hero = tk.Canvas(page, height=180, bg="#170A40", highlightthickness=0)
-    hero.pack(fill="both", expand=True, padx=18)
     hero.bind("<Configure>", lambda _e: _draw_hero(hero, banner))
 
     grid = tk.Frame(page, bg=PAGE)
-    grid.pack(fill="x", padx=12, pady=(6, 0))
+    grid.pack(side="bottom", fill="x", padx=12, pady=(6, 8))
+    hero.pack(fill="both", expand=True, padx=18)
     for column in range(3):
         grid.grid_columnconfigure(column, weight=1, uniform="home")
 
@@ -119,7 +136,8 @@ def build(app, version, mc_versions, banner_path, combo_class):
     account.pack(fill="x", padx=14, pady=8)
     app.home_account_avatar = tk.Label(account, text="A", width=3, fg=TEXT, bg=LINE,
                                        font=("Segoe UI", 11, "bold"))
-    app.home_account_avatar.pack(side="left", padx=(0, 8), fill="y")
+    app.home_skin = tk.Canvas(account, width=52, height=100, bg=CARD, highlightthickness=0)
+    app.home_skin.pack(side="left", padx=(0, 8))
     info = tk.Frame(account, bg=CARD)
     info.pack(side="left", fill="x", expand=True)
     app.home_account_name = _label(info, "Загрузка...", 9, bold=True)
@@ -142,7 +160,6 @@ def build(app, version, mc_versions, banner_path, combo_class):
     app.play_btn = _button(app.btn_glow, "▶  Запустить", app.launch_game, size=18)
     app.play_btn.pack(fill="both", expand=True, padx=8, pady=8)
 
-    tk.Frame(page, bg=PAGE, height=8).pack()
     refresh(app, version)
     return page
 
@@ -157,7 +174,11 @@ def refresh(app, version=None):
     installed = any(app._is_fabric_for(name) for name in app._installed_versions())
     app.home_fabric.config(text="✔ Fabric: установлен" if installed else "Fabric: установится при запуске",
                            fg="#4ADE80" if installed else MUTED)
-    app.home_info.config(text=f"Версия лаунчера: {app.home_version_label}\nВерсия Minecraft: {app.mc_ver}")
+    world = worlds.last_world(app.game_dir)
+    last = (f"{world[0][:24]}, {time.strftime('%d.%m %H:%M', time.localtime(world[1]))}"
+            if world else "пока нет")
+    app.home_info.config(text=f"Версия лаунчера: {app.home_version_label}\nВерсия Minecraft: {app.mc_ver}\n"
+                              f"Последний мир: {last}")
 
 
 def build_more(app):
@@ -172,7 +193,8 @@ def build_more(app):
         grid.grid_columnconfigure(index % 3, weight=1, uniform="more")
         _button(grid, title, lambda k=key: app._nav(k), "#24135C", 12).grid(
             row=index // 3, column=index % 3, sticky="ew", padx=6, pady=6, ipady=14)
-    for title, command in (("Починить игру", app.open_repair), ("Ачивки", app.open_achievements),
+    for title, command in (("Скриншоты", app.open_gallery), ("Любимые серверы", app.open_servers),
+                           ("Мониторинг компьютера", app.open_monitor), ("Починить игру", app.open_repair), ("Ачивки", app.open_achievements),
                            ("Профили и обновления", app.open_extras)):
         _button(page, title, command).pack(fill="x", padx=24, pady=4)
     return page

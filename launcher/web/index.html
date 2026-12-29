@@ -1,0 +1,58 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:"Segoe UI",Roboto,Arial,sans-serif}
+html,body{width:100%;height:100%;overflow:hidden;background:#0c0424;color:#fff}
+#app{width:1672px;height:941px;position:relative;transform-origin:0 0;background:#0e0529;border:1px solid #3c1a8c}
+.abs{position:absolute}button,select{color:#fff;border:0;background:none;cursor:pointer;font-size:22px}
+svg{width:30px;height:30px;fill:currentColor;color:#a259ff;flex:none}
+aside{position:absolute;left:0;top:0;width:282px;height:939px;border-right:1px solid #2c1466;background:#0d0426}
+.nav{position:absolute;left:0;width:265px;height:76px;display:flex;align-items:center;gap:32px;padding-left:38px;border-radius:0 10px 10px 0;font-size:23px}
+.nav svg{width:42px;height:42px}.nav.on{background:linear-gradient(90deg,#4b148f,#2a0c66);box-shadow:inset 5px 0 #c04dff}.nav:hover{background:#261060}
+.card{position:absolute;border:1px solid #3d1c96;border-radius:8px;background:#140835}
+h2{display:flex;align-items:center;gap:20px;font-size:24px;padding:16px 20px}
+.btn{display:flex;align-items:center;justify-content:center;gap:14px;border:1px solid #47219f;border-radius:7px;background:#1b0a4a}
+.btn.fill{background:linear-gradient(90deg,#7b0ff5,#6410d8);border-color:#9b45ff}.btn svg{color:#fff}
+button:hover{filter:brightness(1.2)}button:disabled{opacity:.5;cursor:default}
+select{border:1px solid #47219f;border-radius:7px;background:#130735;padding:0 20px}option{background:#130735}
+.grad{background:linear-gradient(90deg,#b366ff,#7a18f0);-webkit-background-clip:text;color:transparent}
+</style><body><div id="app">
+<aside>
+ <svg class="abs" viewBox="0 0 140 120" style="left:72px;top:30px;width:140px;height:118px"><path d="M70 2 136 114H102L70 56 38 114H4z" fill="#8b2cf5"/><path d="M70 2 70 56 38 114H4z" fill="#b877ff"/><path d="M45 92h50l-10-18H55z" fill="#6a12d0"/></svg>
+ <div class="abs" style="left:0;width:282px;top:155px;text-align:center;font-size:33px;font-weight:700">Aura <span class="grad">Client</span></div>
+ <button class="nav on" style="top:245px" data-do="home"><svg viewBox="0 0 24 24"><path d="M3 11 12 3l9 8v10h-6v-6H9v6H3z"/></svg><span>Главная</span></button><button class="nav" style="top:321px" data-do="versions"><svg viewBox="0 0 24 24"><path d="M12 2l9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10" fill="none" stroke="currentColor" stroke-width="2"/></svg><span>Версии</span></button><button class="nav" style="top:397px" data-do="mods"><svg viewBox="0 0 24 24"><path d="M4 8h5a3 3 0 1 1 6 0h5v5a3 3 0 1 0 0 6v2H4z"/></svg><span>Моды</span></button><button class="nav" style="top:473px" data-do="resourcepacks"><svg viewBox="0 0 24 24"><path d="M20 3 9 13l3 3L22 5zM7 14c-4 0-2 5-5 6 4 3 9 1 9-2z"/></svg><span>Ресурспаки</span></button><button class="nav" style="top:549px" data-do="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6" fill="none" stroke="currentColor" stroke-width="4"/><path d="M12 1v5M12 18v5M1 12h5M18 12h5M4 4l4 4M16 16l4 4M20 4l-4 4M8 16l-4 4" stroke="currentColor" stroke-width="3"/></svg><span>Настройки</span></button><button class="nav" style="top:625px" data-do="about"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 11v6M12 7v1" stroke="currentColor" stroke-width="3"/></svg><span>О программе</span></button><button class="nav" style="top:701px" data-do="more"><svg viewBox="0 0 24 24"><circle cx="4" cy="12" r="2.5"/><circle cx="12" cy="12" r="2.5"/><circle cx="20" cy="12" r="2.5"/></svg><span>Ещё</span></button>
+ <button class="card" data-do="achievements" style="left:20px;top:790px;width:244px;height:122px;display:flex;align-items:center;gap:22px;padding-left:24px;text-align:left"><svg viewBox="0 0 24 24"><path d="M6 3h12v6a6 6 0 0 1-12 0zM10 15h4v4h3v3H7v-3h3z"/></svg><span><b style="color:#b366ff">Ачивки</b><br><small id="ach" style="font-size:17px"></small></span></button>
+</aside>
+<div class="abs pywebview-drag-region" style="left:283px;top:0;width:1388px;height:68px;border-bottom:1px solid #2c1466">
+ <span id="dot" class="abs" style="left:21px;top:26px;width:17px;height:17px;border-radius:9px;background:#4ade80"></span><span id="status" class="abs" style="left:52px;top:19px;font-size:22px;white-space:nowrap;max-width:1100px;overflow:hidden">Готов к запуску</span>
+ <button class="abs" data-do="minimize" style="left:1205px;top:16px;width:40px">—</button><button class="abs" data-do="maximize" style="left:1270px;top:16px;width:40px">☐</button><button class="abs" data-do="close" style="left:1333px;top:16px;width:40px">✕</button>
+ <div id="bar" class="abs" style="left:0;bottom:-2px;height:4px;width:0;background:#b04dff"></div>
+</div>
+<div class="abs" id="hero" style="left:283px;top:69px;width:1388px;height:333px;overflow:hidden">
+ <canvas id="art" width="1388" height="333"></canvas>
+ <div class="abs" style="left:56px;top:96px;font-size:92px;font-weight:800;font-style:italic;line-height:1;white-space:nowrap;letter-spacing:-1px">Aura <span class="grad">Client</span></div>
+ <div class="abs" style="left:54px;top:212px;font-size:32px;font-style:italic;color:#d9c2ff">Твой лучший Minecraft-лаунчер!</div>
+ <div class="abs" style="left:28px;top:259px;width:520px;height:5px;background:linear-gradient(90deg,transparent,#9b2cff,transparent)"></div>
+</div>
+<div class="card" style="left:304px;top:401px;width:795px;height:267px">
+ <h2 style="border-bottom:1px solid #2a1268"><svg viewBox="0 0 24 24"><path d="M3 9h5l10-6v18L8 15H3zM7 16h3l1 6H8z"/></svg> Последние новости<button data-do="news" style="margin-left:auto;font-size:20px;color:#c9a6ff">Все новости →</button></h2>
+ <canvas id="thumb" width="262" height="170" class="abs" style="left:17px;top:78px;border-radius:6px"></canvas>
+ <div class="abs" style="left:301px;top:82px;width:470px"><div id="newsTitle" style="font-size:25px;font-weight:700"></div><div id="newsText" style="margin-top:20px;font-size:19px;line-height:26px;color:#cdbdf5;white-space:pre-line;height:80px;overflow:hidden"></div></div>
+</div>
+<div class="card" style="left:1119px;top:401px;width:524px;height:267px">
+ <h2><svg viewBox="0 0 24 24"><path d="M12 2l9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10" fill="none" stroke="currentColor" stroke-width="2"/></svg> Выбор версии Minecraft</h2>
+ <select id="mc" class="abs" style="left:14px;top:73px;width:493px;height:68px;font-size:26px"></select>
+ <button id="download" class="btn fill abs" data-do="download" style="left:14px;top:156px;width:493px;height:60px"><svg viewBox="0 0 24 24"><path d="M12 3v12M6 10l6 6 6-6M4 21h16" fill="none" stroke="currentColor" stroke-width="3"/></svg> Скачать версию</button>
+ <div id="fabric" class="abs" style="left:20px;top:229px;font-size:19px"></div>
+</div>
+<div class="card" style="left:304px;top:696px;width:413px;height:204px">
+ <h2><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="5"/><path d="M2 22c0-13 20-13 20 0z"/></svg> Профиль</h2>
+ <select id="profile" class="abs" style="left:16px;top:63px;width:305px;height:57px"></select>
+ <button class="btn fill abs" data-do="extras" style="left:333px;top:63px;width:63px;height:57px;font-size:36px">+</button>
+ <button class="btn abs" data-do="extras" style="left:16px;top:132px;width:380px;height:56px;font-size:19px">⚙ Управление профилями</button>
+</div>
+<div class="card" style="left:740px;top:696px;width:363px;height:204px">
+ <h2><svg viewBox="0 0 24 24"><path d="M2 13h4l3-9 5 17 3-8h5" fill="none" stroke="currentColor" stroke-width="2.5"/></svg> Статус лаунчера</h2>
+ <div id="health" class="abs" style="left:22px;top:78px;font-size:21px;width:330px;white-space:nowrap;overflow:hidden"></div>
+ <div id="info" class="abs" style="left:19px;top:124px;font-size:21px;line-height:32px;white-space:pre-line;color:#d8ccff"></div>
+</div>
+<button id="play" data-do="play" class="btn fill abs" style="left:1131px;top:721px;width:513px;height:155px;font-size:44px;font-weight:700;gap:36px;border:3px solid #b04dff;box-shadow:0 0 30px #8b1cf5,inset 0 0 30px #a63dff">▶ <span>Запустить</span></button>
+</div><script src="ui.js"></script></body></html>

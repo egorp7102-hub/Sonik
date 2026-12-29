@@ -13,6 +13,7 @@ import sys
 import threading
 import time
 import traceback
+sys.dont_write_bytecode = True  # не создавать __pycache__ рядом с лаунчером
 import tkinter as tk
 from tkinter import filedialog, messagebox, simpledialog, ttk
 import tkinter.font as tkfont
@@ -39,6 +40,10 @@ from extras_window import ExtrasWindow
 import achievements
 import fun_window
 import home_page
+import downloads
+import data_location
+import gallery
+import info_windows
 
 try:
     from PIL import Image, ImageTk
@@ -90,7 +95,9 @@ IS_WIN = os.name == "nt"
 IS_MAC = sys.platform == "darwin"
 
 # Windows: данные рядом с .exe. macOS и Linux: в папке пользователя, потому что внутрь .app писать нельзя
-if IS_WIN or not getattr(sys, "frozen", False):
+if IS_WIN:
+    DATA_DIR = data_location.data_dir(BASE_DIR, os.environ.get("APPDATA", ""))
+elif not getattr(sys, "frozen", False):
     DATA_DIR = BASE_DIR
 elif IS_MAC:
     DATA_DIR = os.path.join(os.path.expanduser("~"), "Library", "Application Support", "AuraLauncher")
@@ -448,7 +455,7 @@ def ely_error_text(err):
         return str(err.code)
 
 
-APP_VERSION = "5.5"
+APP_VERSION = "5.6"
 OLD_PACKS = ("AuraWeapons.zip",)
 NEW_JAR_NAME = "aura-client-1.2.0.jar"  # кладётся рядом с лаунчером после сборки на GitHub
 WEAPONS_NAME = "AuraPack.zip"
@@ -2795,6 +2802,7 @@ class AuraLauncher:
         unlocked = achievements.unlocked_colors(self._journal_load())
         self.accent = unlocked.get(self._load_extra_settings().get("play_color"), ACCENT_BASE)
 
+        home_page.set_theme(self._load_extra_settings().get("theme"))
         self.build_ui()
         self._apply_auto_ram()
         threading.Thread(target=self._detect_hw_bg, daemon=True).start()
@@ -3687,6 +3695,7 @@ class AuraLauncher:
                 raise RuntimeError("Размер загружаемого файла превышает безопасный лимит 512 МБ")
             chunks = []
             received = 0
+            started = time.time()
             while True:
                 chunk = response.read(256 * 1024)
                 if not chunk:
@@ -3697,12 +3706,9 @@ class AuraLauncher:
                 chunks.append(chunk)
                 if total:
                     percent = min(100, int(received * 100 / total))
-                    self.root.after(0, lambda p=percent, name=label:
-                                    self._set_status(f"{name}: {p}%", "#38BDF8"))
-                else:
-                    mb = received / (1024 * 1024)
-                    self.root.after(0, lambda amount=mb, name=label:
-                                    self._set_status(f"{name}: {amount:.1f} МБ", "#38BDF8"))
+                    self.root.after(0, lambda p=percent: self._set_progress(p))
+                text = downloads.file_status(label, received, total, time.time() - started)
+                self.root.after(0, lambda message=text: self._set_status(message, "#38BDF8"))
             if not received:
                 raise RuntimeError("Сервер вернул пустой файл")
             if total and received != total:
@@ -3714,6 +3720,7 @@ class AuraLauncher:
     def _finish_task(self, text, color):
         self.task_busy = False
         self._set_busy(False)
+        self._set_progress(0)
         self._set_status(text, color)
 
     def _set_busy(self, busy):
@@ -3746,18 +3753,20 @@ class AuraLauncher:
             self.version_var.set((fabric or versions or [""])[-1])
 
     def _progress_callback(self):
-        state = {"max": 0, "text": "", "last": -1}
+        state = {"max": 0, "text": "", "last": -1, "start": time.time()}
 
         def show(value):
             percent = int(value * 100 / state["max"]) if state["max"] else 0
             if percent != state["last"]:
                 state["last"] = percent
-                message = f"{state['text']} {min(percent, 100)}%"
-                self.root.after(0, lambda: self._set_status(message, "#38BDF8"))
+                left = downloads.remaining(value, state["max"], time.time() - state["start"])
+                message = f"{state['text']} {min(percent, 100)}%" + (f", {left}" if left else "")
+                self.root.after(0, lambda: (self._set_status(message, "#38BDF8"),
+                                            self._set_progress(percent)))
 
         return {
             "setStatus": lambda text: state.update(text=text),
-            "setMax": lambda value: state.update(max=value),
+            "setMax": lambda value: state.update(max=value, last=-1, start=time.time()),
             "setProgress": show,
         }
 
@@ -4294,6 +4303,7 @@ class AuraLauncher:
             self.home_account_avatar.config(text="A")
             return
         self.home_account_name.config(text=nickname)
+        self._show_home_skin(nickname)
         self.home_account_type.config(text=acc_type or "Офлайн")
         self.home_account_avatar.config(text=(nickname[:1] or "A").upper())
 
@@ -4527,6 +4537,49 @@ class AuraLauncher:
         self.account_combo.set("")
         self._refresh_account_dropdown()
         self._set_status(f"Удалён аккаунт: {nickname}", SUBTEXT_COLOR)
+
+    def _set_progress(self, percent):
+        bar = getattr(self, "home_progress", None)
+        if bar is not None and bar.winfo_exists():
+            bar["value"] = max(0, min(100, percent))
+
+    def open_gallery(self):
+        gallery.show(self, open_folder, Image, ImageTk)
+
+    def _show_home_skin(self, nick):
+        """Скин на главной. Отдельно от страницы скинов, чтобы они не мешали друг другу."""
+        canvas = getattr(self, "home_skin", None)
+        if canvas is None or nick == getattr(self, "home_skin_nick", None):
+            return
+        self.home_skin_nick = nick
+        canvas.delete("all")
+
+        def finish(data):
+            if not canvas.winfo_exists() or self.home_skin_nick != nick:
+                return
+            try:
+                draw_skin(canvas, tk.PhotoImage(data=base64.b64encode(data)), 3)
+                canvas.move("all", -8, -8)
+            except (tk.TclError, ValueError):
+                pass
+
+        def worker():
+            try:
+                request = urllib.request.Request(SKIN_URL.format(urllib.parse.quote(nick)),
+                                                 headers={"User-Agent": USER_AGENT})
+                with urllib.request.urlopen(request, timeout=15) as response:
+                    data = response.read()
+            except Exception:
+                return
+            self.root.after(0, lambda: finish(data))
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def open_servers(self):
+        info_windows.show_servers(self, DATA_DIR)
+
+    def open_monitor(self):
+        info_windows.show_monitor(self)
 
     def open_achievements(self):
         fun_window.show_achievements(self)
@@ -4987,7 +5040,7 @@ class AuraLauncher:
         colors = {"Фиолетовая": "#B05CEB", "Синяя": "#3978F6",
                   "Бирюзовая": "#16A6A1", "Розовая": "#D14D9B"}
         self._save_extra_settings({"theme": theme, "theme_accent": colors.get(theme, "#B05CEB")})
-        self._set_status(f"Тема «{theme}» сохранена. Полное применение темы будет расширено в следующем этапе.", "#4ADE80")
+        self._set_status(f"Тема «{theme}» сохранена. Главная страница изменится после перезапуска.", "#4ADE80")
 
     def open_screenshots_folder(self):
         folder = os.path.join(self.game_dir, "screenshots")
@@ -7408,6 +7461,7 @@ class AuraLauncher:
     def _return_from_game(self, code):
         """Снова показывает лаунчер, когда игра закрылась."""
         self._journal_add(code)
+        home_page.refresh(self)
         self.root.deiconify()
         self._maximize()
         self.root.lift()
