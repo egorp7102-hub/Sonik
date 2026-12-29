@@ -14,6 +14,16 @@ h2{display:flex;align-items:center;gap:20px;font-size:24px;padding:16px 20px}
 button:hover{filter:brightness(1.2)}button:disabled{opacity:.5;cursor:default}
 select{border:1px solid #47219f;border-radius:7px;background:#130735;padding:0 20px}option{background:#130735}
 .grad{background:linear-gradient(90deg,#b366ff,#7a18f0);-webkit-background-clip:text;color:transparent}
+
+/* стеклянные кнопки и панели */
+.card{border-radius:22px;border-color:#ffffff24;background:linear-gradient(160deg,#ffffff14,#ffffff05);backdrop-filter:blur(14px);box-shadow:inset 0 1px 0 #ffffff26,0 8px 24px #0006}
+.btn,select{border-radius:18px;border:1px solid #ffffff38;background-color:#ffffff12;backdrop-filter:blur(12px);box-shadow:inset 0 1px 0 #ffffff55,inset 0 -10px 18px #0003,0 4px 14px #0005;transition:filter .15s,transform .15s}
+.btn.fill{background:linear-gradient(180deg,#ffffff40,#ffffff0a 48%,#0000 52%),linear-gradient(90deg,#8a1fffcc,#6410d8cc)}
+#play{border-radius:30px;border:2px solid #e2b8ff88;box-shadow:0 0 30px #8b1cf5,inset 0 2px 0 #ffffff77,inset 0 0 30px #a63dff}
+.btn:hover:not(:disabled){transform:translateY(-2px)}
+.nav{left:10px;width:255px;padding-left:28px;white-space:nowrap;gap:26px;border-radius:20px;border:1px solid transparent}
+.nav.on{background:linear-gradient(180deg,#ffffff2e,#ffffff0a),linear-gradient(90deg,#6a1fd0aa,#3a1080aa);border-color:#ffffff33;box-shadow:inset 0 1px 0 #ffffff55}
+.nav:hover{background-color:#ffffff14}
 </style><body><div id="app">
 <aside>
  <svg class="abs" viewBox="0 0 140 120" style="left:72px;top:30px;width:140px;height:118px"><path d="M70 2 136 114H102L70 56 38 114H4z" fill="#8b2cf5"/><path d="M70 2 70 56 38 114H4z" fill="#b877ff"/><path d="M45 92h50l-10-18H55z" fill="#6a12d0"/></svg>

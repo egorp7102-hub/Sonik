@@ -62,7 +62,7 @@ const back = new Image();
 back.onload = () => {
   $("app").style.background = 'linear-gradient(#0c042488, #0c0424bb), url("background.png") center / cover';
   document.querySelector("aside").style.background = "#0d0426cc";
-  document.querySelectorAll(".card").forEach(card => card.style.background = "#140835cc");
+  document.querySelectorAll(".card").forEach(card => card.style.background = "#14083599");
   $("hero").style.display = "none";
 };
 back.src = "background.png";
