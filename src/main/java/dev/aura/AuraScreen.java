@@ -246,6 +246,9 @@ public class AuraScreen extends Screen {
                 list(out, "Хвост", "Хвост, который виляет", TAILS, () -> c.tail, v -> c.tail = v);
                 list(out, "Питомец", "Объёмный питомец бегает за тобой", Pets.NAMES, () -> c.petType, v -> c.petType = v);
                 toggle(out, "Облако со снегом", "Новогоднее облако над головой", () -> c.snowCloud, () -> c.snowCloud = !c.snowCloud);
+                toggle(out, "Звёзды при ходьбе", "Звёзды под ногами, видно от третьего лица", () -> c.starSteps, () -> c.starSteps = !c.starSteps);
+                toggle(out, "Молнии", "Электрические искры вокруг персонажа", () -> c.lightning, () -> c.lightning = !c.lightning);
+                toggle(out, "Светящиеся глаза", "Фиолетовые глаза, заметны в темноте", () -> c.glowEyes, () -> c.glowEyes = !c.glowEyes);
                 toggle(out, "Летающий дух", "Кубик-дух (если питомец не выбран)", () -> c.pet, () -> c.pet = !c.pet);
                 toggle(out, "Свой скин", "Скин из лаунчера", () -> c.skin, () -> c.skin = !c.skin);
             }

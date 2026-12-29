@@ -118,6 +118,9 @@ public class Config {
     public int hitAnim = 1;           // 0 нет, 1 кольцо, 2 осколки, 3 разрез, 4 звезда, 5 спираль, 6 сердечки, 7 молния
     public int petType = 0;           // 0 нет, см. Pets.NAMES
     public boolean snowCloud = false; // новогоднее облако со снегом над головой
+    public boolean starSteps = false;  // звёзды при ходьбе
+    public boolean lightning = false;  // молнии вокруг персонажа
+    public boolean glowEyes = false;   // светящиеся фиолетовые глаза
     public boolean targetCard = false; // карточка с именем и сердцами того, кого бьёшь
     public boolean topBar = true;     // верхняя плашка
     public boolean topBarName = true;

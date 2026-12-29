@@ -114,6 +114,7 @@ public class AuraClient implements ClientModInitializer {
         while (graffitiKey.wasPressed()) Graffiti.add(client);
         Extras.tick(client);
         Effects.tick(client);
+        Cosmetics.tick(client);
         while (hitboxKey.wasPressed()) {
             config.hitboxes = (config.hitboxes + 1) % 4;
             config.save();

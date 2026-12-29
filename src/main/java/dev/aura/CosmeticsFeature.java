@@ -17,7 +17,7 @@ import net.minecraft.util.math.RotationAxis;
 
 /** Шляпы и крылья. Координаты в пикселях модели: y направлена вниз, спина в сторону +z. */
 public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, PlayerEntityModel> {
-    private static final Identifier WHITE = Identifier.of("aura", "textures/white.png");
+    private static final Identifier WHITE = Identifier.of("aura", "textures/noise.png");
 
     private static final int[] MARKER_COLORS = {0xFFFFFFFF, 0xFF9B4DFF, 0xFFFF3040, 0xFFFFC928};
     private static final int[] HAT_TINTS = {0, 0xFFE03030, 0xFF3060E0, 0xFF30B050, 0xFFF2C14E, 0xFF1A1A22, 0xFFF4F4F4, 0xFFFF78C8};
@@ -45,6 +45,14 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, P
         }
         PlayerEntityModel model = getContextModel();
 
+        if (config.glowEyes) {
+            matrices.push();
+            follow(matrices, model.head);
+            for (int side = -1; side <= 1; side += 2) {
+                box(matrices, queue, layer, 0xF000F0, side * 2f - 1, -4, -4.7f, side * 2f + 1, -3, -4.5f, 0xFFB44DFF);
+            }
+            matrices.pop();
+        }
         if (config.hat != 0) {
             matrices.push();
             follow(matrices, model.head);
@@ -85,7 +93,8 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, P
         if (config.wings != 0) {
             matrices.push();
             follow(matrices, model.body);
-            float flap = 28f + (float) Math.sin(state.age * 0.15f) * 16f;
+            float move = Math.min(1f, limbDistance);
+            float flap = 28f + (float) Math.sin(state.age * 0.15f) * (12f + move * 14f);
             for (int side = -1; side <= 1; side += 2) {
                 matrices.push();
                 matrices.translate(side * 1.5f / 16f, 3f / 16f, 2.6f / 16f);
@@ -258,13 +267,18 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, P
                         i % 2 == 0 ? 0xFF2E9A4A : 0xFFC4182C);
             }
             box(m, q, l, 0xF000F0, 0.2f, -22f, -0.9f, 2f, -20.2f, 0.9f, 0xFFFFE070);
-        } else if (type == 18) {    // ведьмина шляпа
-            int black = 0xFF1A1424;
-            box(m, q, l, light, -7, -8f, -7, 7, -7.8f, 7, black);
-            box(m, q, l, light, -4, -12.4f, -4, 4, -8f, 4, black);
-            box(m, q, l, light, -2.6f, -16f, -2.6f, 2.6f, -12.4f, 2.6f, black);
-            box(m, q, l, light, -1.2f, -18.6f, -1.2f, 1.2f, -16f, 1.2f, black);
-            box(m, q, l, 0xF000F0, -4.2f, -10.2f, -4.2f, 4.2f, -8f, 4.2f, 0xFFE0A030);
+        } else if (type == 18) {    // ведьмина шляпа: широкие поля, лента с пряжкой, загнутый кончик
+            int cloth = 0xFF7A2A7E;
+            int dark = 0xFF5A1C62;
+            box(m, q, l, light, -7.5f, -8.8f, -6, 7.5f, -7.9f, 6, cloth);
+            box(m, q, l, light, -6, -8.8f, -7.5f, 6, -7.9f, 7.5f, cloth);
+            box(m, q, l, light, -4.7f, -10.4f, -4.7f, 4.7f, -8.8f, 4.7f, 0xFF15101C);
+            box(m, q, l, light, -1.5f, -10.6f, -5, 1.5f, -8.6f, -4.7f, 0xFFE8A930);
+            box(m, q, l, light, -0.7f, -10, -5.1f, 0.7f, -9.2f, -5, 0xFF15101C);
+            box(m, q, l, light, -4.5f, -12.8f, -4.5f, 4.5f, -10.4f, 4.5f, dark);
+            box(m, q, l, light, -3.2f, -15.6f, -2.6f, 3.2f, -12.8f, 3.6f, cloth);
+            box(m, q, l, light, -1.8f, -17.8f, -0.6f, 1.8f, -15.6f, 3.8f, dark);
+            box(m, q, l, light, -1, -18.6f, 2.4f, 1, -16.8f, 6, cloth);
         } else if (type == 19) {    // звёздная корона
             int gold = 0xFFFFD700;
             box(m, q, l, light, -4.4f, -10.5f, -4.4f, 4.4f, -7.8f, 4.4f, gold);
@@ -340,6 +354,10 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, P
     }
 
     private static void wing(MatrixStack m, OrderedRenderCommandQueue q, RenderLayer l, int light, int side, int type) {
+        if (type == 4) {
+            butterfly(m, q, l, light, side);
+            return;
+        }
         int[] mains = {0xFFF4F4FF, 0xFF4A0D18, 0xFF783CFF, 0xFFFF8A1E, 0xFF8FE8FF};
         int[] tips = {0xFFC9CCE8, 0xFF1C0509, 0xFFC9A8FF, 0xFF241008, 0xFFE8FCFF};
         int index = Math.floorMod(type - 1, mains.length);
@@ -347,14 +365,60 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, P
         int tip = tips[index];
         float[] top = type == 4 ? new float[]{-2, -6, -8, -8, -7, -5, -2} : new float[]{0, -3, -5, -6, -5, -3, -1};
         float[] bottom = type == 4 ? new float[]{9, 11, 8, 3, 9, 11, 7} : new float[]{5, 6, 8, 11, 9, 12, 8};
-        for (int i = 0; i < top.length; i++) {
-            float a = side * i * 2.4f;
-            float b = side * (i + 1) * 2.4f;
-            float x1 = Math.min(a, b);
-            float x2 = Math.max(a, b);
-            box(m, q, l, light, x1, top[i], 0, x2, top[i] + 2, 0.8f, main);
-            box(m, q, l, light, x1, top[i] + 2, 0.1f, x2, bottom[i], 0.6f, i % 2 == 0 ? main : tip);
+        feathers(m, q, l, light, side, top, bottom, main, mix(main, tip, 0.5f), tip);
+    }
+
+    /** Крыло из перьев с переходом цвета от основания к кончику. */
+    private static void feathers(MatrixStack m, OrderedRenderCommandQueue q, RenderLayer l, int light, int side,
+                                 float[] top, float[] bottom, int main, int middle, int tip) {
+        int count = top.length * 2;
+        for (int i = 0; i < count; i++) {
+            float t = i / (float) (count - 1);
+            float at = t * (top.length - 1);
+            int k = Math.min(top.length - 2, (int) at);
+            float y1 = top[k] + (top[k + 1] - top[k]) * (at - k);
+            float y2 = bottom[k] + (bottom[k + 1] - bottom[k]) * (at - k) + (i % 2) * 0.9f;
+            float x = side * t * 15.6f;
+            float depth = (i % 2) * 0.25f;
+            float half = (y2 - y1) * 0.45f;
+            box(m, q, l, light, x - 0.75f, y1 - 0.3f, -0.3f, x + 0.75f, y1 + 1.4f, 1.1f, main);
+            box(m, q, l, light, x - 0.7f, y1 + 1.4f, 0.1f + depth, x + 0.7f, y1 + half + 1f, 0.6f + depth, mix(main, middle, 0.6f));
+            box(m, q, l, light, x - 0.6f, y1 + half, 0.2f + depth, x + 0.6f, y2 - 0.8f, 0.55f + depth, middle);
+            box(m, q, l, light, x - 0.35f, y2 - 0.8f, 0.25f + depth, x + 0.35f, y2, 0.5f + depth, tip);
         }
+    }
+
+    /** Крыло бабочки: большая верхняя и малая нижняя лопасти с каймой и пятнами. */
+    private static void butterfly(MatrixStack m, OrderedRenderCommandQueue q, RenderLayer l, int light, int side) {
+        for (int i = 0; i < 28; i++) {
+            float t = (i + 0.5f) / 28f;
+            float x1 = Math.min(side * i * 0.55f, side * (i + 1) * 0.55f);
+            float x2 = x1 + 0.55f;
+            float up = -2f - (float) Math.sin(t * Math.PI * 0.62f) * 9f;
+            float mid = 3f - (float) Math.sin(t * Math.PI) * 1.5f + (t > 0.85f ? -(t - 0.85f) * 30f : 0f);
+            box(m, q, l, light, x1, up, 0.1f, x2, mid, 0.7f, mix(0xFFFFC23C, 0xFFF0601A, t));
+            box(m, q, l, light, x1, up - 0.9f, 0f, x2, up, 0.8f, 0xFF241008);
+            if (t < 0.72f) {
+                float low = 3f + (float) Math.sin(t / 0.72f * Math.PI) * 7f;
+                box(m, q, l, light, x1, 3f, 0.2f, x2, low, 0.6f, mix(0xFFF0601A, 0xFFB03018, t));
+                box(m, q, l, light, x1, low, 0f, x2, low + 0.9f, 0.8f, 0xFF241008);
+            }
+        }
+        for (int i = 0; i < 3; i++) {
+            float x = side * (8f + i * 2.2f);
+            float y = -6f + i * 2.2f;
+            box(m, q, l, light, x - 0.6f, y - 0.6f, -0.1f, x + 0.6f, y + 0.6f, 0.9f, 0xFFFFF4E0);
+        }
+    }
+
+    /** Смешивает два цвета: t = 0 даёт первый, t = 1 второй. */
+    private static int mix(int from, int to, float t) {
+        int result = 0xFF000000;
+        for (int shift = 0; shift <= 16; shift += 8) {
+            int x = (from >> shift) & 0xFF, y = (to >> shift) & 0xFF;
+            result |= Math.round(x + (y - x) * t) << shift;
+        }
+        return result;
     }
 
     /** Крыло дракона: два сустава кости и перепонка из полос, внешняя часть отгибается. */
@@ -365,14 +429,25 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, P
                 m.translate(side * 10f / 16f, -5f / 16f, 0f);
                 m.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(-side * (18f + (float) Math.sin(age * 0.15f - 1f) * 14f)));
             }
-            for (int i = 0; i < 10; i++) {
-                float x1 = Math.min(side * i, side * (i + 1));
-                float x2 = x1 + 1;
-                float top = part == 0 ? -i * 0.5f : i * 0.45f;
-                float length = part == 0 ? 9f + (i % 5) : 13f - i + (i % 4) * 1.3f;
+            for (int i = 0; i < 20; i++) {
+                float x = i * 0.5f;
+                float x1 = Math.min(side * x, side * (x + 0.5f));
+                float x2 = x1 + 0.5f;
+                float top = part == 0 ? -x * 0.5f : x * 0.45f;
+                // край перепонки волной: три дуги между «пальцами»
+                float scallop = (float) Math.abs(Math.sin(x / 10f * Math.PI * 3)) * 2.8f;
+                float length = (part == 0 ? 12.5f : 13f - x * 0.95f) - scallop;
+                float bottom = top + Math.max(1.5f, length);
                 box(m, q, l, light, x1, top - 0.8f, -0.4f, x2, top + 0.8f, 1.2f, bone);
-                box(m, q, l, light, x1, top + 0.8f, 0.2f, x2, top + Math.max(1.5f, length), 0.6f, i % 2 == 0 ? skin : skin2);
-                if (i % 4 == 0) box(m, q, l, light, x1, top + 0.8f, -0.1f, x1 + 0.6f, top + length + 1f, 0.9f, bone);
+                float middle = top + 0.8f + (bottom - top - 0.8f) * 0.55f;
+                box(m, q, l, light, x1, top + 0.8f, 0.2f, x2, middle, 0.6f, skin);
+                box(m, q, l, light, x1, middle, 0.25f, x2, bottom, 0.55f, mix(skin, skin2, 0.75f));
+            }
+            for (int finger = 1; finger <= 3; finger++) {
+                float x = finger * 3.2f;
+                float top = part == 0 ? -x * 0.5f : x * 0.45f;
+                float length = part == 0 ? 12f : 13f - x * 0.95f;
+                box(m, q, l, light, side * x - 0.35f, top, -0.1f, side * x + 0.35f, top + Math.max(2f, length), 0.9f, bone);
             }
         }
         box(m, q, l, light, side * 10 - 0.6f, 1.5f, -0.4f, side * 10 + 0.6f, 4.5f, 0.8f, 0xFFE8DCC8);
@@ -488,28 +563,67 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, P
             {10, 11, 11, 10, 9, 8, 6}, {5, 8, 9, 7, 6, 4, 2}, {6, 9, 11, 10, 9, 7, 5}, {2, 4, 6, 5, 4, 3, 2}};
 
     private static void wingExtra(MatrixStack m, OrderedRenderCommandQueue q, RenderLayer l, int side, int type) {
-        int idx = type - 10;
-        int[] pal = WING_PAL[idx];
-        float[] top = WING_TOP[idx];
-        float[] bottom = WING_BOT[idx];
-        int light = type == 14 ? 0xF000F0 : 0xF000F0;
-        float spanTop = top[0], spanBottom = bottom[0];
-        for (int i = 0; i < top.length; i++) {
-            float a = side * i * 2.4f;
-            float b = side * (i + 1) * 2.4f;
-            float x1 = Math.min(a, b);
-            float x2 = Math.max(a, b);
-            float mid = (x1 + x2) / 2f;
-            // каждое перо: объёмный стержень, тело перья в два слоя по глубине и светящийся кончик
-            box(m, q, l, light, x1 + 0.3f, top[i] - 0.4f, -0.6f, x2 - 0.3f, top[i] + 1.2f, 0.2f, pal[0]);
-            box(m, q, l, light, x1, top[i] + 1.2f, -0.2f, x2, bottom[i] - 1.5f, 1.2f, pal[0]);
-            box(m, q, l, light, x1 + 0.4f, top[i] + 1.6f, 1.2f, x2 - 0.4f, bottom[i] - 2.5f, 2.0f, pal[i % pal.length]);
-            box(m, q, l, 0xF000F0, x1, bottom[i] - 1.5f, -0.2f, x2, bottom[i], 1.2f, pal[(i + 1) % pal.length]);
-            if (i == 0) spanTop = top[i];
-            if (i == top.length - 1) spanBottom = bottom[i];
+        int light = 0xF000F0;
+        float[] top = {0, -3, -5, -7, -6, -4, -1};
+        float[] bottom = {5, 7, 10, 13, 11, 13, 8};
+        if (type == 10) {            // огненные
+            feathers(m, q, l, light, side, new float[]{0, -4, -6, -9, -8, -9, -5}, bottom, 0xFFC4182C, 0xFFFF7A1A, 0xFFFFE070);
+        } else if (type == 11) {     // кленовые
+            dragonWing(m, q, l, light, side, age(), 0xFF5A2A10, 0xFFE8701C, 0xFFC4301C);
+        } else if (type == 12) {     // летучей мыши
+            dragonWing(m, q, l, light, side, age(), 0xFF17121F, 0xFF4A2A5E, 0xFF2E1A3C);
+        } else if (type == 13) {     // золотые ангельские
+            feathers(m, q, l, light, side, top, bottom, 0xFFE8A91E, 0xFFFFD84A, 0xFFFFF4C8);
+        } else if (type == 14) {     // неоновые
+            dragonWing(m, q, l, light, side, age(), 0xFF00E5FF, 0xFF1A0E38, 0xFFFF20D0);
+        } else if (type == 15) {     // кристальные: веер из осколков
+            for (int i = 0; i < 7; i++) {
+                m.push();
+                m.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(side * (-55f + i * 18f)));
+                float length = 15f - Math.abs(i - 2) * 1.6f;
+                for (int step = 0; step < 6; step++) {
+                    float half = 0.35f + (float) Math.sin((step + 0.7f) / 6.4f * Math.PI) * 1.3f;
+                    float y = step * length / 6f;
+                    float x = side * (2f + y);
+                    box(m, q, l, light, x - length / 12f, -half, 0.1f, x + length / 12f, half, 0.8f,
+                            mix(0xFF6A5CFF, 0xFFD8FCFF, step / 5f));
+                }
+                m.pop();
+            }
+        } else if (type == 16) {     // радужные: цветные полосы вдоль крыла
+            int[] bands = {0xFFFF4A4A, 0xFFFFA030, 0xFFFFE040, 0xFF40D860, 0xFF30A8FF, 0xFF9B4DFF};
+            for (int i = 0; i < 24; i++) {
+                float t = i / 23f;
+                float x = side * t * 16f;
+                float y = -(float) Math.sin(t * Math.PI * 0.6f) * 7f;
+                float height = 11f - t * 5f + (i % 3) * 0.8f;
+                for (int band = 0; band < bands.length; band++) {
+                    box(m, q, l, light, x - 0.45f, y + band * height / 6f, 0.1f, x + 0.45f,
+                            y + (band + 1) * height / 6f, 0.7f, bands[band]);
+                }
+            }
+        } else {                     // костяные
+            int bone = 0xFFE8DCC0;
+            for (int i = 0; i < 16; i++) {
+                float x = side * i;
+                box(m, q, l, light, x - 0.6f, -i * 0.45f - 0.8f, -0.2f, x + 0.6f, -i * 0.45f + 0.8f, 1f, bone);
+            }
+            for (int finger = 1; finger <= 5; finger++) {
+                float x = side * finger * 3f;
+                float start = -finger * 1.35f;
+                for (int step = 0; step < 6; step++) {
+                    float bend = side * step * step * 0.09f;
+                    box(m, q, l, light, x + bend - 0.4f, start + step * 2f, 0f, x + bend + 0.4f,
+                            start + step * 2f + (step == 5 ? 1f : 2.1f), 0.8f, mix(bone, 0xFFA89878, step / 5f));
+                }
+            }
         }
-        // перемычка между перьями, чтобы крыло выглядело цельным
-        box(m, q, l, light, side * 0f - 0.5f, spanTop - 0.4f, -0.6f, 0.5f, spanBottom * 0.5f, 0.2f, pal[0]);
+    }
+
+    /** Время для взмаха внешней части крыла. */
+    private static float age() {
+        MinecraftClient client = MinecraftClient.getInstance();
+        return client.player == null ? 0f : client.player.age;
     }
 
     // ===== Новые хвосты (типы 3..8) =====
@@ -587,10 +701,20 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, P
                 {{a, b, f}, {d, b, f}, {d, b, c}, {a, b, c}},
                 {{a, e, c}, {d, e, c}, {d, e, f}, {a, e, f}}};
         float[][] normals = {{0, 0, -1}, {0, 0, 1}, {-1, 0, 0}, {1, 0, 0}, {0, -1, 0}, {0, 1, 0}};
+        // свет сверху, тень снизу и по бокам; y модели направлена вниз
+        float[] shade = {0.9f, 1f, 0.8f, 0.8f, 1f, 0.66f};
+        float w = Math.abs(x2 - x1), h = Math.abs(y2 - y1), depth = Math.abs(z2 - z1);
+        float[][] sizes = {{w, h}, {w, h}, {depth, h}, {depth, h}, {w, depth}, {w, depth}};
+        float shift = Math.abs(x1 * 3 + y1 * 5 + z1 * 7) % 16 / 32f;
         queue.submitCustom(matrices, layer, (entry, consumer) -> {
             for (int i = 0; i < faces.length; i++) {
-                for (float[] v : faces[i]) {
-                    consumer.vertex(entry, v[0], v[1], v[2]).color(color).texture(0.5f, 0.5f)
+                int shaded = mix(0xFF000000, color, shade[i]);
+                float u = shift + Math.min(0.5f, Math.max(1f, sizes[i][0]) / 32f);
+                float t = shift + Math.min(0.5f, Math.max(1f, sizes[i][1]) / 32f);
+                float[][] uv = {{shift, shift}, {u, shift}, {u, t}, {shift, t}};
+                for (int n = 0; n < 4; n++) {
+                    float[] v = faces[i][n];
+                    consumer.vertex(entry, v[0], v[1], v[2]).color(shaded).texture(uv[n][0], uv[n][1])
                             .overlay(OverlayTexture.DEFAULT_UV).light(light)
                             .normal(entry, normals[i][0], normals[i][1], normals[i][2]);
                 }

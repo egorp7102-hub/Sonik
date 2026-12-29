@@ -42,6 +42,7 @@ import fun_window
 import home_page
 import downloads
 import data_location
+import rounded
 import gallery
 import info_windows
 
@@ -2803,6 +2804,7 @@ class AuraLauncher:
         self.accent = unlocked.get(self._load_extra_settings().get("play_color"), ACCENT_BASE)
 
         home_page.set_theme(self._load_extra_settings().get("theme"))
+        rounded.install(self.root)
         self.build_ui()
         self._apply_auto_ram()
         threading.Thread(target=self._detect_hw_bg, daemon=True).start()
