@@ -11,6 +11,8 @@ import net.minecraft.entity.mob.EndermanEntity;
 import net.minecraft.entity.mob.ZombieEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.registry.Registries;
+import net.minecraft.sound.SoundEvent;
+import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.Rarity;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
@@ -31,6 +33,7 @@ public final class Fx3D {
     private static final int[] HIT_MS = {0, 700, 800, 450, 600, 900, 1200, 400};
     private static final int[] COLORS = {0xFFFFFF, 0x9B4DFF, 0xFF3040, 0xFFC928};
     private static final int DEATH_MS = 1900;
+    private static final int STORY_MS = 3000;
 
     private static long flashAt;
     private static final List<Hit> HITS = new ArrayList<>();
@@ -100,6 +103,7 @@ public final class Fx3D {
         final double h;
         final long start = System.currentTimeMillis();
         final int mode = AuraClient.config.killFx;
+        boolean sounded;
         final List<Part> parts = new ArrayList<>();
 
         Death(LivingEntity e) {
@@ -240,7 +244,7 @@ public final class Fx3D {
         Iterator<Death> deaths = DEATHS.iterator();
         while (deaths.hasNext()) {
             Death death = deaths.next();
-            if (now - death.start >= DEATH_MS) deaths.remove();
+            if (now - death.start >= (death.mode >= 6 ? STORY_MS : DEATH_MS)) deaths.remove();
             else drawDeath(death, now);
         }
         Iterator<Wave> waves = WAVES.iterator();
@@ -453,7 +457,11 @@ public final class Fx3D {
     // ---------- тело при смерти ----------
 
     private static void drawDeath(Death d, long now) {
-        float t = (now - d.start) / (float) DEATH_MS;
+        float t = (now - d.start) / (float) (d.mode >= 6 ? STORY_MS : DEATH_MS);
+        if (d.mode >= 6) {
+            drawStory(d, t);
+            return;
+        }
         if (d.mode > 0) {
             drawKill(d, t);
             return;
@@ -565,6 +573,154 @@ public final class Fx3D {
                 float s = 0.6f + (i % 4) * 0.3f;
                 new Draw3D(d.x + Math.cos(ang) * dist, d.y + Math.max(0.02, up), d.z + Math.sin(ang) * dist, i * 37f + t * 400f)
                         .alpha(0.9f * fade).cube(-s, -s, -s, s, s, s, i % 2 == 0 ? 0xFFFFFFFF : 0xFFB5D2FF);
+            }
+        }
+    }
+
+    // ---------- сюжетные эффекты: рояль, чайка, пропеллер, монстр, на колени ----------
+
+    private static void killSound(SoundEvent sound, float volume, float pitch) {
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (client.player != null) client.player.playSound(sound, volume, pitch);
+    }
+
+    /** Тело убитого: сдвиг вверх в пикселях и сжатие по высоте и ширине. */
+    private static void drawBody(Death d, Draw3D body, float lift, float squashY, float wide) {
+        for (Part p : d.parts) {
+            body.cube(p.x1 * wide, p.y1 * squashY + lift, p.z1 * wide, p.x2 * wide, p.y2 * squashY + lift, p.z2 * wide,
+                    p.color | 0xFF000000);
+        }
+    }
+
+    private static void drawStory(Death d, float t) {
+        MinecraftClient client = MinecraftClient.getInstance();
+        float face = d.yaw;
+        if (client.player != null) {
+            face = (float) Math.toDegrees(Math.atan2(-(client.player.getX() - d.x), client.player.getZ() - d.z));
+        }
+        float fade = t < 0.8f ? 1f : Math.max(0f, 1f - (t - 0.8f) / 0.2f);
+        float top = (float) (d.h * 16);
+        if (d.mode == 6) {
+            float fall = Math.min(1f, t / 0.4f);
+            boolean hit = fall >= 1f;
+            if (hit && !d.sounded) {
+                d.sounded = true;
+                killSound(SoundEvents.BLOCK_ANVIL_LAND, 0.8f, 0.7f);
+            }
+            float y = hit ? 3f : top + 3f + (1f - fall * fall) * 90f;
+            drawBody(d, new Draw3D(d.x, d.y, d.z, d.yaw).alpha(0.9f * fade), 0f, hit ? 0.1f : 1f, hit ? 1.4f : 1f);
+            Draw3D piano = new Draw3D(d.x, d.y, d.z, face).alpha(fade);
+            piano.cube(-13f, y, -9f, 13f, y + 11f, 7f, 0xFF17141C);
+            piano.cube(-12f, y + 11f, -8f, 12f, y + 13f, 2f, 0xFF2A2432);
+            piano.cube(-12f, y + 4f, 7f, 12f, y + 5.5f, 11f, 0xFFF4F1E8);
+            for (int i = 0; i < 8; i++) {
+                piano.cube(-10.5f + i * 2.8f, y + 5.5f, 7f, -9.3f + i * 2.8f, y + 6.3f, 9.5f, 0xFF101014);
+            }
+            if (hit) {
+                float b = (t - 0.4f) / 0.6f;
+                for (int i = 0; i < 18; i++) {
+                    double a = i * 0.349;
+                    double r = 0.6 + b * (1.0 + (i % 3) * 0.4);
+                    double up = Math.sin(Math.min(1f, b * 1.5f) * Math.PI) * (0.4 + (i % 4) * 0.2);
+                    new Draw3D(d.x + Math.cos(a) * r, d.y + 0.05 + up, d.z + Math.sin(a) * r, i * 40f + b * 500f)
+                            .alpha(1f - b).cube(-0.7f, -0.3f, -2f, 0.7f, 0.3f, 2f, i % 3 == 0 ? 0xFF101014 : 0xFFF4F1E8);
+                }
+            }
+        } else if (d.mode == 7) {
+            float come = Math.min(1f, t / 0.35f);
+            float away = Math.max(0f, (t - 0.45f) / 0.55f);
+            if (t >= 0.35f && !d.sounded) {
+                d.sounded = true;
+                killSound(SoundEvents.ENTITY_PARROT_AMBIENT, 1f, 1.5f);
+            }
+            double side = (1f - come) * 6.0 - away * away * 9.0;
+            double lift = (1f - come) * 4.0 + away * away * 6.0;
+            double bx = d.x + side;
+            double by = d.y + d.h + 0.35 + lift;
+            float flap = (float) Math.sin(t * 60f) * 30f;
+            Draw3D bird = new Draw3D(bx, by, d.z, -90f).alpha(fade);
+            bird.cube(-4f, 0f, -7f, 4f, 6f, 6f, 0xFFF4F4F4);
+            bird.cube(-3f, 4f, 5f, 3f, 10f, 10f, 0xFFF4F4F4);
+            bird.cube(-1f, 5f, 10f, 1f, 7f, 14f, 0xFFF2A62A);
+            bird.cube(-3.2f, 7.5f, 8f, -3f, 8.7f, 9.2f, 0xFF101014);
+            bird.cube(3f, 7.5f, 8f, 3.2f, 8.7f, 9.2f, 0xFF101014);
+            for (int s = -1; s <= 1; s += 2) {
+                bird.push();
+                bird.move(s * 4f, 4f, 0f);
+                bird.rotZ(s * flap);
+                bird.cube(Math.min(0f, s * 12f), -0.5f, -4f, Math.max(0f, s * 12f), 0.8f, 3f, 0xFFB9C2CC);
+                bird.pop();
+                bird.cube(s * 2f - 0.5f, -4f, -0.5f, s * 2f + 0.5f, 0f, 0.5f, 0xFFF2A62A);
+            }
+            Draw3D body = t < 0.4f ? new Draw3D(d.x, d.y, d.z, d.yaw)
+                    : new Draw3D(bx, by - d.h - 0.2, d.z, d.yaw);
+            drawBody(d, body.alpha(0.9f * fade), 0f, 1f, 1f);
+        } else if (d.mode == 8) {
+            float grow = Math.min(1f, t / 0.25f);
+            float go = Math.max(0f, (t - 0.25f) / 0.75f);
+            if (go > 0f && !d.sounded) {
+                d.sounded = true;
+                killSound(SoundEvents.ENTITY_BAT_TAKEOFF, 1f, 0.7f);
+            }
+            double x = d.x + Math.sin(go * 14f) * go * 0.7;
+            double y = d.y + go * go * 9.0;
+            drawBody(d, new Draw3D(x, y, d.z, d.yaw + go * 360f).alpha(0.9f * fade), 0f, 1f, 1f);
+            Draw3D cap = new Draw3D(x, y, d.z, d.yaw + go * 360f).alpha(fade);
+            cap.cube(-4.5f * grow, top, -4.5f * grow, 4.5f * grow, top + 2.5f * grow, 4.5f * grow, 0xFFE03A3A);
+            cap.cube(-0.5f, top + 2.5f * grow, -0.5f, 0.5f, top + 5f * grow, 0.5f, 0xFF777777);
+            cap.move(0f, top + 5f * grow, 0f);
+            cap.rotY(t * 2600f);
+            cap.cube(-8f * grow, 0f, -1f, 0f, 0.6f, 1f, 0xFFFFD028);
+            cap.cube(0f, 0f, -1f, 8f * grow, 0.6f, 1f, 0xFF30A8FF);
+        } else if (d.mode == 9) {
+            float open = t < 0.25f ? t / 0.25f : t > 0.75f ? Math.max(0f, 1f - (t - 0.75f) / 0.1f) : 1f;
+            float sink = Math.max(0f, Math.min(1f, (t - 0.25f) / 0.45f));
+            if (t >= 0.75f && !d.sounded) {
+                d.sounded = true;
+                killSound(SoundEvents.ENTITY_PLAYER_BURP, 1f, 0.6f);
+            }
+            float r = (float) Math.max(0.6, d.w * 1.5) * open;
+            Draw3D hole = new Draw3D(d.x, d.y + 0.03, d.z, 0).alpha(0.95f * fade);
+            hole.ring(0f, r, 0f, 32, 0xFF12061F);
+            hole.ring(r, r + 0.14f, 0.01f, 32, 0xFF9B4DFF);
+            Draw3D teeth = new Draw3D(d.x, d.y, d.z, t * 90f).alpha(fade);
+            for (int i = 0; i < 12 && open > 0.05f; i++) {
+                teeth.push();
+                teeth.rotY(i * 30f);
+                float z = r * 16f;
+                teeth.cube(-1.4f, 0f, z - 2f, 1.4f, 3f * open, z, 0xFFF4F1E8);
+                teeth.cube(-0.7f, 3f * open, z - 1.6f, 0.7f, 6f * open, z - 0.4f, 0xFFF4F1E8);
+                teeth.pop();
+            }
+            float left = 1f - sink;
+            if (left > 0.02f) {
+                drawBody(d, new Draw3D(d.x, d.y, d.z, d.yaw + sink * 720f).alpha(0.9f * fade), 0f, left, 0.3f + 0.7f * left);
+            }
+        } else {
+            float down = Math.min(1f, t / 0.3f);
+            float gone = Math.max(0f, (t - 0.6f) / 0.4f);
+            if (!d.sounded) {
+                d.sounded = true;
+                killSound(SoundEvents.BLOCK_BEACON_DEACTIVATE, 0.8f, 1.2f);
+            }
+            float legs = top * 0.375f;
+            float drop = legs * 0.6f * down;
+            Draw3D body = new Draw3D(d.x, d.y, d.z, face).alpha(0.9f * (1f - gone));
+            for (Part p : d.parts) {
+                int color = Draw3D.mix(p.color | 0xFF000000, 0xFFC9B2FF, gone);
+                if (p.y2 <= legs + 0.5f) {
+                    // ноги: бедро вниз, голень уходит назад и ложится на землю
+                    body.cube(p.x1, p.y1 * (1f - 0.6f * down), p.z1 - legs * 0.6f * down, p.x2,
+                            p.y2 * (1f - 0.6f * down), p.z2, color);
+                } else {
+                    float bow = p.y1 >= top * 0.7f ? 3f * down : 0f;
+                    body.cube(p.x1, p.y1 - drop - bow * 0.5f, p.z1 + bow, p.x2, p.y2 - drop - bow * 0.5f, p.z2 + bow, color);
+                }
+            }
+            for (int i = 0; i < 14 && gone > 0f; i++) {
+                double a = i * 2.4;
+                new Draw3D(d.x + Math.cos(a) * d.w * 0.6, d.y + (i % 5) * 0.2 + gone * 1.4, d.z + Math.sin(a) * d.w * 0.6, i * 30f)
+                        .alpha(1f - gone).cube(-0.8f, -0.8f, -0.8f, 0.8f, 0.8f, 0.8f, 0xFFD9C8FF);
             }
         }
     }
