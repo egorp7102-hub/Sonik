@@ -41,6 +41,7 @@ import achievements
 import fun_window
 import home_page
 import downloads
+import autoupdate
 import data_location
 import rounded
 import gallery
@@ -456,7 +457,7 @@ def ely_error_text(err):
         return str(err.code)
 
 
-APP_VERSION = "5.6"
+APP_VERSION = "5.8"
 OLD_PACKS = ("AuraWeapons.zip",)
 NEW_JAR_NAME = "aura-client-1.2.0.jar"  # кладётся рядом с лаунчером после сборки на GitHub
 WEAPONS_NAME = "AuraPack.zip"
@@ -7492,4 +7493,5 @@ if __name__ == "__main__":
     restart_without_console()
     root = tk.Tk()
     app = AuraLauncher(root)
+    autoupdate.start(root, APP_VERSION, BASE_DIR, DATA_DIR)
     root.mainloop()

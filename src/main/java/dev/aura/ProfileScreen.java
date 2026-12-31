@@ -65,8 +65,16 @@ public class ProfileScreen extends Screen {
         addDrawableChild(ButtonWidget.builder(Text.literal("Папка"), b -> run(() ->
                 Util.getOperatingSystem().open(ConfigProfiles.transferFolder().toFile())))
                 .dimensions(center + 53, top + 135, 102, 20).build());
+        addDrawableChild(ButtonWidget.builder(Text.literal("Копировать код"), b -> run(() -> {
+            client.keyboard.setClipboard(ConfigProfiles.shareCode());
+            status = "Код скопирован, отправь его другу";
+        })).dimensions(center - 155, top + 158, 114, 20).build());
+        addDrawableChild(ButtonWidget.builder(Text.literal("Вставить код"), b -> run(() -> {
+            ConfigProfiles.applyShareCode(client.keyboard.getClipboard());
+            status = "Настройки друга применены";
+        })).dimensions(center - 37, top + 158, 114, 20).build());
         addDrawableChild(ButtonWidget.builder(Text.literal("Назад"), b -> close())
-                .dimensions(center - 75, top + 158, 150, 20).build());
+                .dimensions(center + 81, top + 158, 74, 20).build());
     }
 
     private void confirmTransferImport() {

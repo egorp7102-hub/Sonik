@@ -45,6 +45,7 @@ public class AuraClient implements ClientModInitializer {
         hitboxKey = register("key.aura.hitboxes", GLFW.GLFW_KEY_H, category);
         graffitiKey = register("key.aura.graffiti", GLFW.GLFW_KEY_N, category);
         markKey = register("key.aura.mark", GLFW.GLFW_KEY_M, category);
+        Emotes.key = register("key.aura.emotes", GLFW.GLFW_KEY_B, category);
 
         Friends.load();
         Addons.register();
@@ -111,7 +112,9 @@ public class AuraClient implements ClientModInitializer {
         }
         while (sonarKey.wasPressed()) Extras.sonar(client);
         while (markKey.wasPressed()) Marks.add(client);
-        while (graffitiKey.wasPressed()) Graffiti.add(client);
+        while (graffitiKey.wasPressed()) Graffiti.open(client);
+        while (Emotes.key.wasPressed()) Emotes.openWheel(client);
+        Emotes.tick(client);
         Extras.tick(client);
         Effects.tick(client);
         Cosmetics.tick(client);

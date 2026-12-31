@@ -16,7 +16,8 @@
     "FireMixin",
     "TotemMixin",
     "FogMixin",
-    "ArmorColorMixin"
+    "ArmorColorMixin",
+    "EmoteMixin"
   ],
   "injectors": {
     "defaultRequire": 1

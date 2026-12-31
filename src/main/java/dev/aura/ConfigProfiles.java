@@ -179,6 +179,51 @@ public final class ConfigProfiles {
         return true;
     }
 
+    // ---------- обмен настройками с другом: короткий код через буфер обмена ----------
+
+    private static final String CODE_PREFIX = "AURA1:";
+
+    /** Настройки одной строкой. Метки с координатами в код не попадают. */
+    public static String shareCode() throws IOException {
+        com.google.gson.JsonObject json = GSON.toJsonTree(AuraClient.config).getAsJsonObject();
+        json.remove("markList");
+        java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+        try (java.util.zip.GZIPOutputStream zip = new java.util.zip.GZIPOutputStream(bytes)) {
+            zip.write(GSON.toJson(json).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        }
+        return CODE_PREFIX + java.util.Base64.getEncoder().encodeToString(bytes.toByteArray());
+    }
+
+    /** Применяет код друга. Свои метки остаются, старые настройки уходят в резервную копию. */
+    public static void applyShareCode(String code) throws IOException {
+        String text = code == null ? "" : code.replaceAll("\\s", "");
+        if (!text.startsWith(CODE_PREFIX) || text.length() > 100_000) {
+            throw new IOException("в буфере нет кода Aura");
+        }
+        Config imported;
+        try {
+            byte[] packed = java.util.Base64.getDecoder().decode(text.substring(CODE_PREFIX.length()));
+            byte[] data;
+            try (java.util.zip.GZIPInputStream zip = new java.util.zip.GZIPInputStream(new java.io.ByteArrayInputStream(packed))) {
+                data = zip.readNBytes(200_000);
+            }
+            com.google.gson.JsonObject json = com.google.gson.JsonParser
+                    .parseString(new String(data, java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+            json.remove("markList");
+            imported = GSON.fromJson(json, Config.class);
+        } catch (RuntimeException e) {
+            throw new IOException("код повреждён или скопирован не целиком", e);
+        }
+        if (imported == null) throw new IOException("код пустой");
+        if (imported.crosshairRows == null || imported.crosshairRows.length != 15) {
+            imported.crosshairRows = Config.defaultCrosshair();
+        }
+        imported.markList = AuraClient.config.markList;
+        createBackup();
+        AuraClient.config = imported;
+        AuraClient.config.save();
+    }
+
     private static Path profilePath(int slot) {
         return PROFILES.resolve("profile-" + Math.max(1, Math.min(4, slot)) + ".json");
     }

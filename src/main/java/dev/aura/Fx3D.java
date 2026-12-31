@@ -104,6 +104,7 @@ public final class Fx3D {
         final long start = System.currentTimeMillis();
         final int mode = AuraClient.config.killFx;
         boolean sounded;
+        int peeps = -1;
         final List<Part> parts = new ArrayList<>();
 
         Death(LivingEntity e) {
@@ -579,6 +580,50 @@ public final class Fx3D {
 
     // ---------- сюжетные эффекты: рояль, чайка, пропеллер, монстр, на колени ----------
 
+    private static final Sprite CHEKUSHKA = new Sprite("bottle");
+    private static final Sprite CHICK = new Sprite("chick");
+
+    /** Большой цыплёнок появляется, трескается и рассыпается на маленьких, которые прыгают и пищат. */
+    private static void drawChick(Death d, float t, float face) {
+        float fade = t < 0.88f ? 1f : Math.max(0f, 1f - (t - 0.88f) / 0.12f);
+        if (t < 0.45f) {
+            float grow = Math.min(1f, t / 0.12f);
+            Draw3D big = new Draw3D(d.x, d.y, d.z, face);
+            if (t > 0.28f) big.rotZ((float) Math.sin(t * 300f) * 7f);
+            CHICK.draw(big, 30f * grow, 0f, 0f);
+            return;
+        }
+        if (!d.sounded) {
+            d.sounded = true;
+            killSound(SoundEvents.BLOCK_ANVIL_LAND, 0.3f, 2f);
+        }
+        if (t < 0.62f) {
+            float b = (t - 0.45f) / 0.17f;
+            CHICK.draw(new Draw3D(d.x, d.y, d.z, face).alpha(1f - b), 30f, 0f, b);
+        }
+        float time = (t - 0.45f) * STORY_MS / 1000f;
+        int peep = (int) (time / 0.18f);
+        if (peep > d.peeps && t < 0.9f) {
+            d.peeps = peep;
+            killSound(SoundEvents.ENTITY_PARROT_AMBIENT, 0.45f, 1.8f + (peep % 3) * 0.1f);
+        }
+        for (int i = 0; i < 9; i++) {
+            double angle = i * Math.PI * 2 / 9 + (i % 2) * 0.3;
+            double far = Math.min(1f, time * 1.4f) * (0.5 + (i % 3) * 0.35) + time * 0.15;
+            double hop = Math.abs(Math.sin(time * 9.0 + i * 1.3)) * 0.35;
+            float turn = (float) Math.toDegrees(Math.atan2(-Math.cos(angle), Math.sin(angle)));
+            Draw3D chick = new Draw3D(d.x + Math.cos(angle) * far, d.y + hop, d.z + Math.sin(angle) * far, turn).alpha(fade);
+            chick.cube(-2.2f, 1.5f, -2.5f, 2.2f, 5f, 2f, 0xFFFFE04A);
+            chick.cube(-1.7f, 4.5f, -0.5f, 1.7f, 7.8f, 2.8f, 0xFFFFEA70);
+            chick.cube(-0.7f, 5.4f, 2.8f, 0.7f, 6.2f, 4f, 0xFFF28A1E);
+            for (int s = -1; s <= 1; s += 2) {
+                chick.cube(s * 1f - 0.35f, 6.3f, 2.8f, s * 1f + 0.35f, 7f, 3f, 0xFF101014);
+                chick.cube(s * 2.2f - 0.4f, 2.5f, -1.8f, s * 2.2f + 0.4f, 4.2f, 1f, 0xFFF5C82E);
+                chick.cube(s * 1f - 0.25f, 0f, -0.3f, s * 1f + 0.25f, 1.5f, 0.3f, 0xFFF28A1E);
+            }
+        }
+    }
+
     private static void killSound(SoundEvent sound, float volume, float pitch) {
         MinecraftClient client = MinecraftClient.getInstance();
         if (client.player != null) client.player.playSound(sound, volume, pitch);
@@ -600,7 +645,9 @@ public final class Fx3D {
         }
         float fade = t < 0.8f ? 1f : Math.max(0f, 1f - (t - 0.8f) / 0.2f);
         float top = (float) (d.h * 16);
-        if (d.mode == 6) {
+        if (d.mode == 11) {
+            drawChick(d, t, face);
+        } else if (d.mode == 6) {
             float fall = Math.min(1f, t / 0.4f);
             boolean hit = fall >= 1f;
             if (hit && !d.sounded) {
@@ -679,18 +726,17 @@ public final class Fx3D {
                 d.sounded = true;
                 killSound(SoundEvents.ENTITY_PLAYER_BURP, 1f, 0.6f);
             }
-            float r = (float) Math.max(0.6, d.w * 1.5) * open;
+            float r = (float) Math.max(0.8, d.w * 1.8) * open;
             Draw3D hole = new Draw3D(d.x, d.y + 0.03, d.z, 0).alpha(0.95f * fade);
             hole.ring(0f, r, 0f, 32, 0xFF12061F);
             hole.ring(r, r + 0.14f, 0.01f, 32, 0xFF9B4DFF);
-            Draw3D teeth = new Draw3D(d.x, d.y, d.z, t * 90f).alpha(fade);
-            for (int i = 0; i < 12 && open > 0.05f; i++) {
-                teeth.push();
-                teeth.rotY(i * 30f);
-                float z = r * 16f;
-                teeth.cube(-1.4f, 0f, z - 2f, 1.4f, 3f * open, z, 0xFFF4F1E8);
-                teeth.cube(-0.7f, 3f * open, z - 1.6f, 0.7f, 6f * open, z - 0.4f, 0xFFF4F1E8);
-                teeth.pop();
+            // чекушка вылезает из портала позади тела, а в конце прячется обратно
+            float up = t < 0.4f ? Math.max(0f, (t - 0.1f) / 0.3f) : t > 0.8f ? Math.max(0f, 1f - (t - 0.8f) / 0.18f) : 1f;
+            double rad = Math.toRadians(face);
+            Draw3D bottle = new Draw3D(d.x + Math.sin(rad) * 0.45, d.y, d.z - Math.cos(rad) * 0.45, face);
+            if (up > 0f) {
+                bottle.rotZ((float) Math.sin(t * 40f) * 4f);
+                CHEKUSHKA.draw(bottle, 48f, -48f * (1f - up), 0f);
             }
             float left = 1f - sink;
             if (left > 0.02f) {

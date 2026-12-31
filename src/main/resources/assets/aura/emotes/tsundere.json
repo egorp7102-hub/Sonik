@@ -1,0 +1,72 @@
+{
+  "name": "Tsundere",
+  "author": "Aura",
+  "description": "Tsundere emotion",
+  "isLoop": false,
+  "beginTick": 0,
+  "endTick": 60,
+  "moves": [
+    {
+      "tick": 0,
+      "head": {
+        "pitch": 0,
+        "yaw": 0,
+        "roll": 0
+      },
+      "leftArm": {
+        "pitch": 0,
+        "yaw": 0,
+        "roll": 0
+      },
+      "rightArm": {
+        "pitch": 0,
+        "yaw": 0,
+        "roll": 0
+      }
+    },
+    {
+      "tick": 15,
+      "head": {
+        "pitch": 0.1,
+        "yaw": 0.5,
+        "roll": 0
+      },
+      "leftArm": {
+        "pitch": -1,
+        "yaw": 0.2,
+        "roll": -0.3
+      },
+      "rightArm": {
+        "pitch": -1,
+        "yaw": -0.2,
+        "roll": 0.3
+      }
+    },
+    {
+      "tick": 30,
+      "head": {
+        "pitch": 0.3,
+        "yaw": 0.2,
+        "roll": 0.1
+      }
+    },
+    {
+      "tick": 60,
+      "head": {
+        "pitch": 0,
+        "yaw": 0,
+        "roll": 0
+      },
+      "leftArm": {
+        "pitch": 0,
+        "yaw": 0,
+        "roll": 0
+      },
+      "rightArm": {
+        "pitch": 0,
+        "yaw": 0,
+        "roll": 0
+      }
+    }
+  ]
+}

@@ -1,0 +1,233 @@
+{
+  "name": "Tsundere Dance",
+  "author": "Aura",
+  "description": "Tsundere dance",
+  "emote": {
+    "beginTick": 0,
+    "endTick": 36,
+    "stopTick": 39,
+    "isLoop": true,
+    "returnTick": 0,
+    "degrees": false,
+    "moves": [
+      {
+        "tick": 0,
+        "easing": "EASEINOUTQUAD",
+        "body": {
+          "pitch": 0,
+          "yaw": 0,
+          "roll": 0
+        },
+        "head": {
+          "pitch": 0,
+          "yaw": 0,
+          "roll": 0
+        },
+        "leftArm": {
+          "pitch": -0.2,
+          "yaw": 0,
+          "roll": -0.25
+        },
+        "rightArm": {
+          "pitch": -0.2,
+          "yaw": 0,
+          "roll": 0.25
+        },
+        "rightLeg": {
+          "pitch": 0,
+          "yaw": 0,
+          "roll": 0
+        },
+        "leftLeg": {
+          "pitch": 0,
+          "yaw": 0,
+          "roll": 0
+        }
+      },
+      {
+        "tick": 5,
+        "easing": "EASEINOUTQUAD",
+        "leftArm": {
+          "pitch": -0.3,
+          "yaw": 0,
+          "roll": -0.35
+        },
+        "rightArm": {
+          "pitch": -0.9,
+          "yaw": 0,
+          "roll": 0.45
+        },
+        "rightLeg": {
+          "pitch": 0.7,
+          "yaw": 0,
+          "roll": 0
+        }
+      },
+      {
+        "tick": 9,
+        "easing": "EASEOUTQUAD",
+        "leftArm": {
+          "pitch": -0.3,
+          "yaw": 0,
+          "roll": -0.3
+        },
+        "rightArm": {
+          "pitch": -0.4,
+          "yaw": 0,
+          "roll": 0.3
+        },
+        "rightLeg": {
+          "pitch": -1.7,
+          "yaw": 0,
+          "roll": 0
+        }
+      },
+      {
+        "tick": 12,
+        "easing": "EASEINOUTQUAD",
+        "rightLeg": {
+          "pitch": -1.7,
+          "yaw": 0,
+          "roll": 0
+        }
+      },
+      {
+        "tick": 13,
+        "easing": "EASEINOUTQUAD",
+        "leftArm": {
+          "pitch": -0.7,
+          "yaw": 0,
+          "roll": -0.4
+        },
+        "rightArm": {
+          "pitch": -0.3,
+          "yaw": 0,
+          "roll": 0.3
+        }
+      },
+      {
+        "tick": 15,
+        "easing": "EASEINOUTQUAD",
+        "body": {
+          "pitch": 0,
+          "yaw": 0,
+          "roll": 0
+        },
+        "head": {
+          "pitch": 0,
+          "yaw": 0,
+          "roll": 0
+        },
+        "leftArm": {
+          "pitch": -0.3,
+          "yaw": 0,
+          "roll": -0.4
+        },
+        "rightArm": {
+          "pitch": -0.3,
+          "yaw": 0,
+          "roll": 0.4
+        }
+      },
+      {
+        "tick": 17,
+        "easing": "EASEINOUTQUAD",
+        "rightLeg": {
+          "pitch": 0,
+          "yaw": 0,
+          "roll": 0
+        }
+      },
+      {
+        "tick": 20,
+        "easing": "EASEINOUTQUAD",
+        "body": {
+          "pitch": 0,
+          "yaw": -0.7,
+          "roll": 0
+        },
+        "head": {
+          "pitch": -0.2,
+          "yaw": 0,
+          "roll": 0
+        },
+        "leftArm": {
+          "pitch": -0.9,
+          "yaw": 0.75,
+          "roll": 0
+        },
+        "rightArm": {
+          "pitch": -1.05,
+          "yaw": -0.75,
+          "roll": 0
+        }
+      },
+      {
+        "tick": 21,
+        "easing": "EASEINOUTQUAD"
+      },
+      {
+        "tick": 31,
+        "easing": "EASEINOUTQUAD",
+        "body": {
+          "pitch": 0,
+          "yaw": -0.7,
+          "roll": 0
+        },
+        "head": {
+          "pitch": -0.2,
+          "yaw": 0,
+          "roll": 0
+        },
+        "leftArm": {
+          "pitch": -0.9,
+          "yaw": 0.75,
+          "roll": 0
+        },
+        "rightArm": {
+          "pitch": -1.05,
+          "yaw": -0.75,
+          "roll": 0
+        }
+      },
+      {
+        "tick": 32,
+        "easing": "EASEINOUTQUAD"
+      },
+      {
+        "tick": 36,
+        "easing": "EASEINOUTQUAD",
+        "body": {
+          "pitch": 0,
+          "yaw": 0,
+          "roll": 0
+        },
+        "head": {
+          "pitch": 0,
+          "yaw": 0,
+          "roll": 0
+        },
+        "leftArm": {
+          "pitch": -0.2,
+          "yaw": 0,
+          "roll": -0.25
+        },
+        "rightArm": {
+          "pitch": -0.2,
+          "yaw": 0,
+          "roll": 0.25
+        },
+        "rightLeg": {
+          "pitch": 0,
+          "yaw": 0,
+          "roll": 0
+        },
+        "leftLeg": {
+          "pitch": 0,
+          "yaw": 0,
+          "roll": 0
+        }
+      }
+    ]
+  }
+}
