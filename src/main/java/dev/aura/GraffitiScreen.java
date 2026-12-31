@@ -30,7 +30,7 @@ public final class GraffitiScreen extends Screen {
         int left = width / 2 - cellW() * 2;
         for (int i = 0; i < Graffiti.NAMES.length; i++) {
             int art = i;
-            int x = left + (i %% 4) * cellW();
+            int x = left + (i % 4) * cellW();
             int y = 30 + (i / 4) * cellH();
             addDrawableChild(ButtonWidget.builder(Text.literal(Graffiti.NAMES[i]), b -> {
                 Graffiti.add(client, target, art);
@@ -50,7 +50,7 @@ public final class GraffitiScreen extends Screen {
             float scale = Math.min((cellW() - 10f) / w, (cellH() - 24f) / h);
             int dw = Math.round(w * scale);
             int dh = Math.round(h * scale);
-            int x = left + (i %% 4) * cellW() + (cellW() - dw) / 2;
+            int x = left + (i % 4) * cellW() + (cellW() - dw) / 2;
             int y = 30 + (i / 4) * cellH() + (cellH() - 20 - dh) / 2;
             context.drawTexture(RenderPipelines.GUI_TEXTURED, Identifier.of("aura", "textures/graffiti/g" + i + ".png"),
                     x, y, 0f, 0f, dw, dh, dw, dh);
