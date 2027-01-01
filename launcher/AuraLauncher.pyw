@@ -7519,6 +7519,8 @@ def restart_without_console():
 
 
 if __name__ == "__main__":
+    if len(sys.argv) >= 2 and sys.argv[1] == "--aura-update-helper":
+        raise SystemExit(autoupdate.run_update_helper(sys.argv[2:]))
     restart_without_console()
     root = tk.Tk()
     app = AuraLauncher(root)
