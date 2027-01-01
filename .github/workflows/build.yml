@@ -117,7 +117,26 @@ jobs:
           for f in jars/*.jar; do args+=(--add-data "$f:."); done
           python -m PyInstaller --onefile --noconsole --icon=aura.ico --collect-data minecraft_launcher_lib "${args[@]}" --name AuraClient AuraLauncher.pyw
           test -s dist/AuraClient.exe
+      - name: Verify EXE and write SHA-256 checksum
+        working-directory: launcher
+        run: |
+          python - <<'PY'
+          import hashlib
+          from pathlib import Path
+
+          exe = Path("dist/AuraClient.exe")
+          data = exe.read_bytes()
+          if len(data) < 2 or data[:2] != b"MZ":
+              raise SystemExit("AuraClient.exe is not a Windows executable")
+          digest = hashlib.sha256(data).hexdigest()
+          Path("dist/AuraClient.exe.sha256").write_text(
+              f"{digest}  AuraClient.exe\n", encoding="ascii"
+          )
+          print(f"SHA-256: {digest}")
+          PY
       - uses: actions/upload-artifact@v4
         with:
           name: AuraClient
-          path: launcher/dist/AuraClient.exe
+          path: |
+            launcher/dist/AuraClient.exe
+            launcher/dist/AuraClient.exe.sha256
