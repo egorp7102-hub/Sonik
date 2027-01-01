@@ -5,6 +5,8 @@ import net.minecraft.entity.LivingEntity;
 import net.minecraft.particle.DustParticleEffect;
 import net.minecraft.particle.ParticleEffect;
 import net.minecraft.particle.ParticleTypes;
+import net.minecraft.sound.SoundEvent;
+import net.minecraft.sound.SoundEvents;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -17,6 +19,8 @@ public final class CombatFx {
     private static final int[] COLORS = {0xFFFFFF, 0x9B4DFF, 0xFF3040, 0xFFC928};
     private static final Map<LivingEntity, Integer> RECENT = new HashMap<>();
     private static final List<Soul> SOULS = new ArrayList<>();
+    /** Здоровье тех, кого недавно били: по нему считается урон. */
+    private static final Map<LivingEntity, Float> HEALTH = new HashMap<>();
     private static LivingEntity target;
     private static int targetTicks;
     private static int age;
@@ -38,6 +42,7 @@ public final class CombatFx {
         target = entity;
         targetTicks = 60;
         RECENT.put(entity, 100);
+        HEALTH.putIfAbsent(entity, entity.getHealth());
         Fx3D.hit(entity);
     }
 
@@ -50,6 +55,7 @@ public final class CombatFx {
         if (client.world == null || client.player == null) {
             RECENT.clear();
             SOULS.clear();
+            HEALTH.clear();
             target = null;
             return;
         }
@@ -61,10 +67,17 @@ public final class CombatFx {
         while (recent.hasNext()) {
             Map.Entry<LivingEntity, Integer> entry = recent.next();
             LivingEntity entity = entry.getKey();
+            float health = entity.getHealth();
+            Float before = HEALTH.put(entity, health);
+            if (c.damageNumbers && before != null && before - health > 0.4f) Fx3D.damage(entity, before - health);
             if (entity.isDead()) {
                 if (c.killSoul) Fx3D.death(entity);
+                killSound(client, c.killSound);
+                Tools.kill();
+                HEALTH.remove(entity);
                 recent.remove();
             } else if (entity.isRemoved() || entry.getValue() <= 1) {
+                HEALTH.remove(entity);
                 recent.remove();
             } else {
                 entry.setValue(entry.getValue() - 1);
@@ -72,6 +85,17 @@ public final class CombatFx {
         }
 
         if (target != null && (--targetTicks <= 0 || !target.isAlive() || target.isRemoved())) target = null;
+    }
+
+    private static void killSound(MinecraftClient client, int kind) {
+        SoundEvent sound = switch (kind) {
+            case 1 -> SoundEvents.ENTITY_PLAYER_LEVELUP;
+            case 2 -> SoundEvents.BLOCK_BELL_USE;
+            case 3 -> SoundEvents.ENTITY_LIGHTNING_BOLT_THUNDER;
+            case 4 -> SoundEvents.BLOCK_ANVIL_LAND;
+            default -> null;
+        };
+        if (sound != null && client.player != null) client.player.playSound(sound, 0.8f, 1f);
     }
 
     private static void spiral(MinecraftClient client, LivingEntity entity, ParticleEffect dust) {

@@ -10,6 +10,7 @@ import net.minecraft.entity.mob.AbstractSkeletonEntity;
 import net.minecraft.entity.mob.EndermanEntity;
 import net.minecraft.entity.mob.ZombieEntity;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.registry.tag.ItemTags;
 import net.minecraft.registry.Registries;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
@@ -215,6 +216,115 @@ public final class Fx3D {
         WAVES.add(new Wave(x, y, z, r0, r1, ms, rgb, false));
     }
 
+    // ---------- цифры урона, след от меча, вход в мир ----------
+
+    private record Number3D(double x, double y, double z, int value, long start) {}
+
+    private static final List<Number3D> NUMBERS = new ArrayList<>();
+    private static final int NUMBER_MS = 900;
+    /** Цифры 3x5: каждая строка это три бита. */
+    private static final int[][] DIGITS = {
+            {7, 5, 5, 5, 7}, {2, 6, 2, 2, 7}, {7, 1, 7, 4, 7}, {7, 1, 7, 1, 7}, {5, 5, 7, 1, 1},
+            {7, 4, 7, 1, 7}, {7, 4, 7, 5, 7}, {7, 1, 1, 2, 2}, {7, 5, 7, 5, 7}, {7, 5, 7, 1, 7}};
+    private static final int[] TRAIL_COLORS = {0x9B4DFF, 0xFFFFFF, 0xFF3040, 0x40D0FF, 0xFFC928};
+    private static boolean inWorld;
+    private static long joinedAt;
+
+    static void damage(LivingEntity entity, float amount) {
+        if (NUMBERS.size() >= 20) NUMBERS.remove(0);
+        double side = (Math.random() - 0.5) * entity.getWidth();
+        NUMBERS.add(new Number3D(entity.getX() + side, entity.getY() + entity.getHeight() + 0.2, entity.getZ() - side,
+                Math.max(1, Math.round(amount)), System.currentTimeMillis()));
+    }
+
+    private static void drawNumbers(MinecraftClient client, long now) {
+        NUMBERS.removeIf(n -> now - n.start() >= NUMBER_MS);
+        for (Number3D n : NUMBERS) {
+            float t = (now - n.start()) / (float) NUMBER_MS;
+            float face = (float) Math.toDegrees(Math.atan2(-(client.player.getX() - n.x()), client.player.getZ() - n.z()));
+            Draw3D d = new Draw3D(n.x(), n.y() + t * 0.8, n.z(), face).alpha(t < 0.6f ? 1f : (1f - t) / 0.4f);
+            String text = String.valueOf(n.value());
+            int color = n.value() >= 8 ? 0xFFFF4040 : 0xFFFFE860;
+            float size = 1.1f;
+            float left = -(text.length() * 4 - 1) * size / 2f;
+            for (int i = 0; i < text.length(); i++) {
+                int[] rows = DIGITS[text.charAt(i) - '0'];
+                for (int row = 0; row < 5; row++) {
+                    for (int col = 0; col < 3; col++) {
+                        if ((rows[row] & (4 >> col)) == 0) continue;
+                        float x = left + (i * 4 + col) * size;
+                        float y = (4 - row) * size;
+                        d.cube(x, y, -0.3f, x + size, y + size, 0.3f, color);
+                    }
+                }
+            }
+        }
+    }
+
+    private static void drawTrail(MinecraftClient client, Config c, float tp) {
+        if (c.swordTrail <= 0) return;
+        float swing = client.player.getHandSwingProgress(tp);
+        if (swing <= 0f) return;
+        if (!client.player.getMainHandStack().isIn(ItemTags.SWORDS) && !client.player.getMainHandStack().isIn(ItemTags.AXES)) return;
+        int rgb = c.rainbow ? Fun.rainbow(0f) & 0xFFFFFF : TRAIL_COLORS[Math.floorMod(c.swordTrail - 1, TRAIL_COLORS.length)];
+        boolean first = client.options.getPerspective().isFirstPerson();
+        Vec3d eye = client.player.getCameraPosVec(tp);
+        double yaw = Math.toRadians(client.player.getYaw(tp));
+        double pitch = first ? Math.toRadians(client.player.getPitch(tp)) : 0;
+        // оси взгляда: вперёд, вправо и вверх
+        Vec3d forward = new Vec3d(-Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+        Vec3d right = new Vec3d(-Math.cos(yaw), 0, -Math.sin(yaw));
+        Vec3d up = right.crossProduct(forward);
+        Draw3D d = new Draw3D(0, 0, 0, 0);
+        float head = Math.min(1f, swing * 1.6f);
+        int parts = 14;
+        for (int i = 0; i < parts; i++) {
+            float a = head - 0.55f * (i + 1) / parts;
+            float b = head - 0.55f * i / parts;
+            if (a < 0f) break;
+            float alpha = (1f - i / (float) parts) * (swing > 0.7f ? (1f - swing) / 0.3f : 1f) * 0.75f;
+            int color = Draw3D.argb(rgb, alpha);
+            d.face(arc(eye, forward, right, up, a, 1.15), arc(eye, forward, right, up, a, 1.55),
+                    arc(eye, forward, right, up, b, 1.55), arc(eye, forward, right, up, b, 1.15), color, 1f);
+        }
+    }
+
+    /** Точка дуги взмаха: справа сверху налево вниз. */
+    private static Vec3d arc(Vec3d eye, Vec3d forward, Vec3d right, Vec3d up, float progress, double radius) {
+        double angle = Math.toRadians(65 - 125 * progress);
+        return eye.add(forward.multiply(Math.cos(angle) * radius))
+                .add(right.multiply(Math.sin(angle) * radius))
+                .add(up.multiply(-0.15 - 0.55 * progress));
+    }
+
+    private static void drawJoin(MinecraftClient client, Config c, long now) {
+        if (!inWorld) {
+            // ждём, пока закроется экран загрузки
+            if (client.currentScreen != null) return;
+            inWorld = true;
+            joinedAt = now;
+        }
+        float t = (now - joinedAt) / 2500f;
+        if (!c.joinFx || t >= 1f) return;
+        double x = client.player.getX();
+        double y = client.player.getY();
+        double z = client.player.getZ();
+        Draw3D ring = new Draw3D(x, y + 0.05, z, 0).alpha(1f - t);
+        for (int i = 0; i < 3; i++) {
+            float wave = t * 1.6f - i * 0.25f;
+            if (wave > 0f && wave < 1f) {
+                float r = 0.5f + wave * 3f;
+                ring.ring(r, r + 0.18f, 0f, 40, Draw3D.argb(i == 1 ? 0xD8B8FF : 0x9B4DFF, 1f - wave));
+            }
+        }
+        for (int i = 0; i < 24; i++) {
+            double a = i * Math.PI / 12 + t * 5.0;
+            double up = (t * 2.2 + (i % 6) * 0.3) % 2.4;
+            new Draw3D(x + Math.cos(a) * 1.1, y + up, z + Math.sin(a) * 1.1, i * 30f + t * 400f).alpha(1f - t)
+                    .cube(-0.7f, -0.7f, -0.7f, 0.7f, 0.7f, 0.7f, i % 2 == 0 ? 0xFF9B4DFF : 0xFFE6D0FF);
+        }
+    }
+
     // ---------- каждый кадр ----------
 
     public static void world(MinecraftClient client, float tp) {
@@ -225,6 +335,8 @@ public final class Fx3D {
             TRAIL.clear();
             Pets.reset();
             Graffiti.reset();
+            NUMBERS.clear();
+            inWorld = false;
             return;
         }
         Config c = AuraClient.config;
@@ -234,6 +346,15 @@ public final class Fx3D {
             Graffiti.draw(client);
         } catch (Throwable ignored) {
             // граффити не должны ломать эффекты убийства
+        }
+        drawJoin(client, c, now);
+        drawTrail(client, c, tp);
+        drawNumbers(client, now);
+        try {
+            Fun.world(client, now);
+            Social.world(client, tp, now);
+        } catch (Throwable ignored) {
+            // украшения не должны ломать остальные эффекты
         }
 
         Iterator<Hit> hits = HITS.iterator();

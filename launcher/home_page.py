@@ -5,6 +5,9 @@ import time
 import tkinter as tk
 from tkinter import ttk
 
+import festive
+import home_extras
+import news as news_feed
 import profiles
 import worlds
 from extras_window import CHANGELOG, NO_PROFILE
@@ -83,6 +86,8 @@ def build(app, version, mc_versions, banner_path, combo_class):
     app.home_status.pack(fill="x")
     app.home_progress = ttk.Progressbar(top, maximum=100)
     app.home_progress.pack(fill="x", pady=(2, 6))
+    data_dir = os.path.dirname(app.profiles_path)
+    home_extras.toolbar(app, top, data_dir, _button)
 
     banner = None
     if os.path.isfile(banner_path):
@@ -92,6 +97,7 @@ def build(app, version, mc_versions, banner_path, combo_class):
             banner = None
     hero = tk.Canvas(page, height=180, bg="#170A40", highlightthickness=0)
     hero.bind("<Configure>", lambda _e: _draw_hero(hero, banner))
+    festive.start(hero)
 
     grid = tk.Frame(page, bg=PAGE)
     grid.pack(side="bottom", fill="x", padx=12, pady=(6, 8))
@@ -102,8 +108,12 @@ def build(app, version, mc_versions, banner_path, combo_class):
     news = _card(grid, "Последние новости", 0, 0)
     news.grid_configure(columnspan=2)
     lines = CHANGELOG.split("\n\n")[0].splitlines()
-    _label(news, f"Обновление Aura Client {lines[0]}", 11, bold=True).pack(anchor="w", padx=14)
-    _label(news, "\n".join(lines[1:5]), 9, MUTED, justify="left", anchor="w").pack(anchor="w", padx=14, pady=(4, 8))
+    news_title = _label(news, f"Обновление Aura Client {lines[0]}", 11, bold=True)
+    news_title.pack(anchor="w", padx=14)
+    news_body = _label(news, "\n".join(lines[1:5]), 9, MUTED, justify="left", anchor="w")
+    news_body.pack(anchor="w", padx=14, pady=(4, 8))
+    news_feed.load(app.root, news_title, news_body)
+    _label(news, "Совет дня: " + home_extras.tip(), 9, "#D6BFFF").pack(anchor="w", padx=14, pady=(0, 8))
 
     pick = _card(grid, "Выбор версии Minecraft", 0, 2)
     app.home_version_combo = combo_class(pick, textvariable=app.mc_ver_var, values=mc_versions,
@@ -150,6 +160,9 @@ def build(app, version, mc_versions, banner_path, combo_class):
     state = _card(grid, "Статус лаунчера", 1, 1)
     app.home_info = _label(state, "", 9, MUTED, justify="left", anchor="w")
     app.home_info.pack(anchor="w", padx=14)
+    server_label = _label(state, "Серверы: проверяю...", 9, MUTED, justify="left", anchor="w")
+    server_label.pack(anchor="w", padx=14, pady=(4, 0))
+    home_extras.watch_servers(app, data_dir, server_label)
     _button(state, "Проверить обновления", app.check_updates, "#24135C", 9).pack(
         fill="x", padx=14, pady=10, side="bottom")
 

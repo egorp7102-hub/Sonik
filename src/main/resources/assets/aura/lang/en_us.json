@@ -6,5 +6,13 @@
   "key.aura.bright": "Яркость",
   "key.aura.sonar": "Сонар",
   "key.aura.hitboxes": "Хитбоксы",
-  "key.aura.mark": "Поставить метку"
+  "key.aura.mark": "Поставить метку",
+  "key.aura.photo": "Photo mode",
+  "key.aura.timer": "Stopwatch: start and pause",
+  "key.aura.timer_reset": "Stopwatch: reset",
+  "key.aura.graffiti": "Graffiti",
+  "key.aura.emotes": "Emotes",
+  "key.aura.message": "Quick chat message",
+  "key.aura.pet": "Pet your pet",
+  "key.aura.phrases": "Quick phrases"
 }

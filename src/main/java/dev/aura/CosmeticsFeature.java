@@ -25,6 +25,8 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, P
     private static int hatTint = 0;
     /** Время для анимированных шляп (в тиках). */
     private static float hatAge = 0;
+    /** Радуга: цвет, в который перекрашиваются крылья. 0 значит не красить. */
+    private static int boxTint = 0;
 
     @SuppressWarnings("unchecked")
     public CosmeticsFeature(FeatureRendererContext<?, ?> context) {
@@ -99,6 +101,7 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, P
             float move = Math.min(1f, limbDistance);
             float flap = 28f + (float) Math.sin(state.age * 0.15f) * (12f + move * 14f);
             for (int side = -1; side <= 1; side += 2) {
+                boxTint = config.rainbow ? Fun.rainbow(side * 0.08f) : 0;
                 matrices.push();
                 matrices.translate(side * 1.5f / 16f, 3f / 16f, 2.6f / 16f);
                 matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(-side * flap));
@@ -110,6 +113,7 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, P
                 else wing(matrices, queue, layer, light, side, config.wings);
                 matrices.pop();
             }
+            boxTint = 0;
             matrices.pop();
         }
     }
@@ -401,6 +405,59 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, P
                 box(m, q, l, light, c - 1.2f, -20f, -1.2f, c + 1.2f, -10f, 1.2f, 0xFFF2F2F2);
                 box(m, q, l, light, c - 0.6f, -19f, -0.6f, c + 0.6f, -11f, 0.8f, 0xFFFFB8C8);
             }
+        } else if (type == 30) {    // колпак повара
+            box(m, q, l, light, -4.4f, -11f, -4.4f, 4.4f, -8.4f, 4.4f, 0xFFF4F4F8);
+            box(m, q, l, light, -5.4f, -15f, -5.4f, 5.4f, -11f, 5.4f, 0xFFFFFFFF);
+            box(m, q, l, light, -3.6f, -16.4f, -3.6f, 3.6f, -15f, 3.6f, 0xFFF4F4F8);
+        } else if (type == 31) {    // клубничка
+            int red = 0xFFE0283C;
+            box(m, q, l, light, -4.8f, -11f, -4.8f, 4.8f, -8.2f, 4.8f, red);
+            box(m, q, l, light, -3.4f, -12.6f, -3.4f, 3.4f, -11f, 3.4f, red);
+            box(m, q, l, light, -3f, -13.2f, -3f, 3f, -12.6f, 3f, 0xFF3FA84A);
+            box(m, q, l, light, -0.6f, -15f, -0.6f, 0.6f, -13.2f, 0.6f, 0xFF2E7A38);
+            for (int i = -1; i <= 1; i++) {
+                box(m, q, l, light, i * 3f - 0.4f, -10.2f, -5f, i * 3f + 0.4f, -9.4f, -4.8f, 0xFFFFE070);
+                box(m, q, l, light, i * 3f - 0.4f, -10.2f, 4.8f, i * 3f + 0.4f, -9.4f, 5f, 0xFFFFE070);
+            }
+        } else if (type == 32 || type == 36) {    // уши панды и мишки
+            int ear = type == 32 ? 0xFF16161C : 0xFF8A5A2E;
+            for (int side = -1; side <= 1; side += 2) {
+                float c = side * 3.4f;
+                box(m, q, l, light, c - 1.8f, -11.2f, -1.2f, c + 1.8f, -8.4f, 1f, ear);
+                box(m, q, l, light, c - 0.9f, -10.5f, -1.4f, c + 0.9f, -9.1f, -1.2f, type == 32 ? 0xFF3A3A44 : 0xFFE8C090);
+            }
+        } else if (type == 33) {    // пчелиные усики
+            box(m, q, l, light, -4.6f, -8.9f, -1f, 4.6f, -8.2f, 1f, 0xFF16161C);
+            for (int side = -1; side <= 1; side += 2) {
+                float sway = (float) Math.sin(hatAge * 0.25f + side) * 0.8f;
+                box(m, q, l, light, side * 2.4f - 0.3f, -13f, -0.3f, side * 2.4f + 0.3f, -8.9f, 0.3f, 0xFF16161C);
+                box(m, q, l, 0xF000F0, side * 2.4f + sway - 1.1f, -15.2f, -1.1f, side * 2.4f + sway + 1.1f, -13f, 1.1f, 0xFFFFD020);
+            }
+        } else if (type == 34) {    // летающая тарелка
+            float up = -14f + (float) Math.sin(hatAge * 0.12f) * 0.8f;
+            box(m, q, l, light, -5f, up, -5f, 5f, up + 1.2f, 5f, 0xFFB8C0D0);
+            box(m, q, l, 0xF000F0, -2.4f, up - 2.2f, -2.4f, 2.4f, up, 2.4f, 0xFF60F0FF);
+            for (int i = 0; i < 6; i++) {
+                double a = hatAge * 0.15 + i * Math.PI / 3;
+                float x = (float) Math.cos(a) * 5.2f;
+                float z = (float) Math.sin(a) * 5.2f;
+                box(m, q, l, 0xF000F0, x - 0.5f, up + 0.2f, z - 0.5f, x + 0.5f, up + 1.4f, z + 0.5f,
+                        i % 2 == 0 ? 0xFFFFE040 : 0xFFFF40A0);
+            }
+        } else if (type == 35) {    // кепка с пропеллером
+            box(m, q, l, light, -4.5f, -10.4f, -4.5f, 4.5f, -8.2f, 4.5f, 0xFF3060E0);
+            box(m, q, l, light, -3.5f, -8.9f, -7.5f, 3.5f, -8.2f, -4.5f, 0xFFE03030);
+            box(m, q, l, light, -0.4f, -12.4f, -0.4f, 0.4f, -10.4f, 0.4f, 0xFF888888);
+            m.push();
+            m.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(hatAge * 40f));
+            box(m, q, l, light, -5f, -12.8f, -0.8f, 0f, -12.4f, 0.8f, 0xFFFFD020);
+            box(m, q, l, light, 0f, -12.8f, -0.8f, 5f, -12.4f, 0.8f, 0xFFE03030);
+            m.pop();
+        } else if (type == 37) {    // росток
+            float lean = (float) Math.sin(hatAge * 0.1f) * 0.7f;
+            box(m, q, l, light, -0.4f, -12.5f, -0.4f, 0.4f, -8f, 0.4f, 0xFF3E8E3E);
+            box(m, q, l, light, -3.8f + lean, -13.6f, -1.2f, -0.2f + lean, -12.4f, 1.2f, 0xFF60D050);
+            box(m, q, l, light, 0.2f + lean, -14.4f, -1.2f, 3.8f + lean, -13.2f, 1.2f, 0xFF78E060);
         } else {                    // рога
             for (int side = -1; side <= 1; side += 2) {
                 float c = side * 3.2f;
@@ -665,6 +722,35 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, P
                             y + (band + 1) * height / 6f, 0.7f, bands[band]);
                 }
             }
+        } else if (type == 18) {     // сердечные
+            String[] heart = {".##.##.", "#######", "#######", ".#####.", "..###..", "...#..."};
+            for (int row = 0; row < heart.length; row++) {
+                for (int col = 0; col < 7; col++) {
+                    if (heart[row].charAt(col) != '#') continue;
+                    float x = side * (2f + col * 2f);
+                    float y = -6f + row * 2f - col * 0.6f;
+                    box(m, q, l, light, x - 1f, y, 0.1f, x + 1f, y + 2f, 0.9f, row < 2 ? 0xFFFF90B8 : 0xFFFF3868);
+                }
+            }
+        } else if (type == 19) {     // пчелиные: прозрачные на вид и быстро машут
+            m.push();
+            m.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(side * (float) Math.sin(age() * 1.8f) * 18f));
+            for (int i = 0; i < 9; i++) {
+                float x = side * (1f + i);
+                float half = (float) Math.sin((i + 0.6f) / 9.6f * Math.PI) * 4f;
+                box(m, q, l, light, x - 0.5f, -3f - i * 0.5f - half, 0.1f, x + 0.5f, -3f - i * 0.5f + half, 0.5f,
+                        i % 3 == 0 ? 0xFF9AC8E8 : 0xFFE8F8FF);
+            }
+            m.pop();
+        } else if (type == 20) {     // лепестки сакуры
+            for (int i = 0; i < 26; i++) {
+                float t = i / 25f;
+                float x = side * (2f + t * 14f);
+                float y = -(float) Math.sin(t * Math.PI * 0.7f) * 7f + (i % 4) * 2.4f
+                        + (float) Math.sin(age() * 0.12f + i) * 0.5f;
+                box(m, q, l, light, x - 1.2f, y, 0.1f + (i % 3) * 0.15f, x + 1.2f, y + 1.8f, 0.8f + (i % 3) * 0.15f,
+                        i % 3 == 0 ? 0xFFFFE0EC : (i % 3 == 1 ? 0xFFFFA8C8 : 0xFFFF78A8));
+            }
         } else {                     // костяные
             int bone = 0xFFE8DCC0;
             for (int i = 0; i < 16; i++) {
@@ -769,9 +855,10 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, P
         float w = Math.abs(x2 - x1), h = Math.abs(y2 - y1), depth = Math.abs(z2 - z1);
         float[][] sizes = {{w, h}, {w, h}, {depth, h}, {depth, h}, {w, depth}, {w, depth}};
         float shift = Math.abs(x1 * 3 + y1 * 5 + z1 * 7) % 16 / 32f;
+        int base = boxTint == 0 ? color : mix(color, boxTint, 0.7f);
         queue.submitCustom(matrices, layer, (entry, consumer) -> {
             for (int i = 0; i < faces.length; i++) {
-                int shaded = mix(0xFF000000, color, shade[i]);
+                int shaded = mix(0xFF000000, base, shade[i]);
                 float u = shift + Math.min(0.5f, Math.max(1f, sizes[i][0]) / 32f);
                 float t = shift + Math.min(0.5f, Math.max(1f, sizes[i][1]) / 32f);
                 float[][] uv = {{shift, shift}, {u, shift}, {u, t}, {shift, t}};

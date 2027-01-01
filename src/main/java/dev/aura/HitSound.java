@@ -19,6 +19,8 @@ public final class HitSound {
                 case 1 -> SoundEvents.ENTITY_PLAYER_ATTACK_STRONG;
                 case 2 -> SoundEvents.ENTITY_PLAYER_ATTACK_CRIT;
                 case 3 -> SoundEvents.ENTITY_PLAYER_ATTACK_WEAK;
+                case 4 -> SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP;
+                case 5 -> SoundEvents.BLOCK_ANVIL_LAND;
                 default -> null;
             };
             if (sound != null) {

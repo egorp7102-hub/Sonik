@@ -57,6 +57,7 @@ public class AuraTitleScreen extends Screen {
 
     @Override
     public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
+        if (MenuFx.background(context, width, height)) return;
         context.fillGradient(0, 0, width, height, 0xFF211344, 0xFF070914);
         context.fillGradient(0, height / 3, width, height, 0x00120B28, 0xD8050814);
         int cx = width / 2;
@@ -78,6 +79,7 @@ public class AuraTitleScreen extends Screen {
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
+        MenuFx.festive(context, width, height);
         super.render(context, mouseX, mouseY, delta);
         // часы
         String time = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"));

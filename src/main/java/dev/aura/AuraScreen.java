@@ -29,10 +29,11 @@ public class AuraScreen extends Screen {
     static final String[] HATS = {"нет", "цилиндр", "корона", "колпак мага", "кошачьи уши", "рога", "шапка Санты",
             "наушники", "очки", "нимб", "пиратская", "гриб", "кристальная корона", "лягушка", "китайская шляпа",
             "ёлочка", "рога оленя", "колпак эльфа", "ведьмина шляпа", "звёздная корона", "пламенный венец",
-            "ковбойская шляпа", "ушанка", "венок из цветов", "викингский шлем", "кепка", "бандана", "тыквенная голова", "сомбреро", "кроличьи уши"};
+            "ковбойская шляпа", "ушанка", "венок из цветов", "викингский шлем", "кепка", "бандана", "тыквенная голова", "сомбреро", "кроличьи уши",
+            "колпак повара", "клубничка", "уши панды", "пчелиные усики", "летающая тарелка", "кепка с пропеллером", "уши мишки", "росток"};
     static final String[] WINGS = {"нет", "ангел", "демон", "аура", "бабочка", "ледяные", "дракон",
             "снежные", "призрачные", "снежинки",
-            "огненные", "кленовые", "летучей мыши", "золотые ангельские", "неоновые", "кристальные", "радужные", "костяные"};
+            "огненные", "кленовые", "летучей мыши", "золотые ангельские", "неоновые", "кристальные", "радужные", "костяные", "сердечные", "пчелиные", "лепестки сакуры"};
     private static final String[] TONES = {"обычный", "тёплый", "холодный", "фиолетовый", "закат", "нуар", "dreamcore", "film"};
     private static final String[] STRENGTH = {"слабо", "средне", "сильно"};
     private static final String[] WEATHER = {"как на сервере", "ясно", "дождь", "гроза"};
@@ -229,6 +230,40 @@ public class AuraScreen extends Screen {
                 toggle(out, "Вспышка удара", "Фигура на цели вспыхивает при ударе", () -> c.targetFlash, () -> c.targetFlash = !c.targetFlash);
                 toggle(out, "Тело при смерти", "Из убитого вылетает его тело и разлетается кубами", () -> c.killSoul, () -> c.killSoul = !c.killSoul);
                 list(out, "Эффект убийства", "Что происходит с убитым: тело, дыра, шарик, заморозка, вспышка, шахед, рояль, чайка, пропеллер, чекушка, на колени, цыплёнок", new String[]{"тело", "чёрная дыра", "шарик", "заморозка", "вспышка частиц", "шахед", "рояль", "чайка", "пропеллер", "чекушка из портала", "на колени", "цыплёнок"}, () -> c.killFx, v -> c.killFx = v);
+                list(out, "Звук убийства", "Что слышно, когда вы кого-то убили", new String[]{"выкл", "новый уровень", "колокол", "гром", "наковальня"}, () -> c.killSound, v -> c.killSound = v);
+                list(out, "След от меча", "Светящаяся дуга при взмахе мечом или топором", new String[]{"выкл", "фиолетовый", "белый", "красный", "голубой", "золотой"}, () -> c.swordTrail, v -> c.swordTrail = v);
+                toggle(out, "Цифры урона", "Сколько здоровья сняли. На серверах проверьте правила", () -> c.damageNumbers, () -> c.damageNumbers = !c.damageNumbers);
+                toggle(out, "Эффект входа в мир", "Фиолетовые кольца и искры, когда вы заходите", () -> c.joinFx, () -> c.joinFx = !c.joinFx);
+                list(out, "Фон главного меню", "Работает в главном меню Aura", new String[]{"фиолетовый", "снег", "звёзды", "закат"}, () -> c.menuBackground, v -> c.menuBackground = v);
+                list(out, "Курсор в меню", "Свой курсор со следом", new String[]{"обычный", "фиолетовый", "белый", "золотой"}, () -> c.cursorFx, v -> c.cursorFx = v);
+                list(out, "Таймер (J и K)", "J: старт и пауза, K: сброс", new String[]{"секундомер", "1 мин", "3 мин", "5 мин", "10 мин", "30 мин"}, () -> c.timerChoice, v -> c.timerChoice = v);
+                toggle(out, "Счётчик убийств и смертей", "Справа на экране, обнуляется при выходе из мира", () -> c.killCounter, () -> c.killCounter = !c.killCounter);
+                toggle(out, "Новогоднее меню", "Снег и салюты в главном меню", () -> c.festiveMenu, () -> c.festiveMenu = !c.festiveMenu);
+                list(out, "Сообщение в чат (U)", "Что отправить по кнопке U. Свой текст: config/aura_message.txt", QuickChat.NAMES, () -> c.quickMessage, v -> c.quickMessage = v);
+                open(out, "Музыка: играть или стоп", "Свои песни .ogg из папки aura_music", Music::toggle);
+                open(out, "Музыка: следующая песня", "Переключить на следующую", Music::next);
+                open(out, "Музыка: открыть папку", "Положи сюда файлы .ogg", Music::openFolder);
+                list(out, "Музыка: громкость", "Громкость своих песен", new String[]{"очень тихо", "тихо", "средне", "громко", "максимум"}, () -> c.musicVolume, v -> c.musicVolume = v);
+                toggle(out, "Радуга", "Переливаются след меча, крылья и свой прицел", () -> c.rainbow, () -> c.rainbow = !c.rainbow);
+                toggle(out, "Экран смерти Aura", "Искры и счёт за игру", () -> c.deathScreen, () -> c.deathScreen = !c.deathScreen);
+                toggle(out, "Серии убийств", "Крупные надписи: двойное, тройное", () -> c.killStreak, () -> c.killStreak = !c.killStreak);
+                toggle(out, "Метка смерти", "Запоминает, где вы умерли", () -> c.deathMark, () -> c.deathMark = !c.deathMark);
+                toggle(out, "Напоминания", "Инструмент, голод, каждый час игры", () -> c.reminders, () -> c.reminders = !c.reminders);
+                list(out, "Следы под ногами", "Что остаётся там, где вы идёте", new String[]{"выкл", "цветы", "огонь", "снежинки"}, () -> c.footsteps, v -> c.footsteps = v);
+                toggle(out, "Эффект прыжка", "Искры при прыжке и приземлении", () -> c.jumpFx, () -> c.jumpFx = !c.jumpFx);
+                toggle(out, "Салют за уровень", "Фейерверк при новом уровне", () -> c.levelFx, () -> c.levelFx = !c.levelFx);
+                toggle(out, "Красный пульс", "Когда здоровья три сердца и меньше", () -> c.lowPulse, () -> c.lowPulse = !c.lowPulse);
+                toggle(out, "Эффект снежков", "Снежки красиво разлетаются", () -> c.snowballFx, () -> c.snowballFx = !c.snowballFx);
+                toggle(out, "Уведомления об ачивках", "Говорить, когда получена ачивка", () -> c.achievementsOn, () -> c.achievementsOn = !c.achievementsOn);
+                open(out, "Мои ачивки", "Сколько получено и что дальше", () -> Fun.showAwards(client));
+                toggle(out, "Значок над друзьями", "Сердечко над игроками из списка друзей", () -> c.friendBadge, () -> c.friendBadge = !c.friendBadge);
+                open(out, "Метка: скопировать код", "Последнюю метку можно отправить другу", () -> Social.copyMark(client));
+                open(out, "Метка: вставить код", "Добавить метку друга из буфера обмена", () -> Social.pasteMark(client));
+                open(out, "Заметки", "Что построить и куда идти", () -> client.setScreen(new NotesScreen()));
+                open(out, "Калькулятор ресурсов", "Стаки, брёвна, палки и факелы", () -> client.setScreen(new CalcScreen()));
+                open(out, "Тренировка прицела", "Попади по кругам за 30 секунд", () -> client.setScreen(new GamesScreen(this, GamesScreen.AIM)));
+                open(out, "Кликер CPS", "Сколько кликов в секунду вы делаете", () -> client.setScreen(new GamesScreen(this, GamesScreen.CPS)));
+                open(out, "Змейка", "Ещё есть кнопка в меню паузы", () -> client.setScreen(new GamesScreen(this, GamesScreen.SNAKE)));
                 list(out, "Частицы удара", "Сердца, искры или криты при ударе по игроку", HITS, () -> c.hitParticles, v -> c.hitParticles = v);
                 list(out, "Тотем", "Анимация тотема бессмертия", TOTEM, () -> c.totemMode, v -> c.totemMode = v);
                 toggle(out, "Hitstop", "Короткий толчок камеры при ударе", () -> c.hitstop, () -> c.hitstop = !c.hitstop);
@@ -238,6 +273,7 @@ public class AuraScreen extends Screen {
                 list(out, "Цвет хитбоксов", "Цвет линий хитбокса", BOX_COLORS, () -> c.hitboxColor, v -> c.hitboxColor = v);
             }
             case 1 -> {
+                list(out, "Готовый образ", "Вся косметика одной кнопкой", Outfits.NAMES, () -> Outfits.current(c), v -> Outfits.apply(c, v));
                 list(out, "Шляпа", "Объёмные шляпы: китайская, ёлочка, олень, эльф", HATS, () -> c.hat, v -> c.hat = v);
                 list(out, "Крылья", "Крылья дракона, снежные, призрачные, снежинки", WINGS, () -> c.wings, v -> c.wings = v);
                 list(out, "Нимб, аура, след", "Объёмный нимб, аура или светящийся след", PARTICLES, () -> c.cosmetic, v -> c.cosmetic = v);
@@ -354,7 +390,7 @@ public class AuraScreen extends Screen {
                 });
             }
             case 5 -> {
-                list(out, "Звук удара", "Локальный звук при атаке", new String[]{"выкл", "сильный удар", "критический удар", "слабый удар"}, () -> c.hitSound, v -> c.hitSound = v);
+                list(out, "Звук удара", "Локальный звук при атаке", new String[]{"выкл", "сильный удар", "критический удар", "слабый удар", "монетка", "наковальня"}, () -> c.hitSound, v -> c.hitSound = v);
                 toggle(out, "Звуки интерфейса Aura", "Мягкий звук при уведомлениях и действиях меню", () -> c.uiSounds, () -> c.uiSounds = !c.uiSounds);
                 toggle(out, "Звуки клавиш и мыши", "Короткий звук при нажатии клавиш или кнопок мыши", () -> c.keySounds, () -> c.keySounds = !c.keySounds);
                 list(out, "Громкость звуков клавиш", "Пять уровней громкости", new String[]{"очень тихо", "тихо", "средне", "громко", "максимум"},
@@ -435,6 +471,9 @@ public class AuraScreen extends Screen {
         client.options.getSimulationDistance().setValue(5);
         client.options.getCloudRenderMode().setValue(CloudRenderMode.OFF);
         client.options.getEntityShadows().setValue(false);
+        // по умолчанию игра держит не больше 120 кадров: снимаем ограничение
+        client.options.getMaxFps().setValue(260);
+        client.options.getEnableVsync().setValue(false);
         client.options.write();
     }
 

@@ -42,6 +42,10 @@ public final class Emotes {
 
     private Emotes() {}
 
+    static boolean active() {
+        return playing != null;
+    }
+
     static int keyCode() {
         return KeyBindingHelper.getBoundKeyOf(key).getCode();
     }

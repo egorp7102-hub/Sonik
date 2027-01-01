@@ -865,6 +865,7 @@ public final class Hud {
     public static int crosshairColor() {
         int[] colors = {0xFFB48CFF, 0xFFFFFFFF, 0xFFFF3040, 0xFF40FF60,
                 0xFFFFE040, 0xFF40E0FF, 0xFFFFA040, 0xFFFF70C8};
+        if (AuraClient.config.rainbow) return Fun.rainbow(0f);
         return colors[Math.floorMod(AuraClient.config.crosshairColor, colors.length)];
     }
 

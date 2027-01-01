@@ -6,7 +6,8 @@ import net.minecraft.util.math.Vec3d;
 
 /** Объёмный питомец, который бегает за игроком. Виден только тому, у кого стоит мод. */
 public final class Pets {
-    public static final String[] NAMES = {"нет", "снеговик", "олень", "пингвин", "котик", "лисёнок", "дракончик", "эльф"};
+    public static final String[] NAMES = {"нет", "снеговик", "олень", "пингвин", "котик", "лисёнок", "дракончик", "эльф",
+            "зайчик", "панда", "пчёлка", "лягушонок", "призрак", "слизень", "сова", "цыплёнок"};
 
     private static double x;
     private static double y;
@@ -16,6 +17,11 @@ public final class Pets {
     private static long last;
     private static boolean placed;
     private static double walk;
+
+    /** Где сейчас стоит питомец, или null, если его нет. */
+    static Vec3d position() {
+        return placed ? new Vec3d(x, y, z) : null;
+    }
 
     public static void reset() {
         placed = false;
@@ -58,7 +64,12 @@ public final class Pets {
         y += (ground - y) * Math.min(1.0, dt * 14);
         double bob = speed > 0.5 ? Math.abs(Math.sin(walk * 2.2)) * 0.07 : Math.sin(now * 0.004) * 0.015;
 
-        Draw3D d = new Draw3D(x, y + bob, z, yaw);
+        float turn = yaw;
+        if (Fun.petHappy()) {          // радуется: прыгает и крутится
+            bob += Math.abs(Math.sin(now / 130.0)) * 0.25;
+            turn += (now % 900) * 0.4f;
+        }
+        Draw3D d = new Draw3D(x, y + bob, z, turn);
         float size = Math.max(40, Math.min(200, AuraClient.config.petSize)) / 100f;
         d.scale(size, size, size);
         float swing = speed > 0.5 ? (float) Math.sin(walk * 2.2) * 32f : 0f;
@@ -70,7 +81,15 @@ public final class Pets {
             case 4 -> cat(d, swing, tick);
             case 5 -> fox(d, swing, tick);
             case 6 -> dragon(d, swing, tick);
-            default -> elf(d, swing, tick);
+            case 7 -> elf(d, swing, tick);
+            case 8 -> bunny(d, swing, tick);
+            case 9 -> panda(d, swing, tick);
+            case 10 -> bee(d, tick);
+            case 11 -> frog(d, swing, tick);
+            case 12 -> ghost(d, tick);
+            case 13 -> slime(d, swing, tick);
+            case 14 -> owl(d, tick);
+            default -> chick(d, swing, tick);
         }
     }
 
@@ -95,6 +114,144 @@ public final class Pets {
     private static void eyes(Draw3D d, float y, float z, float gap, float size) {
         d.cube(-gap - size, y, z, -gap + size, y + size * 2, z + 0.3f, 0xFF101014);
         d.cube(gap - size, y, z, gap + size, y + size * 2, z + 0.3f, 0xFF101014);
+    }
+
+    private static void bunny(Draw3D d, float swing, float t) {
+        int fur = 0xFFF2F0EA;
+        d.move(0, Math.abs(swing) / 10f, 0);
+        d.cube(-2.5f, 2f, -3f, 2.5f, 7f, 3.5f, fur);
+        d.cube(-1.2f, 4f, 3.5f, 1.2f, 6.2f, 5f, 0xFFFFFFFF);
+        leg(d, -1.4f, -2f, 2f, 1.6f, swing, fur);
+        leg(d, 1.4f, -2f, 2f, 1.6f, -swing, fur);
+        leg(d, -1.6f, 2.5f, 2f, 2f, -swing, fur);
+        leg(d, 1.6f, 2.5f, 2f, 2f, swing, fur);
+        d.push();
+        d.move(0, 6.5f, -3f);
+        d.cube(-2.6f, 0, -2.6f, 2.6f, 4.6f, 1.6f, fur);
+        eyes(d, 2.3f, -2.7f, 1.3f, 0.5f);
+        d.cube(-0.5f, 1.3f, -2.9f, 0.5f, 2f, -2.6f, 0xFFFF8FB8);
+        for (int side = -1; side <= 1; side += 2) {
+            d.push();
+            d.move(side * 1.3f, 4.6f, 0).rotZ(side * (-8f + (float) Math.sin(t * 2 + side) * 6f));
+            d.cube(-0.8f, 0, -0.6f, 0.8f, 5.5f, 0.6f, fur);
+            d.cube(-0.4f, 0.8f, -0.8f, 0.4f, 4.6f, -0.6f, 0xFFFFB8C8);
+            d.pop();
+        }
+        d.pop();
+    }
+
+    private static void panda(Draw3D d, float swing, float t) {
+        int white = 0xFFF2F2F2;
+        int black = 0xFF18181E;
+        d.cube(-3.5f, 4f, -4f, 3.5f, 10f, 4f, white);
+        d.cube(-3.6f, 4f, -3f, 3.6f, 10.1f, -0.5f, black);
+        leg(d, -2f, -3f, 4f, 2.4f, swing, black);
+        leg(d, 2f, -3f, 4f, 2.4f, -swing, black);
+        leg(d, -2f, 3f, 4f, 2.4f, -swing, black);
+        leg(d, 2f, 3f, 4f, 2.4f, swing, black);
+        d.push();
+        d.move(0, 9f, -4f).rotZ((float) Math.sin(t * 2) * 5f);
+        d.cube(-3.6f, 0, -3.4f, 3.6f, 6f, 1.6f, white);
+        for (int side = -1; side <= 1; side += 2) {
+            d.cube(side * 2.8f - 1.1f, 5.4f, -2f, side * 2.8f + 1.1f, 7.4f, -0.4f, black);
+            d.cube(side * 1.7f - 1.1f, 2f, -3.6f, side * 1.7f + 1.1f, 4f, -3.4f, black);
+            d.cube(side * 1.6f - 0.35f, 2.8f, -3.75f, side * 1.6f + 0.35f, 3.5f, -3.6f, white);
+        }
+        d.cube(-0.7f, 1.2f, -3.8f, 0.7f, 2f, -3.4f, black);
+        d.pop();
+    }
+
+    private static void bee(Draw3D d, float t) {
+        d.move(0, 16f + (float) Math.sin(t * 3) * 1.5f, 0);
+        d.cube(-2.8f, -2.5f, -3.5f, 2.8f, 2.5f, 3.5f, 0xFFFFC820);
+        d.cube(-2.9f, -2.6f, -0.8f, 2.9f, 2.6f, 0.6f, 0xFF18181E);
+        d.cube(-2.9f, -2.6f, 2f, 2.9f, 2.6f, 3f, 0xFF18181E);
+        d.cube(-0.4f, -0.4f, 3.5f, 0.4f, 0.4f, 5f, 0xFF18181E);
+        eyes(d, -0.4f, -3.7f, 1.4f, 0.6f);
+        for (int side = -1; side <= 1; side += 2) {
+            d.cube(side * 1.2f - 0.25f, 2.5f, -3f, side * 1.2f + 0.25f, 4.6f, -2.5f, 0xFF18181E);
+            d.push();
+            d.move(side * 1.5f, 2.6f, 0).rotZ(side * (20f + (float) Math.sin(t * 40) * 30f));
+            d.cube(side > 0 ? 0 : -4.5f, 0, -1.5f, side > 0 ? 4.5f : 0, 0.3f, 1.8f, 0xD0E8F8FF);
+            d.pop();
+        }
+    }
+
+    private static void frog(Draw3D d, float swing, float t) {
+        int green = 0xFF58B848;
+        d.move(0, Math.abs(swing) / 8f, 0);
+        d.cube(-3.5f, 1f, -3f, 3.5f, 6f, 3.5f, green);
+        d.cube(-2.8f, 1f, -3.2f, 2.8f, 3.2f, -3f, 0xFFE8E0A0);
+        float puff = Math.max(0f, (float) Math.sin(t * 2.5f)) * 1.4f;
+        d.cube(-1.4f - puff * 0.4f, 1.2f, -3.3f - puff, 1.4f + puff * 0.4f, 2.8f + puff * 0.3f, -3.2f, 0xFFF4EEC0);
+        for (int side = -1; side <= 1; side += 2) {
+            d.cube(side * 2.2f - 1.2f, 6f, -2.8f, side * 2.2f + 1.2f, 8.2f, -0.6f, green);
+            d.cube(side * 2.2f - 0.6f, 6.6f, -3f, side * 2.2f + 0.6f, 7.8f, -2.8f, 0xFF101014);
+            d.cube(side * 3.8f - 1f, 0, -1f, side * 3.8f + 1f, 2.5f, 3f, 0xFF449838);
+            d.cube(side * 2.2f - 0.9f, 0, -4f, side * 2.2f + 0.9f, 1f, -2.6f, 0xFF449838);
+        }
+        d.cube(-2f, 3.8f, -3.15f, 2f, 4.2f, -3f, 0xFF2A5A20);
+    }
+
+    private static void ghost(Draw3D d, float t) {
+        d.move(0, 10f + (float) Math.sin(t * 2) * 2f, 0);
+        int white = 0xC8F0F4FF;
+        d.cube(-3.5f, 0, -3f, 3.5f, 8f, 3f, white);
+        d.cube(-2.8f, 8f, -2.4f, 2.8f, 9.6f, 2.4f, white);
+        for (int i = 0; i < 4; i++) {
+            float x = -3.5f + i * 1.9f;
+            float drop = 1.5f + (float) Math.sin(t * 5 + i * 1.7f);
+            d.cube(x, -drop, -3f, x + 1.3f, 0, 3f, white);
+        }
+        eyes(d, 4.5f, -3.3f, 1.4f, 0.65f);
+        d.cube(-0.7f, 2.4f, -3.2f, 0.7f, 3.6f, -3f, 0xFF101014);
+    }
+
+    private static void slime(Draw3D d, float swing, float t) {
+        float squash = (float) Math.sin(t * 4) * 0.8f + Math.abs(swing) / 30f;
+        d.move(0, Math.abs(swing) / 9f, 0);
+        d.cube(-2f, 2f - squash * 0.3f, -2f, 2f, 5f + squash * 0.5f, 2f, 0xFF3E9A36);
+        eyes(d, 3.8f + squash * 0.5f, -4.2f + squash * 0.3f, 1.6f, 0.7f);
+        d.cube(-0.4f, 2f, -4.2f + squash * 0.3f, 1.2f, 2.8f, -4f + squash * 0.3f, 0xFF20401C);
+        d.cube(-4f + squash * 0.3f, 0, -4f + squash * 0.3f, 4f - squash * 0.3f, 7f + squash, 4f - squash * 0.3f, 0x8878E060);
+    }
+
+    private static void owl(Draw3D d, float t) {
+        d.move(0, 15f + (float) Math.sin(t * 2.2f) * 1.5f, 0);
+        int brown = 0xFF8A6038;
+        d.cube(-3f, -4f, -2.5f, 3f, 4.5f, 2.5f, brown);
+        d.cube(-2.2f, -3.5f, -2.7f, 2.2f, 0.5f, -2.5f, 0xFFE8D0A8);
+        for (int side = -1; side <= 1; side += 2) {
+            d.cube(side * 1.5f - 1.4f, 1f, -2.8f, side * 1.5f + 1.4f, 3.8f, -2.5f, 0xFFF4F0E0);
+            d.cube(side * 1.5f - 0.6f, 1.8f, -3f, side * 1.5f + 0.6f, 3f, -2.8f, 0xFF101014);
+            d.cube(side * 2.3f - 0.7f, 4.5f, -1f, side * 2.3f + 0.7f, 6.2f, 0.5f, brown);
+            d.cube(side * 1f - 0.4f, -5f, -1f, side * 1f + 0.4f, -4f, 0, 0xFFFFA020);
+            d.push();
+            d.move(side * 3f, 2f, 0).rotZ(side * (-30f - (float) Math.sin(t * 8) * 30f));
+            d.cube(side > 0 ? 0 : -5f, -1.5f, -1.5f, side > 0 ? 5f : 0, 0, 1.5f, 0xFF6A4828);
+            d.pop();
+        }
+        d.cube(-0.5f, 0.6f, -3.4f, 0.5f, 1.8f, -2.8f, 0xFFFFA020);
+    }
+
+    private static void chick(Draw3D d, float swing, float t) {
+        int yellow = 0xFFFFE048;
+        d.move(0, Math.abs(swing) / 14f, 0);
+        d.cube(-2.5f, 2f, -2.5f, 2.5f, 6.5f, 3f, yellow);
+        leg(d, -1f, 0f, 2f, 0.7f, swing, 0xFFFF9A20);
+        leg(d, 1f, 0f, 2f, 0.7f, -swing, 0xFFFF9A20);
+        d.push();
+        d.move(0, 6f, -1.5f).rotX((float) Math.max(0, Math.sin(t * 3)) * -14f);
+        d.cube(-2f, 0, -2.4f, 2f, 4f, 1.6f, yellow);
+        eyes(d, 2.2f, -2.5f, 1.1f, 0.45f);
+        d.cube(-0.7f, 1f, -3.8f, 0.7f, 1.9f, -2.4f, 0xFFFF9A20);
+        d.pop();
+        for (int side = -1; side <= 1; side += 2) {
+            d.push();
+            d.move(side * 2.5f, 5.5f, 0).rotZ(side * (10f + Math.abs(swing) * 0.6f));
+            d.cube(-0.4f, -3f, -1.5f, 0.4f, 0, 1.8f, 0xFFF0C828);
+            d.pop();
+        }
     }
 
     private static void snowman(Draw3D d, float t) {

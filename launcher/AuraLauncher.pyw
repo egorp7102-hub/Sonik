@@ -40,6 +40,9 @@ from extras_window import ExtrasWindow
 import achievements
 import fun_window
 import home_page
+import festive
+import home_extras
+import playtime
 import downloads
 import autoupdate
 import data_location
@@ -457,7 +460,7 @@ def ely_error_text(err):
         return str(err.code)
 
 
-APP_VERSION = "5.8"
+APP_VERSION = "6.0"
 OLD_PACKS = ("AuraWeapons.zip",)
 NEW_JAR_NAME = "aura-client-1.2.0.jar"  # кладётся рядом с лаунчером после сборки на GitHub
 WEAPONS_NAME = "AuraPack.zip"
@@ -555,7 +558,7 @@ TIER_OPTIONS = {
 LITE_PACK_NAME = "AuraLite.zip"
 # То, что убирается в режиме «без дряни»: настройки options.txt, не трогающие управление и интерфейс.
 MISC_OPTIONS = {"particles": "2", "entityShadows": "false", "ao": "false", "mipmapLevels": "0",
-                "biomeBlendRadius": "0", "enableVsync": "false", "autosaveIndicator": "false"}
+                "biomeBlendRadius": "0", "enableVsync": "false", "autosaveIndicator": "false", "maxFps": "260"}
 # Ключи Sodium Extra, отвечающие за анимированные текстуры.
 SODIUM_EXTRA_ANIM = ("water", "lava", "fire", "portal", "sculk_sensor", "block_animations")
 
@@ -4747,6 +4750,7 @@ class AuraLauncher:
         self.background = tk.Canvas(self.root, bg=BG_COLOR, highlightthickness=0)
         self.background.place(x=0, y=0, relwidth=1, relheight=1)
         self.background.bind("<Configure>", self._redraw_background)
+        festive.start(self.background)
 
         self.version_title = tk.StringVar(value="не установлена")
         self.version_var = tk.StringVar()
@@ -7039,7 +7043,11 @@ class AuraLauncher:
         canvas = self.background
         canvas.delete("all")
         width, height = size
-        draw_mountain(canvas, width, height)
+        self.custom_background = home_extras.load_background(DATA_DIR, width, height)
+        if self.custom_background is not None:
+            canvas.create_image(width // 2, height // 2, image=self.custom_background)
+        else:
+            draw_mountain(canvas, width, height)
         # Фирменная энергетическая сфера Aura и орбитальные кольца.
         orb_x = SIDEBAR_W + int((width - SIDEBAR_W) * 0.82)
         orb_y = int(height * 0.17)
@@ -7463,7 +7471,13 @@ class AuraLauncher:
 
     def _return_from_game(self, code):
         """Снова показывает лаунчер, когда игра закрылась."""
+        started = (getattr(self, "_run_info", None) or {}).get("start")  # журнал потом очищает
         self._journal_add(code)
+        if started:
+            try:
+                playtime.add(os.path.join(DATA_DIR, "playtime.json"), time.time() - started)
+            except OSError:
+                pass
         home_page.refresh(self)
         self.root.deiconify()
         self._maximize()
