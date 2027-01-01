@@ -460,14 +460,15 @@ def ely_error_text(err):
         return str(err.code)
 
 
-APP_VERSION = "6.0"
+APP_VERSION = "6.2"
 OLD_PACKS = ("AuraWeapons.zip",)
 NEW_JAR_NAME = "aura-client-1.2.0.jar"  # кладётся рядом с лаунчером после сборки на GitHub
 WEAPONS_NAME = "AuraPack.zip"
 SKIN_URL = "https://skinsystem.ely.by/skins/{}.png"
 SKIN_SITE = "https://ely.by/skins"
 PERF_PREFIXES = ("sodium-fabric", "lithium-fabric", "ferritecore", "entityculling", "immediatelyfast", "modernfix",
-                 "sodium-extra", "dynamic-fps", "dynamic_fps")
+                 "sodium-extra", "dynamic-fps", "dynamic_fps",
+                 "badoptimizations")
 CLIENT_JAR_NAME = "aura-client-1.0.0.jar"
 MIN_LOADER = (0, 18, 1)
 MODRINTH_URL = "https://api.modrinth.com/v2/project/{}/version?"
@@ -475,7 +476,8 @@ MODRINTH_URL = "https://api.modrinth.com/v2/project/{}/version?"
 AUTO_MODS = (("fabric-api", "fabric-api", True), ("sodium", "sodium-fabric", False), ("lithium", "lithium-fabric", False),
              ("ferrite-core", "ferritecore", False), ("entityculling", "entityculling", False),
              ("immediatelyfast", "immediatelyfast", False), ("modernfix", "modernfix", False),
-             ("sodium-extra", "sodium-extra", False), ("dynamic-fps", "dynamic-fps", False))
+             ("sodium-extra", "sodium-extra", False), ("dynamic-fps", "dynamic-fps", False),
+             ("badoptimizations", "badoptimizations", False))
 MAX_RAM_GB = 3  # запасное значение, пока железо не определено
 
 
@@ -558,7 +560,8 @@ TIER_OPTIONS = {
 LITE_PACK_NAME = "AuraLite.zip"
 # То, что убирается в режиме «без дряни»: настройки options.txt, не трогающие управление и интерфейс.
 MISC_OPTIONS = {"particles": "2", "entityShadows": "false", "ao": "false", "mipmapLevels": "0",
-                "biomeBlendRadius": "0", "enableVsync": "false", "autosaveIndicator": "false", "maxFps": "260"}
+                "biomeBlendRadius": "0", "enableVsync": "false", "autosaveIndicator": "false", "maxFps": "260",
+                "entityDistanceScaling": "0.5"}
 # Ключи Sodium Extra, отвечающие за анимированные текстуры.
 SODIUM_EXTRA_ANIM = ("water", "lava", "fire", "portal", "sculk_sensor", "block_animations")
 
@@ -4035,6 +4038,18 @@ class AuraLauncher:
 
     def _install_client(self, mods_dir):
         """Ставит самый новый aura-client: рядом с лаунчером, в mods или встроенный."""
+        # кнопка «Мод Aura: выкл»: прячем мод под .disabled, Fabric его не загрузит
+        enabled = self._load_extra_settings().get("aura_mod", True)
+        for name in os.listdir(mods_dir):
+            if not name.startswith("aura-client"):
+                continue
+            path = os.path.join(mods_dir, name)
+            if not enabled and name.endswith(".jar"):
+                os.replace(path, path + ".disabled")
+            elif enabled and name.endswith(".jar.disabled"):
+                os.replace(path, path[:-len(".disabled")])
+        if not enabled:
+            return True
         found = {}
         # третья папка: файлы, вшитые внутрь .exe
         # имя aura-client-1.2.0.jar это 1.21.11, а aura-client-1.2.0+1.21.4.jar это 1.21.4

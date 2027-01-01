@@ -112,6 +112,10 @@ def _sounds_text(app):
     return "🔊 Звуки: вкл" if app.launcher_sounds else "🔇 Звуки: выкл"
 
 
+def _mod_text(app):
+    return "🧩 Мод Aura: вкл" if app._load_extra_settings().get("aura_mod", True) else "🧩 Мод Aura: выкл"
+
+
 def toolbar(app, parent, data_dir, make_button):
     """Ряд кнопок над баннером."""
     app.launcher_sounds = bool(app._load_extra_settings().get("sounds"))
@@ -129,6 +133,16 @@ def toolbar(app, parent, data_dir, make_button):
         make_button(row, title, command, "#24135C", 9).pack(side="left", padx=(0, 6))
     button = make_button(row, _sounds_text(app), toggle_sounds, "#24135C", 9)
     button.pack(side="left")
+
+    def toggle_mod():
+        enabled = app._load_extra_settings().get("aura_mod", True)
+        app._save_extra_settings({"aura_mod": not enabled})
+        mod_button.config(text=_mod_text(app))
+        app._set_status("Мод Aura " + ("выключен" if enabled else "включён") + " со следующего запуска игры",
+                        "#4ADE80")
+
+    mod_button = make_button(row, _mod_text(app), toggle_mod, "#24135C", 9)
+    mod_button.pack(side="left", padx=(6, 0))
 
     def click(event):
         try:

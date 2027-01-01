@@ -420,7 +420,7 @@ public class AuraScreen extends Screen {
                     client.options.refreshResourcePacks(manager);
                     client.setScreen(this);
                 }, client.getResourcePackDir(), Text.translatable("resourcePack.title"))));
-                open(out, "Буст FPS", "Дальность прорисовки, облака, тени", this::boost);
+                open(out, "Буст FPS", "Самые лёгкие настройки игры, выключает украшения", this::boost);
                 toggle(out, "Шалкер в подсказке", "Что лежит внутри шалкера", () -> c.shulkerTip, () -> c.shulkerTip = !c.shulkerTip);
                 open(out, "Профили настроек", "Сохраняй до четырёх наборов и возвращайся к ним позже", () -> client.setScreen(new ProfileScreen(this)));
                 open(out, "Aura Cloud", "Резервные копии и синхронизация настроек через OneDrive или Google Drive", () -> client.setScreen(new AuraCloudScreen(this)));
@@ -474,6 +474,19 @@ public class AuraScreen extends Screen {
         // по умолчанию игра держит не больше 120 кадров: снимаем ограничение
         client.options.getMaxFps().setValue(260);
         client.options.getEnableVsync().setValue(false);
+        client.options.getEntityDistanceScaling().setValue(0.5);
+        client.options.getBiomeBlendRadius().setValue(0);
+        client.options.getAo().setValue(false);
+        // украшения Aura тоже стоят кадров
+        Config c = AuraClient.config;
+        c.rainbow = false;
+        c.swordTrail = 0;
+        c.footsteps = 0;
+        c.jumpFx = false;
+        c.levelFx = false;
+        c.snowballFx = false;
+        c.joinFx = false;
+        c.save();
         client.options.write();
     }
 
