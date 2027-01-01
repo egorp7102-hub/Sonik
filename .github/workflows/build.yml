@@ -130,7 +130,7 @@ jobs:
               raise SystemExit("AuraClient.exe is not a Windows executable")
           digest = hashlib.sha256(data).hexdigest()
           Path("dist/AuraClient.exe.sha256").write_text(
-              f"{digest}  AuraClient.exe\\n", encoding="ascii"
+              f"{digest}  AuraClient.exe\n", encoding="ascii"
           )
           print(f"SHA-256: {digest}")
           PY
