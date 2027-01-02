@@ -1,7 +1,7 @@
 """Безопасная проверка и установка обновлений Aura Client.
 
-Для EXE используется SHA-256 digest, опубликованный GitHub для release asset.
-Замена работающего EXE выполняется отдельной копией лаунчера, без BAT/cmd-скрипта.
+Установочные EXE публикуются отдельными GitHub Releases с тегами launcher-vX.Y.
+Перед установкой файл проверяется по SHA-256 из GitHub и по структуре Windows PE.
 """
 import hashlib
 import json
@@ -17,30 +17,46 @@ from tkinter import messagebox
 
 import updater
 
-RELEASE_API = "https://api.github.com/repos/egorp7102-hub/Sonik/releases/latest"
+RELEASES_API = "https://api.github.com/repos/egorp7102-hub/Sonik/releases?per_page=100"
 EXE_ASSET = "AuraClient.exe"
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$", re.IGNORECASE)
 GITHUB_DIGEST_RE = re.compile(r"^sha256:([0-9a-f]{64})$", re.IGNORECASE)
+LAUNCHER_TAG_RE = re.compile(r"^launcher-v(\d+(?:\.\d+){0,2})$", re.IGNORECASE)
 HELPER_PREFIX = "AuraClient_UpdateHelper-"
+MAX_UPDATE_BYTES = 512 * 1024 * 1024
 
 
 def numbers(text):
-    return tuple(int(x) for x in re.findall(r"\d+", text)[:3])
+    """Extract one to three numeric version components."""
+    match = re.search(r"\d+(?:\.\d+){0,2}", str(text or ""))
+    return tuple(int(part) for part in match.group(0).split(".")) if match else ()
+
+
+def _version_key(text):
+    parts = numbers(text)
+    return parts + (0,) * (3 - len(parts))
 
 
 def newer(latest, current):
-    """True, если latest новее current: 5.10 новее 5.9, а 5.8.0 равна 5.8."""
+    """True, если latest новее current: 6.10 новее 6.9."""
     a, b = numbers(latest), numbers(current)
-    return bool(a) and a + (0,) * (3 - len(a)) > b + (0,) * (3 - len(b))
+    return bool(a) and _version_key(latest) > _version_key(current)
 
 
 def exe_from_release(release, current):
-    """(версия, ссылка, SHA-256, размер) только для проверенного release asset."""
-    tag = str(release.get("tag_name") or "")
-    if not tag.lower().startswith("launcher-v") or not newer(tag, current):
+    """(версия, ссылка, SHA-256, размер) только для опубликованного launcher release."""
+    if not isinstance(release, dict) or release.get("draft") or release.get("prerelease"):
         return None
+    tag = str(release.get("tag_name") or "")
+    match = LAUNCHER_TAG_RE.fullmatch(tag)
+    if not match:
+        return None
+    version = match.group(1)
+    if not newer(version, current):
+        return None
+
     for asset in release.get("assets") or []:
-        if asset.get("name") != EXE_ASSET:
+        if not isinstance(asset, dict) or asset.get("name") != EXE_ASSET:
             continue
         url = str(asset.get("browser_download_url") or "")
         digest_match = GITHUB_DIGEST_RE.fullmatch(str(asset.get("digest") or ""))
@@ -48,16 +64,28 @@ def exe_from_release(release, current):
             size = int(asset.get("size") or 0)
         except (TypeError, ValueError):
             continue
-        if url.startswith("https://") and digest_match and size > 0:
-            return tag[len("launcher-v"):], url, digest_match.group(1).lower(), size
+        if (url.startswith("https://") and digest_match and 0 < size <= MAX_UPDATE_BYTES):
+            return version, url, digest_match.group(1).lower(), size
     return None
 
 
+def latest_launcher_release(releases, current):
+    """Find the highest valid launcher-v release, ignoring unrelated client/mod releases."""
+    if not isinstance(releases, list):
+        raise RuntimeError("GitHub вернул некорректный список релизов")
+    candidates = []
+    for release in releases:
+        found = exe_from_release(release, current)
+        if found:
+            candidates.append(found)
+    return max(candidates, key=lambda item: _version_key(item[0]), default=None)
+
+
 def _find(current, frozen):
-    """Возвращает новую версию только после проверки её метаданных."""
+    """Возвращает новую версию только после проверки метаданных GitHub."""
     if frozen:
-        release = json.loads(updater._get(RELEASE_API).decode("utf-8"))
-        return exe_from_release(release, current)
+        payload = json.loads(updater._get(RELEASES_API).decode("utf-8"))
+        return latest_launcher_release(payload, current)
     files = updater.download()
     version = ".".join(map(str, updater.version_of(files[updater.MAIN_FILE].decode("utf-8-sig"))))
     return (version, files) if newer(version, current) else None
@@ -93,24 +121,111 @@ def _is_pe_file(path):
         return False
 
 
+def _pending_paths(exe_path):
+    exe_path = os.path.abspath(exe_path)
+    if not exe_path.lower().endswith(".exe"):
+        raise ValueError("Путь лаунчера должен оканчиваться на .exe")
+    return exe_path[:-4] + ".new.exe", exe_path[:-4] + ".update.json"
+
+
+def save_pending_update(exe_path, version, digest, size):
+    """Запоминает версию проверенного скачанного EXE для установки сейчас или при следующем запуске."""
+    if not isinstance(version, str) or not LAUNCHER_TAG_RE.fullmatch("launcher-v" + version):
+        raise ValueError("Некорректная версия ожидаемого обновления")
+    if not isinstance(digest, str) or not SHA256_RE.fullmatch(digest):
+        raise ValueError("Некорректный SHA-256 ожидаемого обновления")
+    if type(size) is not int or not 0 < size <= MAX_UPDATE_BYTES:
+        raise ValueError("Некорректный размер ожидаемого обновления")
+
+    new_file, metadata_path = _pending_paths(exe_path)
+    if not os.path.isfile(new_file) or os.path.getsize(new_file) != size:
+        raise RuntimeError("Скачанный файл отсутствует или имеет неверный размер")
+    if not _is_pe_file(new_file) or _sha256_file(new_file).lower() != digest.lower():
+        raise RuntimeError("Скачанный файл не прошёл повторную проверку")
+
+    temporary = metadata_path + ".tmp"
+    try:
+        with open(temporary, "w", encoding="utf-8") as stream:
+            json.dump(
+                {"version": version, "sha256": digest.lower(), "size": size},
+                stream,
+                ensure_ascii=False,
+            )
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, metadata_path)
+    finally:
+        if os.path.exists(temporary):
+            try:
+                os.remove(temporary)
+            except OSError:
+                pass
+    return new_file, metadata_path
+
+
+def load_pending_update(exe_path, current):
+    """Возвращает ранее скачанное обновление только если файл и его метаданные всё ещё совпадают."""
+    new_file, metadata_path = _pending_paths(exe_path)
+    try:
+        if os.path.islink(new_file) or os.path.islink(metadata_path):
+            return None
+        if not os.path.isfile(metadata_path) or os.path.getsize(metadata_path) > 16 * 1024:
+            return None
+        with open(metadata_path, "r", encoding="utf-8") as stream:
+            data = json.load(stream)
+        version = data.get("version")
+        digest = data.get("sha256")
+        size = data.get("size")
+        if (not isinstance(version, str)
+                or not LAUNCHER_TAG_RE.fullmatch("launcher-v" + version)
+                or not newer(version, current)
+                or not isinstance(digest, str) or not SHA256_RE.fullmatch(digest)
+                or type(size) is not int or not 0 < size <= MAX_UPDATE_BYTES):
+            return None
+        if (not os.path.isfile(new_file) or os.path.getsize(new_file) != size
+                or not _is_pe_file(new_file)
+                or _sha256_file(new_file).lower() != digest.lower()):
+            return None
+        return version, new_file, digest.lower(), size
+    except (OSError, ValueError, TypeError, AttributeError):
+        return None
+
+
 def _download_exe(url, target, expected_sha256, expected_size=None):
     """Скачивает во временный файл и публикует его только после проверки SHA-256 и PE."""
     if not isinstance(url, str) or not url.startswith("https://"):
         raise RuntimeError("Разрешена загрузка обновления только по HTTPS")
     if not isinstance(expected_sha256, str) or not SHA256_RE.fullmatch(expected_sha256):
         raise RuntimeError("У обновления отсутствует корректный SHA-256 digest")
+    if expected_size is not None and (
+            type(expected_size) is not int or not 0 < expected_size <= MAX_UPDATE_BYTES):
+        raise RuntimeError("GitHub указал некорректный размер обновления")
 
     target = os.path.abspath(target)
+    if os.path.islink(target):
+        raise RuntimeError("Нельзя сохранять обновление по символической ссылке")
     temporary = target + ".download"
     request = urllib.request.Request(url, headers={"User-Agent": "AuraLauncher"})
     try:
         with urllib.request.urlopen(request, timeout=60) as response:
-            content_length = int(response.headers.get("Content-Length") or 0)
+            final_url = response.geturl()
+            if not str(final_url).startswith("https://"):
+                raise RuntimeError("Сервер перенаправил загрузку на небезопасный адрес")
+            try:
+                content_length = int(response.headers.get("Content-Length") or 0)
+            except (TypeError, ValueError):
+                content_length = 0
+            if content_length < 0 or content_length > MAX_UPDATE_BYTES:
+                raise RuntimeError("Размер обновления превышает безопасный лимит 512 МБ")
             with open(temporary, "wb") as output:
+                received = 0
                 while True:
                     chunk = response.read(256 * 1024)
                     if not chunk:
                         break
+                    received += len(chunk)
+                    if received > MAX_UPDATE_BYTES:
+                        raise RuntimeError("Скачиваемый файл превышает безопасный лимит 512 МБ")
                     output.write(chunk)
 
         actual_size = os.path.getsize(temporary)
@@ -213,6 +328,12 @@ def run_update_helper(args):
                 close_fds=True,
                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             )
+            metadata_path = target[:-4] + ".update.json"
+            try:
+                if os.path.isfile(metadata_path) and not os.path.islink(metadata_path):
+                    os.remove(metadata_path)
+            except OSError:
+                pass
         except Exception:
             if os.path.exists(target):
                 try:
@@ -260,12 +381,13 @@ def _swap_exe(root, new_file, expected_sha256):
 
 
 def start(root, current, base_dir, data_dir, delay=2500):
-    """Проверяет обновление. Без интернета молча ничего не делает."""
+    """Проверяет GitHub при запуске, скачивает обновление в фоне и предлагает перезапуск."""
     frozen = getattr(sys, "frozen", False)
     if frozen and os.name != "nt":
         return
+    exe_path = os.path.abspath(sys.executable) if frozen else ""
     if frozen:
-        cleanup_update_helpers(os.path.dirname(os.path.abspath(sys.executable)))
+        cleanup_update_helpers(os.path.dirname(exe_path))
 
     def later(action):
         try:
@@ -273,52 +395,70 @@ def start(root, current, base_dir, data_dir, delay=2500):
         except Exception:
             pass
 
-    def check():
-        try:
-            found = _find(current, frozen)
-        except Exception:
+    def offer_install(version, new_file, digest, _size):
+        prompt = (
+            f"Обновление Aura {version} уже скачано и проверено.\n"
+            f"Сейчас установлена версия {current}.\n\n"
+            "Перезапустить Aura и установить обновление сейчас?\n"
+            "Если выбрать «Нет», обновление останется сохранённым до следующего запуска."
+        )
+        if not messagebox.askyesno("Обновление Aura готово", prompt, parent=root):
             return
-        if found:
-            later(lambda: ask(*found))
+        try:
+            _swap_exe(root, new_file, digest)
+        except Exception as exc:
+            messagebox.showerror("Обновление Aura", f"Не удалось установить обновление: {exc}", parent=root)
 
-    def ask(version, payload, expected_sha256=None, expected_size=None):
+    def update_source(payload, version):
         if not messagebox.askyesno(
                 "Обновление Aura",
-                f"Вышла новая версия {version} (у тебя {current}).\nОбновить лаунчер?\n\n"
-                "Настройки, аккаунты и миры останутся.", parent=root):
+                f"Вышла новая версия {version} (у тебя {current}).\nОбновить исходники лаунчера?",
+                parent=root):
             return
-        if not frozen:
-            try:
-                updater.install(payload, base_dir, os.path.join(data_dir, "launcher_backup"))
-            except OSError as exc:
-                messagebox.showerror("Обновление", f"Не удалось обновить: {exc}", parent=root)
+        try:
+            updater.install(payload, base_dir, os.path.join(data_dir, "launcher_backup"))
+        except OSError as exc:
+            messagebox.showerror("Обновление", f"Не удалось обновить: {exc}", parent=root)
+            return
+        subprocess.Popen([sys.executable, os.path.join(base_dir, updater.MAIN_FILE)], cwd=base_dir)
+        root.destroy()
+
+    def check():
+        if frozen:
+            pending = load_pending_update(exe_path, current)
+            if pending:
+                later(lambda p=pending: offer_install(*p))
                 return
-            subprocess.Popen([sys.executable, os.path.join(base_dir, updater.MAIN_FILE)], cwd=base_dir)
-            root.destroy()
+
+        try:
+            found = _find(current, frozen)
+        except Exception as exc:
+            if frozen:
+                _write_update_log(exe_path, "Release check failed: " + str(exc))
+            return
+        if not found:
             return
 
-        if not expected_sha256 or not expected_size:
-            messagebox.showerror(
-                "Обновление",
-                "GitHub не предоставил SHA-256 и размер файла. Обновление отменено.",
-                parent=root,
-            )
+        if not frozen:
+            version, payload = found
+            later(lambda: update_source(payload, version))
             return
-        new_file = os.path.abspath(sys.executable)[:-4] + ".new.exe"
-        messagebox.showinfo(
-            "Обновление",
-            "Aura скачает обновление, проверит SHA-256 и перезапустится.",
-            parent=root,
-        )
+
+        version, url, digest, size = found
+        new_file, _metadata_path = _pending_paths(exe_path)
 
         def fetch():
             try:
-                _download_exe(payload, new_file, expected_sha256, expected_size)
+                _download_exe(url, new_file, digest, size)
+                save_pending_update(exe_path, version, digest, size)
+                _write_update_log(exe_path, f"Downloaded and verified launcher-v{version}")
             except Exception as exc:
-                error_text = f"Не удалось проверить или скачать обновление: {exc}"
-                later(lambda: messagebox.showerror("Обновление", error_text, parent=root))
+                _write_update_log(exe_path, f"Download failed for launcher-v{version}: {exc}")
+                error_text = f"Не удалось скачать или проверить Aura {version}: {exc}"
+                later(lambda: messagebox.showerror("Обновление Aura", error_text, parent=root))
                 return
-            later(lambda: _swap_exe(root, new_file, expected_sha256))
+            pending = (version, new_file, digest, size)
+            later(lambda p=pending: offer_install(*p))
 
         threading.Thread(target=fetch, daemon=True).start()
 

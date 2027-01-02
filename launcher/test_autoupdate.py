@@ -1,5 +1,6 @@
 import hashlib
 import io
+import json
 import os
 import tempfile
 import unittest
@@ -21,6 +22,9 @@ class FakeResponse(io.BytesIO):
         super().__init__(data)
         self.headers = {"Content-Length": str(len(data))}
 
+    def geturl(self):
+        return "https://example.com/download/AuraClient.exe"
+
     def __enter__(self):
         return self
 
@@ -29,40 +33,87 @@ class FakeResponse(io.BytesIO):
 
 
 class AutoUpdateTests(unittest.TestCase):
-    def test_versions(self):
-        self.assertTrue(autoupdate.newer("5.10", "5.9"))
-        self.assertTrue(autoupdate.newer("launcher-v5.8.1", "5.8"))
-        self.assertFalse(autoupdate.newer("5.8.0", "5.8"))
-        self.assertFalse(autoupdate.newer("", "5.8"))
+    def _release(self, version, digest, size, name="AuraClient.exe", **extra):
+        return {
+            "tag_name": "launcher-v" + version,
+            "assets": [{
+                "name": name,
+                "browser_download_url": "https://example.com/AuraClient.exe",
+                "digest": "sha256:" + digest,
+                "size": size,
+            }],
+            **extra,
+        }
 
-    def test_release_requires_github_digest_and_size(self):
+    def test_versions(self):
+        self.assertTrue(autoupdate.newer("6.10", "6.9"))
+        self.assertTrue(autoupdate.newer("launcher-v6.3.1", "6.3"))
+        self.assertFalse(autoupdate.newer("6.3.0", "6.3"))
+        self.assertFalse(autoupdate.newer("", "6.3"))
+
+    def test_release_requires_launcher_tag_digest_size_and_canonical_asset(self):
         payload = fake_pe()
         digest = hashlib.sha256(payload).hexdigest()
-        asset = {
-            "name": "AuraClient.exe",
-            "browser_download_url": "https://example.com/a.exe",
-            "digest": "sha256:" + digest,
-            "size": len(payload),
-        }
-        release = {"tag_name": "launcher-v5.9", "assets": [asset]}
+        release = self._release("6.3", digest, len(payload))
         self.assertEqual(
-            autoupdate.exe_from_release(release, "5.8"),
-            ("5.9", "https://example.com/a.exe", digest, len(payload)),
+            autoupdate.exe_from_release(release, "6.2"),
+            ("6.3", "https://example.com/AuraClient.exe", digest, len(payload)),
         )
-        self.assertIsNone(autoupdate.exe_from_release(release, "5.9"))
-        self.assertIsNone(autoupdate.exe_from_release({"tag_name": "launcher-v5.9", "assets": []}, "5.8"))
-        self.assertIsNone(autoupdate.exe_from_release({"tag_name": "v9.9", "assets": [asset]}, "5.8"))
+        self.assertIsNone(autoupdate.exe_from_release(release, "6.3"))
+        self.assertIsNone(autoupdate.exe_from_release(
+            self._release("6.3", digest, len(payload), name="AuraClient.1.exe"), "6.2"
+        ))
+        self.assertIsNone(autoupdate.exe_from_release(
+            {"tag_name": "v9.9", "assets": release["assets"]}, "6.2"
+        ))
+        self.assertIsNone(autoupdate.exe_from_release(
+            self._release("6.4", digest, len(payload), draft=True), "6.2"
+        ))
+        self.assertIsNone(autoupdate.exe_from_release(
+            self._release("6.4", digest, len(payload), prerelease=True), "6.2"
+        ))
+
+    def test_latest_launcher_release_ignores_generic_v_releases_and_picks_highest(self):
+        payload = fake_pe()
+        digest = hashlib.sha256(payload).hexdigest()
+        releases = [
+            {"tag_name": "v99.0", "assets": [{
+                "name": "AuraClient.exe", "browser_download_url": "https://example.com/old.exe",
+                "digest": "sha256:" + digest, "size": len(payload),
+            }]},
+            self._release("6.3", digest, len(payload)),
+            self._release("6.12", digest, len(payload)),
+            self._release("6.8", digest, len(payload), name="AuraClient.1.exe"),
+        ]
+        self.assertEqual(
+            autoupdate.latest_launcher_release(releases, "6.2"),
+            ("6.12", "https://example.com/AuraClient.exe", digest, len(payload)),
+        )
+
+    def test_current_repo_release_naming_does_not_match_auto_update_contract(self):
+        # The existing repository release v2.5 / AuraClient.1.exe must not be mistaken
+        # for a launcher build just because it is the newest generic GitHub release.
+        release = {
+            "tag_name": "v2.5",
+            "assets": [{
+                "name": "AuraClient.1.exe",
+                "browser_download_url": "https://example.com/AuraClient.1.exe",
+                "digest": "sha256:" + hashlib.sha256(fake_pe()).hexdigest(),
+                "size": len(fake_pe()),
+            }],
+        }
+        self.assertIsNone(autoupdate.exe_from_release(release, "6.2"))
 
     def test_release_without_digest_is_rejected(self):
         release = {
-            "tag_name": "launcher-v5.9",
+            "tag_name": "launcher-v6.3",
             "assets": [{
                 "name": "AuraClient.exe",
                 "browser_download_url": "https://example.com/a.exe",
                 "size": 12,
             }],
         }
-        self.assertIsNone(autoupdate.exe_from_release(release, "5.8"))
+        self.assertIsNone(autoupdate.exe_from_release(release, "6.2"))
 
     def test_pe_validation(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -96,6 +147,23 @@ class AutoUpdateTests(unittest.TestCase):
                     autoupdate._download_exe("https://example.com/a.exe", target, "0" * 64, len(data))
             self.assertFalse(os.path.exists(target))
             self.assertFalse(os.path.exists(target + ".download"))
+
+    def test_pending_update_is_saved_and_reverified(self):
+        data = fake_pe()
+        digest = hashlib.sha256(data).hexdigest()
+        with tempfile.TemporaryDirectory() as folder:
+            exe = os.path.join(folder, "AuraClient.exe")
+            new_file = exe[:-4] + ".new.exe"
+            with open(new_file, "wb") as stream:
+                stream.write(data)
+            autoupdate.save_pending_update(exe, "6.3", digest, len(data))
+            pending = autoupdate.load_pending_update(exe, "6.2")
+            self.assertEqual(pending, ("6.3", new_file, digest, len(data)))
+            self.assertIsNone(autoupdate.load_pending_update(exe, "6.3"))
+
+            with open(new_file, "wb") as stream:
+                stream.write(b"modified")
+            self.assertIsNone(autoupdate.load_pending_update(exe, "6.2"))
 
     def test_update_helper_is_not_run_on_non_windows(self):
         if os.name != "nt":
