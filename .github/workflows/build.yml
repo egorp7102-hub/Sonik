@@ -158,7 +158,7 @@ jobs:
           from pathlib import Path
 
           source = Path("AuraLauncher.pyw").read_text(encoding="utf-8")
-          match = re.search(r'^APP_VERSION\\s*=\\s*"([0-9.]+)"', source, re.MULTILINE)
+          match = re.search(r'^APP_VERSION\s*=\s*"([0-9.]+)"', source, re.MULTILINE)
           expected = os.environ["RELEASE_TAG"].removeprefix("launcher-v")
           if not match or match.group(1) != expected:
               actual = match.group(1) if match else "not found"
