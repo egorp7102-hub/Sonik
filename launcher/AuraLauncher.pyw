@@ -6653,6 +6653,14 @@ class AuraLauncher:
             profile_base = game_profiles.clean_name(pack_name[:24]) or "Modrinth Pack"
             saved_profiles = game_profiles.load(self.profiles_path)
             used_names = {name.casefold() for name in saved_profiles}
+            profiles_root = os.path.join(self.mc_dir, "instances", "profiles")
+            if os.path.isdir(profiles_root) and not os.path.islink(profiles_root):
+                with os.scandir(profiles_root) as existing_profiles:
+                    used_names.update(
+                        item.name.casefold()
+                        for item in existing_profiles
+                        if item.is_dir(follow_symlinks=False) and not item.is_symlink()
+                    )
             profile_name = profile_base
             if profile_name.casefold() in used_names:
                 for number in range(2, 1000):
@@ -6686,6 +6694,8 @@ class AuraLauncher:
                                  parent=self.root)
             return
 
+        # Сохраняем настройки активного профиля перед переключением на новую сборку.
+        self._save_settings()
         previous_profile = self.profile
         previous_mc_version = self.mc_ver
         previous_mc_var = self.mc_ver_var.get()
