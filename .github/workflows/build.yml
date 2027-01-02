@@ -1,5 +1,15 @@
 name: build
-on: [push, workflow_dispatch]
+on:
+  push:
+    branches:
+      - "**"
+    tags:
+      - "launcher-v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
 jobs:
   mod:
     # Каждая версия игры собирается отдельно: если одна упадёт, остальные и лаунчер всё равно соберутся.
@@ -134,6 +144,46 @@ jobs:
           )
           print(f"SHA-256: {digest}")
           PY
+      - name: Publish launcher release
+        if: startsWith(github.ref, 'refs/tags/launcher-v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        working-directory: launcher
+        run: |
+          VERSION="${RELEASE_TAG#launcher-v}"
+          python - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+
+          source = Path("AuraLauncher.pyw").read_text(encoding="utf-8")
+          match = re.search(r'^APP_VERSION\\s*=\\s*"([0-9.]+)"', source, re.MULTILINE)
+          expected = os.environ["RELEASE_TAG"].removeprefix("launcher-v")
+          if not match or match.group(1) != expected:
+              actual = match.group(1) if match else "not found"
+              raise SystemExit(
+                  f"Release tag version {expected} does not match APP_VERSION {actual}"
+              )
+          if not Path("dist/AuraClient.exe").is_file():
+              raise SystemExit("dist/AuraClient.exe is missing")
+          if not Path("dist/AuraClient.exe.sha256").is_file():
+              raise SystemExit("dist/AuraClient.exe.sha256 is missing")
+          print(f"Publishing Aura Client {expected}")
+          PY
+          ASSETS=(
+            "dist/AuraClient.exe#AuraClient.exe"
+            "dist/AuraClient.exe.sha256#AuraClient.exe.sha256"
+          )
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" "${ASSETS[@]}" --clobber
+            gh release edit "$RELEASE_TAG" --title "Aura Client ${VERSION}"
+          else
+            gh release create "$RELEASE_TAG" "${ASSETS[@]}" \
+              --title "Aura Client ${VERSION}" \
+              --notes "Автоматическая сборка Aura Launcher ${VERSION}. Установщик проверяется лаунчером по SHA-256."
+          fi
+
       - uses: actions/upload-artifact@v4
         with:
           name: AuraClient
