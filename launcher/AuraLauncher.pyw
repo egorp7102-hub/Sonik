@@ -128,6 +128,7 @@ else:
     LEGACY_MC_DIR = os.path.join(os.path.expanduser("~"), ".minecraft")
 LOG_FILE = os.path.join(DATA_DIR, "aura_game.log")
 ERROR_LOG_FILE = os.path.join(DATA_DIR, "aura_error.log")
+MRPACK_MARKER = ".aura-modrinth-pack.json"
 
 
 def _side_rounded_points(width, height, radius, steps=16):
@@ -2813,6 +2814,7 @@ class AuraLauncher:
         home_page.set_theme(self._load_extra_settings().get("theme"))
         rounded.install(self.root)
         self.build_ui()
+        self._restore_modrinth_version_selection()
         self._apply_auto_ram()
         threading.Thread(target=self._detect_hw_bg, daemon=True).start()
         self._maximize()
@@ -3092,6 +3094,38 @@ class AuraLauncher:
         os.makedirs(path, exist_ok=True)
         return path
 
+    def _modrinth_profile_info(self, profile=None, mc_version=None):
+        """Metadata for a locally imported Modrinth profile, if the active instance has one."""
+        profile = self.profile if profile is None else profile
+        mc_version = self.mc_ver if mc_version is None else mc_version
+        if not profile or not mc_version:
+            return None
+        game_root = os.path.join(self.mc_dir, "instances", "profiles", profile, mc_version)
+        marker = os.path.join(game_root, MRPACK_MARKER)
+        if os.path.islink(marker) or not os.path.isfile(marker):
+            return None
+        try:
+            if os.path.getsize(marker) > 1024 * 1024:
+                return None
+            with open(marker, "r", encoding="utf-8") as stream:
+                data = json.load(stream)
+            if (not isinstance(data, dict) or data.get("format") != 1
+                    or data.get("minecraft_version") != mc_version
+                    or not isinstance(data.get("profile_id"), str)
+                    or not data["profile_id"].startswith("fabric-loader-")):
+                return None
+            return data
+        except (OSError, ValueError, TypeError):
+            return None
+
+    def _restore_modrinth_version_selection(self):
+        """Selects the exact Fabric Loader version recorded by an imported Modrinth profile."""
+        if not hasattr(self, "version_var"):
+            return
+        info = self._modrinth_profile_info()
+        if info:
+            self.version_var.set(info["profile_id"])
+
     def _is_fabric_for(self, name, mc=None):
         return "fabric" in name.lower() and name.endswith("-" + (mc or self.mc_ver))
 
@@ -3151,6 +3185,8 @@ class AuraLauncher:
 
     def _apply_perf_mods(self, enabled):
         """Выключенный мод переименовывается в .disabled, и Fabric его не загружает."""
+        if self._modrinth_profile_info():
+            return  # Файлы внешней Modrinth-сборки не меняем настройкой буста Aura.
         mods_dir = os.path.join(self.game_dir, "mods")
         if not os.path.isdir(mods_dir):
             return
@@ -3179,6 +3215,8 @@ class AuraLauncher:
 
     def _apply_weapons(self, enabled):
         """Кладёт ресурспак в игру и включает его в options.txt (или убирает)."""
+        if self._modrinth_profile_info():
+            return  # Не подмешиваем Aura-пак в настройки импортированной сборки.
         packs_dir = os.path.join(self.game_dir, "resourcepacks")
         os.makedirs(packs_dir, exist_ok=True)
         path = os.path.join(packs_dir, WEAPONS_NAME)
@@ -4123,6 +4161,11 @@ class AuraLauncher:
         os.makedirs(mods_dir, exist_ok=True)
 
         warnings = []
+        if self._modrinth_profile_info():
+            # Оставляем моды сборки и её версии нетронутыми; добавляем только сам Aura Client.
+            if not self._install_client(mods_dir):
+                warnings.append(f"мод Aura для {self.mc_ver} пока не готов")
+            return warnings
         if not self._install_client(mods_dir):
             warnings.append(f"мод Aura для {self.mc_ver} пока не готов, ставится только Fabric")
         perf_mods = self.perf_mods
@@ -4634,6 +4677,12 @@ class AuraLauncher:
         if values.get("mc_version") in MC_VERSIONS and values["mc_version"] != self.mc_ver:
             self.mc_ver_var.set(values["mc_version"])
             self._change_mc_version()
+        info = self._modrinth_profile_info()
+        if info:
+            self.version_var.set(info["profile_id"])
+        else:
+            fabric = [v for v in self._installed_versions() if self._is_fabric_for(v)]
+            self.version_var.set(fabric[-1] if fabric else "")
         self._apply_auto_ram()
         self._save_settings()
         self._set_status(f"Профиль: {name}" if name else "Профиль отключён", "#38BDF8")
@@ -5120,7 +5169,7 @@ class AuraLauncher:
         actions.pack(fill="x", padx=22, pady=(0, 22))
         self._small_button(actions, "Обновить список", self._refresh_modpack_lists).pack(side="left", padx=8, pady=10)
         self._small_button(actions, "Создать ZIP-сборку", self._export_modpack, bg="#6336B5").pack(side="left", padx=8, pady=10)
-        self._small_button(actions, "Импортировать ZIP", self._import_modpack).pack(side="left", padx=8, pady=10)
+        self._small_button(actions, "Импортировать сборку", self._import_modpack).pack(side="left", padx=8, pady=10)
         self._small_button(actions, "Выбрать всё", self._select_all_modpack_files).pack(side="left", padx=8, pady=10)
         self._refresh_modpack_lists()
         return page
@@ -5189,8 +5238,11 @@ class AuraLauncher:
         return all(part not in ("", ".", "..") for part in parts)
 
     def _import_modpack(self):
-        source = filedialog.askopenfilename(parent=self.root, filetypes=[("Aura Modpack ZIP", "*.zip"), ("Все файлы", "*.*")])
+        source = filedialog.askopenfilename(parent=self.root, filetypes=[("Сборки Modrinth", "*.mrpack"), ("Aura Modpack ZIP", "*.zip"), ("Все файлы", "*.*")])
         if not source:
+            return
+        if source.lower().endswith(".mrpack"):
+            self._import_local_modrinth_pack(source)
             return
         try:
             with zipfile.ZipFile(source, "r") as archive:
@@ -5538,8 +5590,11 @@ class AuraLauncher:
             messagebox.showerror("Aura Modpacks", f"Не удалось экспортировать сборку: {exc}", parent=self.root)
 
     def import_modpack(self):
-        source = filedialog.askopenfilename(parent=self.root, filetypes=[("Сборка Minecraft", "*.zip")])
+        source = filedialog.askopenfilename(parent=self.root, filetypes=[("Сборки Modrinth", "*.mrpack"), ("Сборка Aura ZIP", "*.zip")])
         if not source:
+            return
+        if source.lower().endswith(".mrpack"):
+            self._import_local_modrinth_pack(source)
             return
         if not messagebox.askyesno(
             "Aura Modpacks",
@@ -7172,7 +7227,8 @@ class AuraLauncher:
             return
         acc_type = self.account_type_var.get()
         nick = self.nick_entry.get().strip() or "Player"
-        version = self.version_var.get()
+        modrinth_info = self._modrinth_profile_info()
+        version = modrinth_info.get("profile_id") if modrinth_info else self.version_var.get()
         if version and "fabric" in version.lower() and not self._is_fabric_for(version):
             version = ""
         if not version:
@@ -7222,12 +7278,12 @@ class AuraLauncher:
                 self.hw = detect_hardware()
                 self.hw_plan = hardware_plan(self.hw)
             ram_now = self._effective_ram(ram, self.auto_ram)
-            if self.gfx["gfx_on"]:
+            if not modrinth_info and self.gfx["gfx_on"]:
                 try:
                     self._apply_graphics(self.gfx)
                 except OSError:
                     pass
-            elif self.hw_tune:
+            elif not modrinth_info and self.hw_tune:
                 try:
                     self._tune_options()
                 except OSError:
