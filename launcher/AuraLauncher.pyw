@@ -461,7 +461,7 @@ def ely_error_text(err):
         return str(err.code)
 
 
-APP_VERSION = "6.2"
+APP_VERSION = "6.3"
 OLD_PACKS = ("AuraWeapons.zip",)
 NEW_JAR_NAME = "aura-client-1.2.0.jar"  # кладётся рядом с лаунчером после сборки на GitHub
 WEAPONS_NAME = "AuraPack.zip"
