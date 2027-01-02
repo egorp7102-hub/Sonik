@@ -3,8 +3,8 @@ on:
   push:
     branches:
       - "**"
-    tags:
-      - "launcher-v*"
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:
@@ -145,7 +145,7 @@ jobs:
           print(f"SHA-256: {digest}")
           PY
       - name: Publish launcher release
-        if: startsWith(github.ref, 'refs/tags/launcher-v')
+        if: github.event_name == 'release' && startsWith(github.ref, 'refs/tags/launcher-v')
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.ref_name }}
@@ -175,14 +175,8 @@ jobs:
             "dist/AuraClient.exe#AuraClient.exe"
             "dist/AuraClient.exe.sha256#AuraClient.exe.sha256"
           )
-          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            gh release upload "$RELEASE_TAG" "${ASSETS[@]}" --clobber
-            gh release edit "$RELEASE_TAG" --title "Aura Client ${VERSION}"
-          else
-            gh release create "$RELEASE_TAG" "${ASSETS[@]}" \
-              --title "Aura Client ${VERSION}" \
-              --notes "Автоматическая сборка Aura Launcher ${VERSION}. Установщик проверяется лаунчером по SHA-256."
-          fi
+          gh release upload "$RELEASE_TAG" "${ASSETS[@]}" --clobber
+          gh release edit "$RELEASE_TAG" --title "Aura Client ${VERSION}"
 
       - uses: actions/upload-artifact@v4
         with:
